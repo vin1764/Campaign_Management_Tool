@@ -75,6 +75,7 @@ function IssueList({ items }: { items: Issue[] }) {
   return <>{items.map((i, k) => (
     <div className="issue" key={k}>
       <span className="where">{i.sheet}{i.column ? ` › ${i.column}` : ''}</span>: {i.message}
+      {i.fix && <span className="sub fix"><b>How to fix:</b> {i.fix}</span>}
       {i.rows?.length ? <span className="sub">Rows {i.rows.join(', ')}{(i.count ?? 0) > i.rows.length ? ` … and ${(i.count ?? 0) - i.rows.length} more` : ''}</span> : null}
     </div>))}</>;
 }

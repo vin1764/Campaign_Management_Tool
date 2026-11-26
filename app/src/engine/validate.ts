@@ -14,6 +14,8 @@ export interface Issue {
   /** total rows affected */
   count?: number;
   message: string;
+  /** what to do about it, in plain words */
+  fix?: string;
 }
 
 export interface ValidationContext {
@@ -47,29 +49,29 @@ export function validateSourcePack(pack: SourcePack, ctx: ValidationContext = {}
   for (const spec of SHEETS) {
     const t = pack[spec.key] as RawTable | undefined;
     if (!t || !Array.isArray(t.columns) || !Array.isArray(t.rows)) {
-      if (spec.optionalSheet) { warnings.push({ level: 'warning', sheet: spec.sheet, message: `Optional sheet "${spec.sheet}" is missing; it is treated as empty.` }); continue; }
-      errors.push({ level: 'error', sheet: spec.sheet, message: `Required sheet "${spec.sheet}" is missing.` });
+      if (spec.optionalSheet) { warnings.push({ level: 'warning', sheet: spec.sheet, column: '(whole sheet)', message: `Optional sheet "${spec.sheet}" is missing; it is treated as empty.`, fix: `Add a sheet named "${spec.sheet}" if you have this data; otherwise nothing to do.` }); continue; }
+      errors.push({ level: 'error', sheet: spec.sheet, column: '(whole sheet)', message: `Required sheet "${spec.sheet}" is missing.`, fix: `Add a sheet named exactly "${spec.sheet}" with the header row listed in the Field guide. Tip: Download data (.xlsx) gives a file with the exact layout to copy.` });
       continue;
     }
-    if (ctx.absentSheets?.includes(spec.key)) warnings.push({ level: 'warning', sheet: spec.sheet, message: `Optional sheet "${spec.sheet}" is missing; it is treated as empty.` });
+    if (ctx.absentSheets?.includes(spec.key)) warnings.push({ level: 'warning', sheet: spec.sheet, column: '(whole sheet)', message: `Optional sheet "${spec.sheet}" is missing; it is treated as empty.`, fix: `Add a sheet named "${spec.sheet}" if you have this data; otherwise nothing to do.` });
     tables[spec.key] = { spec, t };
     const rowNo = (i: number) => ctx.rowNumbers?.[spec.key]?.[i] ?? i + 2;
     const colIdx = new Map(t.columns.map((c, i) => [String(c), i]));
 
     // ---- columns
     const dupCols = t.columns.filter((c, i) => t.columns.indexOf(c) !== i);
-    for (const d of new Set(dupCols)) errors.push({ level: 'error', sheet: spec.sheet, column: String(d), message: `Column "${d}" appears more than once.` });
+    for (const d of new Set(dupCols)) errors.push({ level: 'error', sheet: spec.sheet, column: String(d), message: `Column "${d}" appears more than once in sheet "${spec.sheet}".`, fix: `Delete or rename one of the "${d}" columns (header row).` });
     for (const col of spec.columns) {
       if (colIdx.has(col.name)) continue;
-      if (col.required) errors.push({ level: 'error', sheet: spec.sheet, column: col.name, message: `Required column "${col.name}" is missing from sheet "${spec.sheet}".` });
-      else warnings.push({ level: 'warning', sheet: spec.sheet, column: col.name, message: `Optional column "${col.name}" is missing from sheet "${spec.sheet}"; left empty.` });
+      if (col.required) errors.push({ level: 'error', sheet: spec.sheet, column: col.name, message: `Required column "${col.name}" is missing from sheet "${spec.sheet}".`, fix: `Add a column headed exactly "${col.name}" in the header row (first row) of "${spec.sheet}". Tip: Download data (.xlsx) gives a file with the exact layout to copy.` });
+      else warnings.push({ level: 'warning', sheet: spec.sheet, column: col.name, message: `Optional column "${col.name}" is missing from sheet "${spec.sheet}"; left empty.`, fix: `Add a "${col.name}" column if you have the data; otherwise nothing to do.` });
     }
 
     // ---- row counts
-    if (spec.key === 'event' && t.rows.length !== 1) errors.push({ level: 'error', sheet: spec.sheet, message: `Sheet "${spec.sheet}" must have exactly one data row (found ${t.rows.length}).` });
-    if (spec.key === 'campaigns' && t.rows.length === 0) errors.push({ level: 'error', sheet: spec.sheet, message: `Sheet "${spec.sheet}" has no campaigns.` });
+    if (spec.key === 'event' && t.rows.length !== 1) errors.push({ level: 'error', sheet: spec.sheet, column: '(all rows)', message: `Sheet "${spec.sheet}" must have exactly one data row (found ${t.rows.length}).`, fix: 'Keep the header row and exactly one row describing the event; delete the others.' });
+    if (spec.key === 'campaigns' && t.rows.length === 0) errors.push({ level: 'error', sheet: spec.sheet, column: '(all rows)', message: `Sheet "${spec.sheet}" has no campaigns.`, fix: 'Add at least one campaign row (campaign_id, campaign_name, channel, …).' });
     if (spec.key !== 'event' && spec.key !== 'campaigns' && t.rows.length === 0)
-      warnings.push({ level: 'warning', sheet: spec.sheet, message: `Sheet "${spec.sheet}" has no rows; metrics that need it will show as not available.` });
+      warnings.push({ level: 'warning', sheet: spec.sheet, column: '(all rows)', message: `Sheet "${spec.sheet}" has no rows; metrics that need it will show as not available.`, fix: 'Add rows if you have this data; otherwise nothing to do.' });
 
     // ---- cell-level checks, aggregated per (column, problem)
     const bad = new Map<string, { column: string; message: string; level: 'error' | 'warning'; rows: number[]; values: Set<string> }>();
@@ -94,7 +96,7 @@ export function validateSourcePack(pack: SourcePack, ctx: ValidationContext = {}
     for (const b of bad.values()) {
       const vals = b.values.size ? ` e.g. ${[...b.values].map(x => JSON.stringify(x)).join(', ')}` : '';
       const iss: Issue = { level: b.level, sheet: spec.sheet, column: b.column, rows: b.rows.slice(0, MAX_ROWS_LISTED), count: b.rows.length,
-        message: `${b.message} in column "${b.column}" (${b.rows.length} row${b.rows.length === 1 ? '' : 's'})${vals}.` };
+        message: `${b.message} in column "${b.column}" of sheet "${spec.sheet}" (${b.rows.length} row${b.rows.length === 1 ? '' : 's'})${vals}.`, fix: fixFor(b.message, b.column, spec) };
       (b.level === 'error' ? errors : warnings).push(iss);
     }
 
@@ -109,7 +111,7 @@ export function validateSourcePack(pack: SourcePack, ctx: ValidationContext = {}
         if (!first.has(id)) first.set(id, body); else if (first.get(id) !== body) conflict.push(rowNo(i));
       });
       if (conflict.length) warnings.push({ level: 'warning', sheet: spec.sheet, column: spec.pk, rows: conflict.slice(0, MAX_ROWS_LISTED), count: conflict.length,
-        message: `${conflict.length} row(s) repeat an existing ${spec.pk} with different content; the first occurrence is kept.` });
+        message: `${conflict.length} row(s) repeat an existing ${spec.pk} with different content; the first occurrence is kept.`, fix: `Give each row its own ${spec.pk}, or delete the extra rows (listed).` });
     }
   }
 
@@ -118,13 +120,13 @@ export function validateSourcePack(pack: SourcePack, ctx: ValidationContext = {}
   if (ev && ev.t.rows.length === 1) {
     const o = Object.fromEntries(ev.t.columns.map((c, i) => [c, ev.t.rows[0][i]]));
     if (Number.isFinite(ts(o.event_starts_at)) && Number.isFinite(ts(o.event_ends_at)) && ts(o.event_ends_at) < ts(o.event_starts_at))
-      errors.push({ level: 'error', sheet: ev.spec.sheet, message: 'event_ends_at is before event_starts_at.' });
+      errors.push({ level: 'error', sheet: ev.spec.sheet, column: 'event_ends_at', message: 'event_ends_at is before event_starts_at.', fix: 'Set event_ends_at to the same moment as event_starts_at or later.' });
     if (Number.isFinite(ts(o.history_start)) && Number.isFinite(ts(o.history_end)) && ts(o.history_end) < ts(o.history_start))
-      errors.push({ level: 'error', sheet: ev.spec.sheet, message: 'history_end is before history_start.' });
+      errors.push({ level: 'error', sheet: ev.spec.sheet, column: 'history_end', message: 'history_end is before history_start.', fix: 'Set history_end to the same moment as history_start or later.' });
     if (!isEmpty(o.timezone) && String(o.timezone) !== SUPPORTED_TIMEZONE)
-      warnings.push({ level: 'warning', sheet: ev.spec.sheet, column: 'timezone', message: `timezone "${o.timezone}" differs from ${SUPPORTED_TIMEZONE}; dates are still computed as end-of-day ${SUPPORTED_TIMEZONE}, and timestamps without an offset are read as +05:30.` });
+      warnings.push({ level: 'warning', sheet: ev.spec.sheet, column: 'timezone', message: `timezone "${o.timezone}" differs from ${SUPPORTED_TIMEZONE}; dates are still computed as end-of-day ${SUPPORTED_TIMEZONE}, and timestamps without an offset are read as +05:30.`, fix: 'Use Asia/Kolkata, or make sure every timestamp carries its own offset (e.g. +05:30).' });
     if (!isEmpty(o.currency) && String(o.currency) !== SUPPORTED_CURRENCY)
-      warnings.push({ level: 'warning', sheet: ev.spec.sheet, column: 'currency', message: `currency "${o.currency}" differs from ${SUPPORTED_CURRENCY}; spend columns are named *_inr and are shown as ₹.` });
+      warnings.push({ level: 'warning', sheet: ev.spec.sheet, column: 'currency', message: `currency "${o.currency}" differs from ${SUPPORTED_CURRENCY}; spend columns are named *_inr and are shown as ₹.`, fix: 'Use INR, or convert spend to INR before uploading.' });
   }
 
   // ---- references (warnings: the engine handles them, but the user should know)
@@ -141,7 +143,7 @@ export function validateSourcePack(pack: SourcePack, ctx: ValidationContext = {}
     const miss: number[] = [];
     x.t.rows.forEach((r, i) => { if (!isEmpty(r[j]) && !target.has(String(r[j]))) miss.push(rowNo(i)); });
     if (miss.length) warnings.push({ level: 'warning', sheet: x.spec.sheet, column: col, rows: miss.slice(0, MAX_ROWS_LISTED), count: miss.length,
-      message: `${miss.length} row(s) reference a ${targetCol} not found in "${tables[targetKey].spec.sheet}"; ${consequence}` });
+      message: `${miss.length} row(s) reference a ${targetCol} not found in "${tables[targetKey].spec.sheet}"; ${consequence}`, fix: `Correct the ${col} in the rows listed, or add the missing ${targetCol} rows to "${tables[targetKey].spec.sheet}".` });
   };
   ref('registrations', 'person_id', 'people', 'person_id', 'person type is unknown, so they are not counted as external.');
   ref('checkins', 'person_id', 'people', 'person_id', 'person type is unknown, so they are not counted as visitors.');
@@ -160,11 +162,22 @@ export function validateSourcePack(pack: SourcePack, ctx: ValidationContext = {}
       const early: number[] = [];
       reg.t.rows.forEach((r, i) => { const f = seen.get(String(r[rpj])); const t = ts(r[rtj]); if (f !== undefined && Number.isFinite(f) && Number.isFinite(t) && t < f) early.push(ctx.rowNumbers?.registrations?.[i] ?? i + 2); });
       if (early.length) warnings.push({ level: 'warning', sheet: reg.spec.sheet, column: 'registered_at', rows: early.slice(0, MAX_ROWS_LISTED), count: early.length,
-        message: `${early.length} registration(s) are dated before the person's first_seen_at in "${ppl.spec.sheet}"; they are kept as-is, so a campaign can show more registrations than identified people on dates in between.` });
+        message: `${early.length} registration(s) are dated before the person's first_seen_at in "${ppl.spec.sheet}"; they are kept as-is, so a campaign can show more registrations than identified people on dates in between.`, fix: 'Check first_seen_at for these people; no action is needed if they really registered first.' });
     }
   }
 
   return { errors, warnings };
+}
+
+function fixFor(problem: string, column: string, spec: SheetSpec): string {
+  if (problem === 'missing ID') return `Fill in a unique ${column} in every row listed.`;
+  if (problem === 'missing value') return `Fill in ${column} in every row listed.`;
+  if (problem.startsWith('unparseable timestamp')) return `Write ${column} as YYYY-MM-DD HH:MM:SS (optionally +05:30) or as an Excel date-time cell.`;
+  if (problem.startsWith('unparseable date')) return `Write ${column} as YYYY-MM-DD or as an Excel date cell.`;
+  if (problem === 'not a number') return `Enter a plain number in ${column} (no ₹ sign, commas as text or words).`;
+  const allowed = spec.columns.find(c => c.name === column)?.allowed;
+  if (allowed) return `Use one of these values in ${column}, spelled exactly: ${allowed.join(', ')}.`;
+  return `Correct ${column} in the rows listed.`;
 }
 
 /** Add any missing optional columns (as empty values) so the engine sees a consistent shape. */

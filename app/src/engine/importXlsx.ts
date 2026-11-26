@@ -111,7 +111,7 @@ export function importAttendeeXlsx(data: ArrayBuffer | Uint8Array): ImportResult
   try {
     wb = XLSX.read(data instanceof Uint8Array ? data : new Uint8Array(data), { type: 'array', cellDates: false, cellText: false, cellNF: false, cellHTML: false });
   } catch (e: any) {
-    return { ok: false, errors: [{ level: 'error', sheet: '(file)', message: `Not a readable .xlsx workbook: ${e?.message ?? e}` }], warnings: [] };
+    return { ok: false, errors: [{ level: 'error', sheet: '(file)', column: '(whole file)', message: `Not a readable .xlsx workbook: ${e?.message ?? e}`, fix: 'Open it in Excel and save it as "Excel Workbook (.xlsx)", then upload again.' }], warnings: [] };
   }
   const date1904 = !!wb.Workbook?.WBProps?.date1904;
   const pack: SourcePack = { event: { columns: [], rows: [] }, fieldGuide: [], readme: [] };
@@ -124,7 +124,7 @@ export function importAttendeeXlsx(data: ArrayBuffer | Uint8Array): ImportResult
     const g = ws ? grid(ws) : null;
     if (!g) {
       if (spec.optionalSheet) { absentSheets.push(spec.key); pack[spec.key] = { columns: spec.columns.map(c => c.name), rows: [] }; continue; }
-      if (ws) pre.push({ level: 'error', sheet: spec.sheet, message: `Required sheet "${spec.sheet}" is empty (no header row).` });
+      if (ws) pre.push({ level: 'error', sheet: spec.sheet, column: '(header row)', message: `Required sheet "${spec.sheet}" is empty (no header row).`, fix: `Put the column names from the Field guide in the first row of "${spec.sheet}", then the data below. Tip: Download data (.xlsx) gives a file with the exact layout to copy.` });
       // a fully missing sheet is reported by the validator
       continue;
     }
@@ -150,8 +150,8 @@ export function importAttendeeXlsx(data: ArrayBuffer | Uint8Array): ImportResult
   }
 
   const { errors, warnings } = validateSourcePack(pack, { rowNumbers, absentSheets });
-  if (!rm) warnings.push({ level: 'warning', sheet: README_SHEET, message: `Sheet "${README_SHEET}" not found (informational only).` });
-  if (!fg) warnings.push({ level: 'warning', sheet: FIELD_GUIDE_SHEET, message: `Sheet "${FIELD_GUIDE_SHEET}" not found (informational only).` });
+  if (!rm) warnings.push({ level: 'warning', sheet: README_SHEET, column: '(whole sheet)', message: `Sheet "${README_SHEET}" not found (informational only).`, fix: 'Nothing to do; the sheet only documents the data.' });
+  if (!fg) warnings.push({ level: 'warning', sheet: FIELD_GUIDE_SHEET, column: '(whole sheet)', message: `Sheet "${FIELD_GUIDE_SHEET}" not found (informational only).`, fix: 'Nothing to do; the column rules are built into the app.' });
   const allErrors = [...pre, ...errors.filter(e => !pre.some(p => p.sheet === e.sheet && /missing\.$/.test(e.message)))];
   if (allErrors.length) return { ok: false, errors: allErrors, warnings };
   const filled = fillMissingColumns(pack);

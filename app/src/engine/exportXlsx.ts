@@ -53,7 +53,7 @@ export function packToXlsxBytes(pack: SourcePack): Uint8Array {
     if (!t) continue;
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([t.columns, ...t.rows.map(r => r.map(cell))]), s.sheet);
   }
-  return new Uint8Array(XLSX.write(wb, { type: 'array', bookType: 'xlsx' }));
+  return new Uint8Array(XLSX.write(wb, { type: 'array', bookType: 'xlsx', compression: true }));
 }
 
 export function exportFileName(pack: SourcePack, edits: Edit[], today = new Date().toISOString().slice(0, 10)): string {

@@ -15,6 +15,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const BASE = process.argv[2] ?? 'http://localhost:4173';
 const SHOTS = process.argv[3] ?? path.join(here, '../../docs/screenshots');
 const XLSX = path.join(here, '../src/engine/__tests__/fixtures/generated-2026.xlsx');
+const ODD = path.join(here, '../src/engine/__tests__/fixtures/odd-valid.xlsx');
 const EXP26 = JSON.parse(readFileSync(path.join(here, '../src/engine/__tests__/fixtures/generated-2026.expected.json'), 'utf8'));
 const D26 = Object.keys(EXP26.as_of).sort();
 const E26 = EXP26.as_of[D26[D26.length - 1]];
@@ -397,6 +398,45 @@ await page.getByRole('button', { name: 'Reset to original' }).click();
 await page.waitForFunction(() => document.querySelector('[data-testid="dataset-badge"]')?.textContent?.includes('Original dataset'));
 check('Reset to original after the round trip: original numbers, no edits', (await kpi('kpi-visitors')) === 2050 && !(await badge()).includes('edit'));
 
+
+// ---- error boundaries: a view that cannot render shows the reason and a way out, never a white screen
+const errsBeforeCrash = errors.length;
+await page.evaluate(() => sessionStorage.setItem('growth-center:crash', 'channels'));
+await go('channels', '[data-testid="view-crash"]');
+check('error boundary: a crashing view says why, with Reset to original; the top bar and nav still work',
+  (await text('[data-testid="view-crash"]')).includes("couldn't render this data") && (await text('[data-testid="view-crash"]')).includes('deliberate test crash')
+  && (await page.locator('[data-testid="crash-reset"]').count()) === 1 && (await page.locator('[data-testid="dataset-badge"]').count()) === 1);
+await go('overview', '[data-testid="kpi-visitors"]');
+check('error boundary: other views keep working', (await page.locator('[data-testid="view-crash"]').count()) === 0);
+await page.evaluate(() => sessionStorage.setItem('growth-center:crash', 'copilot'));
+await go('diagnose', '[data-testid="bottleneck"]');
+check('error boundary: a crashing copilot panel does not take the page down', (await page.locator('[data-testid="view-crash"]').count()) === 1 && (await page.locator('[data-testid="bottleneck"]').count()) === 1);
+await page.evaluate(() => sessionStorage.removeItem('growth-center:crash'));
+await page.reload();
+await page.waitForSelector('[data-testid="bottleneck"]');
+errors.splice(errsBeforeCrash); // React logs the deliberate crashes; nothing else from this step is expected
+
+// ---- an odd but valid file (no-spend campaign, a refund, zero budget, one-day event): every screen renders
+await page.setInputFiles('[data-testid="upload-input"]', ODD);
+await page.waitForSelector('[data-testid="upload-dialog"]', { timeout: 30000 });
+check('odd file: passes validation', (await text('[data-testid="upload-dialog"]')).includes('passed validation'));
+await page.click('[data-testid="upload-accept"]');
+await page.waitForFunction(() => document.querySelector('[data-testid="dataset-badge"]')?.textContent?.includes('Uploaded'));
+const oddScreens = [['overview', '[data-testid="kpi-visitors"]'], ['channels', '[data-testid="channels-table"]'], ['diagnose', '[data-testid="bottleneck"]'],
+  ['manage/tasks', '[data-testid="tasks-table"]'], ['manage/campaigns', '[data-testid="campaigns-table"]'], ['manage/bets', '[data-testid="bets"]'], ['manage/edits', '[data-testid="edit-log"]'], ['settings', '[data-testid="settings-save"]']];
+const oddBad = [];
+for (const [p, sel] of oddScreens) {
+  await go(p, sel);
+  const body = await page.locator('main').innerText();
+  if ((await page.locator('[data-testid="view-crash"]').count()) > 0 || /\bNaN\b|Infinity|undefined/.test(body)) oddBad.push(p);
+}
+await page.getByRole('button', { name: 'Pre-event' }).click();
+await go('overview', '[data-testid="kpi-visitors"]');
+if (/\bNaN\b|Infinity|undefined/.test(await page.locator('main').innerText())) oddBad.push('overview pre-event');
+check('odd file: every screen renders with no crash, NaN, Infinity or "undefined" (also pre-event)', oddBad.length === 0, oddBad.join(','));
+await shot('15-odd-file-overview.png', true);
+await page.getByRole('button', { name: 'Reset to original' }).click();
+await page.waitForFunction(() => document.querySelector('[data-testid="dataset-badge"]')?.textContent?.includes('Original dataset'));
 
 // the two 503s injected for the busy-model scenario are logged by the browser itself; nothing else is allowed
 const injected503 = errors.filter(e => e.includes('status of 503'));

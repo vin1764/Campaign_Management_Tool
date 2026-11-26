@@ -83,7 +83,7 @@ describe('import validation (errors block the dataset, no partial numbers)', () 
     const p = generated();
     setCell(p, 'checkins', 4, 'event_id', null);
     setCell(p, 'checkins', 9, 'event_id', '');
-    const errs = failsWith(packToXlsx(p), /missing ID in column "event_id" \(2 rows\)/);
+    const errs = failsWith(packToXlsx(p), /missing ID in column "event_id" of sheet "[^"]+" \(2 rows\)/);
     expect(errs.find(e => e.column === 'event_id')?.rows).toEqual([6, 11]); // header is row 1, data row 0 is row 2
   });
 

@@ -217,3 +217,7 @@ table.grid td select.cell { min-width: 84px; }
 .sub.clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
 .sub.clamp.open { display: block; -webkit-line-clamp: unset; }
 table[data-testid="tasks-table"] td:first-child { max-width: 420px; }
+
+/* error boundary */
+.panel.crash { border-color: var(--danger, #c0392b); }
+.panel.crash h3 { margin: 0 0 6px; }

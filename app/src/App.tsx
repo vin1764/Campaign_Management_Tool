@@ -5,9 +5,11 @@ import { Diagnose } from './pages/Diagnose';
 import { Settings } from './pages/Settings';
 import { Overview } from './pages/Overview';
 import { useApp } from './state/useApp';
+import { resetMessage } from './ui/messages';
 import { Nav, TopBar } from './ui/Shell';
 import { CopilotPanel } from './ui/Copilot';
 import { PAGES, type Page } from './ui/nav';
+import { CrashProbe, ErrorBoundary } from './ui/ErrorBoundary';
 
 const pageFromHash = (): Page => {
   const p = location.hash.replace(/^#\/?/, '').split('/')[0] as Page;
@@ -29,13 +31,20 @@ export default function App() {
       <div className="body">
         <Nav page={page} go={go} />
         <main>
-          {page === 'overview' && <Overview st={st} />}
-          {page === 'channels' && <Channels st={st} />}
-          {page === 'diagnose' && <Diagnose st={st} actions={actions} />}
-          {page === 'manage' && <Manage st={st} actions={actions} />}
-          {page === 'settings' && <Settings key={st.active.key} st={st} actions={actions} />}
+          <ErrorBoundary label={page} resetKey={`${page}|${st.active.key}|${st.asOf}|${st.ws.edits.length}`}
+            onReset={() => { if (confirm(resetMessage(st.shared, st.active.kind === 'upload'))) actions.resetToOriginal(); }}>
+            <CrashProbe view={page} />
+            {page === 'overview' && <Overview st={st} />}
+            {page === 'channels' && <Channels st={st} />}
+            {page === 'diagnose' && <Diagnose st={st} actions={actions} />}
+            {page === 'manage' && <Manage st={st} actions={actions} />}
+            {page === 'settings' && <Settings key={st.active.key} st={st} actions={actions} />}
+          </ErrorBoundary>
         </main>
-        <CopilotPanel key={st.active.key} open={copilot} onClose={() => setCopilot(false)} st={st} actions={actions} />
+        <ErrorBoundary label="copilot" resetKey={st.active.key}>
+          <CrashProbe view="copilot" />
+          <CopilotPanel key={st.active.key} open={copilot} onClose={() => setCopilot(false)} st={st} actions={actions} />
+        </ErrorBoundary>
       </div>
     </div>
   );

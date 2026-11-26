@@ -106,12 +106,14 @@ The browser check runs every screen on both datasets (see Testing).
 
 ## Testing
 
-`cd app && npm test` runs offline (no network, no keys): **268 tests**.
+`cd app && npm test` runs offline (no network, no keys): **308 tests**.
 
 | File | Tests | What |
 |---|---|---|
 | `engine/__tests__/engine.test.ts` | 14 | original regression pins (2025) |
 | `engine/__tests__/import.test.ts` | 16 | xlsx import = source.json cell for cell; every validation error/warning path |
+| `engine/__tests__/fuzz.test.ts` | 33 | 30 perturbed variants of both datasets (dropped rows, deleted campaign, no-spend campaign, refunds, zero budget, no targets, all cancelled, no check-ins, one-day event, dates +1 year, conflicting duplicate IDs, random nulls): nothing throws, no NaN/Infinity anywhere (engine + every tool), funnel invariants hold; scanner self-test; writes the odd-but-valid upload |
+| `engine/__tests__/upload-messages.test.ts` | 7 | every upload problem names the sheet and column and says how to fix it |
 | `engine/__tests__/export.test.ts` | 7 | Download data (.xlsx) → re-import = identical snapshot on every replay date, with and without edits, both datasets |
 | `engine/__tests__/capacity-budget.test.ts` | 11 | venue capacity assumption (unset = unchanged; caps the pre-event projection; binds / does not bind on the peak day; copilot), budget edit → pacing, flags, copilot |
 | `engine/__tests__/generated.test.ts` | 14 | TS engine vs independent Python reference (296 values), adaptability, no 2025 leftovers |
@@ -127,7 +129,7 @@ The browser check runs every screen on both datasets (see Testing).
 | `copilot/__tests__/retry.test.ts` | 16 | mocked SDK: 503 → success, 429 → success, quota 429 → next model at once, primary exhausted → fallback, all fail → friendly busy, 400 not retried, 404 skips model, time budget; client busy retry + messages |
 | `copilot/__tests__/evals.test.ts` | 8 | eval set validity; every expectation resolves on both datasets; scoring |
 
-**Browser check** (`app/scripts/browser-check.mjs`, Playwright + Chromium, against the production build): **114 checks** across every screen on the original **and** the uploaded 2026 dataset, plus the full demo workflow with a test-only scripted model. All pass. Screenshots are in `docs/screenshots/`.
+**Browser check** (`app/scripts/browser-check.mjs`, Playwright + Chromium, against the production build): **119 checks** across every screen on the original **and** the uploaded 2026 dataset, plus the full demo workflow with a test-only scripted model. All pass. Screenshots are in `docs/screenshots/`.
 
 Other gates at every checkpoint: `tsc` (app, tests, api, evals), `oxlint`, `npm run build`, and a secret scan before every commit.
 
