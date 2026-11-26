@@ -12,7 +12,7 @@ export interface GPart {
   functionResponse?: { id?: string; name: string; response: Record<string, unknown> };
 }
 export interface GContent { role: 'user' | 'model'; parts: GPart[] }
-export interface ChatRequest { contents: GContent[]; tools: ReturnType<typeof toolDeclarations>; context: string }
+export interface ChatRequest { contents: GContent[]; tools: ReturnType<typeof toolDeclarations>; context: string; final?: boolean }
 export type ChatResponse = { ok: true; content: GContent; model?: string } | { ok: false; status: number; error: string; detail?: string; retryable?: boolean };
 export type Transport = (req: ChatRequest) => Promise<ChatResponse>;
 
@@ -77,7 +77,9 @@ export async function runTurn(o: {
     turn.rounds = round + 1;
     let res: ChatResponse | null = null;
     for (let retry = 0; ; retry++) {
-      try { res = await o.transport({ contents: trimHistory(work), tools, context }); }
+      // last round: ask for an answer with tools off (live eval: the model kept querying until the round cap)
+      const final = round === maxRounds - 1 && round > 0;
+      try { res = await o.transport({ contents: trimHistory(work), tools, context, ...(final ? { final: true } : {}) }); }
       catch (e) { return fail('network', `Network error: ${(e as Error).message}`); }
       const busy = !res.ok && (res.retryable || res.status === 503 || res.status === 429);
       if (!busy || retry >= (o.busyRetries ?? 1)) break;

@@ -34,6 +34,19 @@ describe.each([['2025', ds25, END25], ['2026 generated', ds26, END26]] as const)
     expect(r.as_of).toBe(end);
     expect(r.projection.basis).toBe('actual');
   });
+  it('diagnose gives people lost per step; get_campaigns gives the denominators behind every share (live eval q12/q16)', () => {
+    const d: any = run(ctx, 'diagnose').result;
+    const F = ctx.s.totals.funnel;
+    expect(d.bottleneck[0].people_lost).toBe(F.identified - F.registered);
+    for (const b of d.bottleneck) expect(b.people_lost).toBeGreaterThanOrEqual(0);
+    const c: any = run(ctx, 'get_campaigns').result;
+    const den = c.share_denominators;
+    expect(den.total_net_spend_inr).toBe(ctx.s.totals.spend);
+    for (const x of c.campaigns) {
+      if (x.visitor_share != null) expect(x.visitor_share).toBeCloseTo(x.verified_visitors / den.campaign_attributed_verified_visitors, 3);
+      if (x.spend_share != null) expect(x.spend_share).toBeCloseTo(x.net_spend_inr / den.total_net_spend_inr, 3);
+    }
+  });
   it('get_overview: Identified excludes walk-ins; the goal counts only people identified by the deadline (live QA)', () => {
     const r: any = run(ctx, 'get_overview').result;
     const T = ctx.s.totals;
@@ -192,6 +205,8 @@ describe('conversation loop with a scripted fake model (offline)', () => {
     const start: GContent[] = [{ role: 'user', parts: [{ text: 'old' }] }, { role: 'model', parts: [{ text: 'old answer' }] }];
     const { turn, history } = await runTurn({ question: 'loop forever', history: start, ctx, transport: t });
     expect(t.requests).toHaveLength(MAX_ROUNDS);
+    // only the last request asks for an answer with tools off (a model that ignores it is still cut off)
+    expect(t.requests.map(r => r.final === true)).toEqual([...Array(MAX_ROUNDS - 1).fill(false), true]);
     expect(turn.error).toMatch(/Stopped after 6 tool rounds/);
     expect(turn.answer).toBeNull();
     expect(history).toBe(start);

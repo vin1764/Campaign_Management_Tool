@@ -91,18 +91,19 @@ export const TOOLS: ToolDef[] = [
             decision: r.decision, reasons: r.reasons,
           };
         }),
+        share_denominators: { total_net_spend_inr: s.totals.spend, campaign_attributed_verified_visitors: s.campaigns.reduce((a, c) => a + c.visitors, 0), campaign_attributed_registrations: s.campaigns.reduce((a, c) => a + c.registered, 0), note: 'spend_share = net_spend_inr / total_net_spend_inr; visitor_share = verified_visitors / campaign_attributed_verified_visitors (walk-ins excluded); registration_share likewise.' },
         notes: ['cost null = not available (no spend recorded, no outcomes, or before the event)', s.engagementAttribution],
       };
     },
   },
   {
     name: 'diagnose',
-    description: 'Flags (severity, message, evidence) and the bottleneck: each nested funnel step (campaign-identified people; walk-ins excluded) with its rate, the best campaign at that step, the gap, and the visitors recoverable if the step matched the best campaign. The step with the most recoverable visitors is marked top.',
+    description: 'Flags (severity, message, evidence) and the bottleneck: each nested funnel step (campaign-identified people; walk-ins excluded) with people entering and people_lost (where most people are lost), its rate, the best campaign at that step, the gap, and the visitors recoverable if the step matched the best campaign. The step with the most recoverable visitors is marked top.',
     parameters: NO_ARGS,
     run: ({ s }) => ({
       as_of: s.asOf, phase: s.phase, flags: diagnose(s).flags,
       bottleneck: bottleneckStrip(s).map(b => ({
-        step: `${b.from} → ${b.to}`, people_entering: b.entering, rate: r2(b.rate),
+        step: `${b.from} → ${b.to}`, people_entering: b.entering, people_lost: b.entering - b.exiting, rate: r2(b.rate),
         best_campaign: b.best ? { name: b.best.campaign_name, rate: r2(b.best.rate), people_entering: b.best.entering } : null,
         gap: r2(b.gap), downstream_to_admitted: r2(b.downstream), downstream_is_assumption: b.downstreamAssumed,
         recoverable_visitors: b.recoverable == null ? null : Math.round(b.recoverable), top: b.top, lowest_rate: b.weakest, note: b.note,

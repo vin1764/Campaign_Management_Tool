@@ -262,14 +262,16 @@
       "question": "Where are we losing the most people right now?",
       "as_of": "latest",
       "expect_tools": [
+        "diagnose",
         "get_leaks"
       ],
       "expect": [
         {
-          "tool": "get_leaks",
-          "path": "leaks[max:count].count"
+          "tool": "diagnose",
+          "path": "bottleneck[max:people_lost].people_lost"
         }
-      ]
+      ],
+      "note": "Most people lost = the funnel step with the largest people_lost (not recoverable visitors, not one leak)."
     },
     {
       "id": "q17",

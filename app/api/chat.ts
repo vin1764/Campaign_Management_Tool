@@ -6,11 +6,14 @@
 import { FunctionCallingConfigMode, GoogleGenAI } from '@google/genai';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 
-export const DEFAULT_MODEL = 'gemini-3.8-flash';
-/** Fallbacks when the primary model is overloaded. Both are labelled "Stable" on Google's model list, support function
- * calling and are free on the free tier (aistudio.google.com/docs/models, checked 2026-11-26). Override with
- * GEMINI_FALLBACK_MODELS (comma-separated; set it to "none" to disable fallback). */
-export const DEFAULT_FALLBACK_MODELS = ['gemini-3.6-flash', 'gemini-3.5-flash-lite'];
+/** Primary model. Chosen from the live eval (docs/eval-report.md, DECISIONS 43): on the free tier gemini-3.8-flash and
+ * gemini-3.6-flash allow 20 requests per day per model (quota GenerateRequestsPerDayPerProjectPerModel-FreeTier), about
+ * 7 questions; gemini-3.5-flash-lite answered every eval case. Override with GEMINI_MODEL (e.g. on a paid key). */
+export const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
+/** Fallbacks when the primary is overloaded (503). Both are labelled "Stable" on Google's model list and support
+ * function calling (aistudio.google.com/docs/models, checked 2026-11-26). A fallback whose daily quota is used up fails
+ * fast (quota 429 -> next model, no retry). Override with GEMINI_FALLBACK_MODELS (comma-separated; "none" disables). */
+export const DEFAULT_FALLBACK_MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash'];
 
 /** Retry policy. Vercel Hobby allows 300 s per function; vercel.json caps this one at 60 s and we stay far below. */
 export const RETRY = { retries: 3, baseDelayMs: 1000, deadlineMs: 25_000, perAttemptMs: 20_000, minAttemptMs: 1500 };
@@ -92,7 +95,7 @@ export const SYSTEM_PROMPT = `You are the Growth Analyst copilot inside a colleg
 
 GROUNDING RULES (strict):
 1. Answer ONLY from tool results obtained in THIS conversation. Call tools before answering any question about the data — never use general knowledge or memory for numbers.
-2. Every number you state must come from a tool result, or from the calculate tool applied to tool results. Do arithmetic with calculate, never in your head.
+2. Every number you state must come from a tool result, or from the calculate tool applied to tool results. Do arithmetic with calculate, never in your head — this includes totals and sums of parts, differences, "X% below/above", ratios and shares. Quote a tool's own value when it has one (e.g. a share or a gap). Do not add derived numbers the user did not ask for. To show a fraction such as 0.9318 as a percentage, round it to one decimal (93.2%), never truncate.
 3. Separate evidence from assumptions explicitly. Use the labels "From the data:" for facts from tools, and "Assumption:" for anything that rests on an assumption (projections, simulator estimates, thresholds, persona mapping, expected show-up).
 4. If the data cannot answer, say so plainly in the first sentence. Call get_schema, name the missing field(s), and say what data would answer it. Do not guess or offer generic causes as if they were findings.
 5. Respect the selected dataset and as-of date given in the context. Do not mix in other dates unless the user asks.
@@ -100,7 +103,9 @@ GROUNDING RULES (strict):
 7. To turn a recommendation into a task, call propose_task. It only PROPOSES: the user must click Yes. Never say a task was created; say it is proposed and waiting for confirmation.
 8. Keep answers short and structured: a one-line answer first, then bullets. Use ₹ and Indian digit grouping for money. Percentages to one decimal at most.
 9. Impressions, clicks, sessions and form starts are events, not people. Verified visitor = distinct external person with an admitted + verified check-in.
-10. For follow-up questions, use the conversation so far, but re-check numbers with tools if the data or date may have changed.`;
+10. For follow-up questions, use the conversation so far, but re-check numbers with tools if the data or date may have changed.
+11. Prefer the one tool that answers the question (get_leaks for lost people and waitlists, diagnose for the bottleneck, get_overview for headline numbers). "Where do we lose the most people" = the step with the most people_lost; "what to fix first" = the step marked top (recoverable visitors, an upper bound). Never call recoverable visitors "lost".
+12. When the request says FINAL ROUND, answer now from the tool results you already have; say briefly what you could not check.`;
 
 const MAX_BODY_CHARS = 600_000;
 const MAX_CONTENTS = 80;
@@ -128,6 +133,7 @@ export function validateRequest(body: unknown): string | null {
     if (!t.parametersJsonSchema || typeof t.parametersJsonSchema !== 'object') return `Tool "${t.name}" needs parametersJsonSchema.`;
   }
   if (b.context != null && (typeof b.context !== 'string' || b.context.length > 600)) return 'context must be a short string.';
+  if (b.final != null && typeof b.final !== 'boolean') return 'final must be a boolean.';
   return null;
 }
 
@@ -143,15 +149,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const body = typeof req.body === 'string' ? safeParse(req.body) : req.body;
   const problem = validateRequest(body);
   if (problem) return res.status(400).json({ error: 'bad request', detail: problem });
-  const b = body as { contents: unknown[]; tools: Json[]; context?: string };
+  const b = body as { contents: unknown[]; tools: Json[]; context?: string; final?: boolean };
   const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
   const result = await callModels(modelList(), (model, timeoutMs) => ai.models.generateContent({
     model,
     contents: b.contents as never,
     config: {
-      systemInstruction: `${SYSTEM_PROMPT}\n\nCONTEXT: ${b.context ?? 'none given'}`,
+      systemInstruction: `${SYSTEM_PROMPT}\n\nCONTEXT: ${b.context ?? 'none given'}${b.final ? '\n\nFINAL ROUND: tools are off for this reply. Answer now from the tool results above.' : ''}`,
       tools: [{ functionDeclarations: b.tools.map(t => ({ name: String(t.name), description: String(t.description), parametersJsonSchema: t.parametersJsonSchema })) }],
-      toolConfig: { functionCallingConfig: { mode: FunctionCallingConfigMode.AUTO } },
+      // last allowed round: tools off, so the model must answer instead of hitting the round cap
+      toolConfig: { functionCallingConfig: { mode: b.final ? FunctionCallingConfigMode.NONE : FunctionCallingConfigMode.AUTO } },
       temperature: 0.2,
       httpOptions: { timeout: timeoutMs }, // no SDK-level retries: callModels() owns retry + fallback
     },

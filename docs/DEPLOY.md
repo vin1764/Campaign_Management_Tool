@@ -22,8 +22,8 @@ Supabase is optional: without it, each browser saves its own workspace.
    | Name | Value | Needed? |
    |---|---|---|
    | `GEMINI_API_KEY` | the key from step 1 | yes, for the copilot |
-   | `GEMINI_MODEL` | `gemini-3.8-flash` | optional; this is the default |
-   | `GEMINI_FALLBACK_MODELS` | `gemini-3.6-flash,gemini-3.5-flash-lite` | optional; this is the default. Used when the main model is busy; `none` turns fallback off |
+   | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | optional; this is the default (on the free tier the Flash models allow only 20 requests a day; on a paid key `gemini-3.8-flash` is a good choice) |
+   | `GEMINI_FALLBACK_MODELS` | `gemini-3.8-flash,gemini-3.6-flash` | optional; this is the default. Used when the main model is busy; `none` turns fallback off |
    | `VITE_SUPABASE_URL` | from step 3 | optional |
    | `VITE_SUPABASE_ANON_KEY` | from step 3 | optional |
 

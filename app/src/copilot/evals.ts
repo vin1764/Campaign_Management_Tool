@@ -108,7 +108,14 @@ export function expectedValue(ctx: ToolContext, e: EvalExpectation): unknown {
 }
 
 /** Does the answer state this value (number within rounding tolerance; text case-insensitive)? */
+const SMALL = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 export function answerMentions(answer: string, value: unknown): boolean {
+  if (typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 10) {
+    // the grounding extractor skips bare integers ≤ 10 (list markers, "top 3"), so match them as whole numbers or words
+    const asNumber = new RegExp(`(^|[^\\d.,₹])${value}(?![\\d]|[.,]\\d)`).test(answer);
+    const asWord = new RegExp(`\\b${SMALL[value]}\\b`, 'i').test(answer);
+    return asNumber || asWord || (value === 0 && /\b(no|none)\b/i.test(answer));
+  }
   if (typeof value === 'number') return checkGrounding(answer, [value]).numbers.some(n => n.found);
   if (typeof value === 'string') return answer.toLowerCase().includes(value.toLowerCase());
   return false;

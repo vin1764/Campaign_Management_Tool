@@ -101,12 +101,12 @@ The browser check runs every screen on both datasets (see Testing).
 - **Execution with confirmation:** `propose_task` shows an editable card. Only **Yes** creates the task, as `created_by: ai`, and the activity log records who confirmed it. Seeded example tasks are `created_by: seed` and labelled Sample.
 - **Follow-ups** use the conversation history, which is kept per dataset in the workspace. **Starter questions** are generated from the current diagnosis.
 - **No key, no answers:** without `GEMINI_API_KEY` the panel says "Copilot not configured", with setup steps. It never shows canned replies.
-- **Overload handling:** when Google returns 503 "high demand", 429, other 5xx errors or a timeout, the server retries up to 3 times per model with exponential backoff and jitter (≈1 s, 2 s, 4 s), inside a 25 s budget (the function is capped at 60 s; Vercel Hobby allows 300 s). It then falls back to `GEMINI_FALLBACK_MODELS` (default `gemini-3.6-flash,gemini-3.5-flash-lite`, both labelled Stable by Google). A 400 is never retried. The panel shows "The AI model is busy — retrying…" while it retries once more, then a friendly message with **Retry**, never raw JSON (that goes under "show working"). Each answer shows which model replied.
+- **Overload handling:** when Google returns 503 "high demand", 429, other 5xx errors or a timeout, the server retries up to 3 times per model with exponential backoff and jitter (≈1 s, 2 s, 4 s), inside a 25 s budget (the function is capped at 60 s; Vercel Hobby allows 300 s). It then falls back to `GEMINI_FALLBACK_MODELS` (default `gemini-3.8-flash,gemini-3.6-flash`, both labelled Stable by Google). A 429 "quota exceeded" moves to the next model at once. A 400 is never retried. The panel shows "The AI model is busy — retrying…" while it retries once more, then a friendly message with **Retry**, never raw JSON (that goes under "show working"). Each answer shows which model replied.
 - **Evaluation:** [docs/copilot-evals.json](docs/copilot-evals.json) holds 30 questions: lookups, calculations, comparisons, diagnosis, recommendations, after-edit, follow-ups, cannot-answer and execution. Expected numbers are **not stored**: each names a tool and path, and the engine computes the value at run time. `cd app && npm run eval` runs them against the live model and writes `docs/eval-report.md`.
 
 ## Testing
 
-`cd app && npm test` runs offline (no network, no keys): **228 tests**.
+`cd app && npm test` runs offline (no network, no keys): **233 tests**.
 
 | File | Tests | What |
 |---|---|---|
@@ -120,9 +120,9 @@ The browser check runs every screen on both datasets (see Testing).
 | `engine/__tests__/qa-fixes.test.ts` | 10 | Sample tasks before the event with owners spread, workspace upgrade, untestable signals, Channels default order (both datasets) |
 | `engine/__tests__/settings-bets.test.ts` | 8 | assumption validation, bets KPIs on both datasets, suggestions |
 | `state/__tests__/manage.test.ts` | 18 | data edits flow into analytics, undo/reset, reload persistence, saving policy, API stub |
-| `copilot/__tests__/copilot.test.ts` | 37 | every tool on both datasets and after an edit, scripted-model loop (confirmation, round cap, errors, follow-ups), grounding, server validation + mocked Gemini call, cost labels, Identified by deadline |
-| `copilot/__tests__/retry.test.ts` | 15 | mocked SDK: 503 → success, 429 → success, quota 429 → next model at once, primary exhausted → fallback, all fail → friendly busy, 400 not retried, 404 skips model, time budget; client busy retry + messages |
-| `copilot/__tests__/evals.test.ts` | 6 | eval set validity; every expectation resolves on both datasets; scoring |
+| `copilot/__tests__/copilot.test.ts` | 38 | every tool on both datasets and after an edit, scripted-model loop (confirmation, round cap, errors, follow-ups), grounding, server validation + mocked Gemini call, cost labels, Identified by deadline |
+| `copilot/__tests__/retry.test.ts` | 16 | mocked SDK: 503 → success, 429 → success, quota 429 → next model at once, primary exhausted → fallback, all fail → friendly busy, 400 not retried, 404 skips model, time budget; client busy retry + messages |
+| `copilot/__tests__/evals.test.ts` | 8 | eval set validity; every expectation resolves on both datasets; scoring |
 
 **Browser check** (`app/scripts/browser-check.mjs`, Playwright + Chromium, against the production build): **106 checks** across every screen on the original **and** the uploaded 2026 dataset, plus the full demo workflow with a test-only scripted model. All pass. Screenshots are in `docs/screenshots/`.
 
@@ -151,7 +151,7 @@ To rebuild the verification fixtures (Python 3 with `pandas` and `openpyxl`), se
 | React 19 + TypeScript + Vite | open source | app |
 | recharts | open source | charts |
 | SheetJS CE 0.20.3 (cdn.sheetjs.com) | open source | .xlsx parsing (the npm `xlsx` 0.18.5 has unpatched advisories) |
-| Google Gemini API, `@google/genai` | free tier (`gemini-3.8-flash` default) | copilot |
+| Google Gemini API, `@google/genai` | free tier (`gemini-3.5-flash-lite` default, chosen by the live eval) | copilot |
 | Vercel | Hobby | hosting + `/api/chat` function |
 | Supabase | Free | optional shared saving (one JSON row) |
 | Vitest, Playwright, oxlint | open source | tests, browser check, lint |

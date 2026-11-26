@@ -23,7 +23,7 @@ async function loadHandler(script: Script[], env: Record<string, string> = {}) {
     if (out instanceof Error) throw out;
     return out;
   });
-  vi.doMock('@google/genai', () => ({ GoogleGenAI: class { models = { generateContent }; }, FunctionCallingConfigMode: { AUTO: 'AUTO' } }));
+  vi.doMock('@google/genai', () => ({ GoogleGenAI: class { models = { generateContent }; }, FunctionCallingConfigMode: { AUTO: 'AUTO', NONE: 'NONE' } }));
   Object.assign(process.env, { GEMINI_API_KEY: 'test-key-not-real', ...env });
   const mod = await import('../../../api/chat');
   const slept: number[] = [];
@@ -79,6 +79,20 @@ describe('server: retry with backoff, then model fallback', () => {
     const h = await loadHandler([() => OK()]);
     expect(h.mod.quotaSummary(OVERLOADED)).toBeNull();
     expect(h.mod.classifyError(apiError(503, OVERLOADED)).kind).toBe('retryable');
+  });
+
+  it('final round: tools are switched off and the prompt says so; normal rounds keep AUTO (live eval q18)', async () => {
+    const h = await loadHandler([() => OK()]);
+    await h.call();
+    expect(h.generateContent.mock.calls[0][0].config.toolConfig.functionCallingConfig.mode).toBe('AUTO');
+    const out: { code?: number } = {};
+    const res: any = { status(c: number) { out.code = c; return res; }, json() { return res; }, setHeader() {} };
+    await h.mod.default({ method: 'POST', body: { ...body, final: true } } as any, res);
+    expect(out.code).toBe(200);
+    const cfg = h.generateContent.mock.calls[1][0].config;
+    expect(cfg.toolConfig.functionCallingConfig.mode).toBe('NONE');
+    expect(cfg.systemInstruction).toMatch(/FINAL ROUND/);
+    expect(h.mod.validateRequest({ ...body, final: 'yes' })).toMatch(/final must be a boolean/);
   });
 
   it('429 RESOURCE_EXHAUSTED then success', async () => {

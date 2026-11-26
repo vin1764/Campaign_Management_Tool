@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { SourcePack } from '../../engine/data';
-import { evalContext, expectedValue, retryDelayMs, scoreTurn, type EvalFile } from '../evals';
+import { answerMentions, evalContext, expectedValue, retryDelayMs, scoreTurn, type EvalFile } from '../evals';
 import { runTurn } from '../loop';
 import { TOOL_NAMES } from '../tools';
 import { generated } from '../../engine/__tests__/helpers';
@@ -71,5 +71,20 @@ describe('live eval pacing', () => {
     expect(retryDelayMs('Quota exceeded. Please retry in 12.5s.')).toBe(12500);
     expect(retryDelayMs('{"error":{"code":503,"status":"UNAVAILABLE"}}')).toBeNull();
     expect(retryDelayMs(undefined)).toBeNull();
+  });
+});
+
+describe('scorer (live eval finding: "5 overdue tasks" was scored as not stating 5)', () => {
+  it('small integers match as whole numbers or words, not inside other numbers, dates or list markers', () => {
+    expect(answerMentions('From the data, there are 5 overdue tasks:', 5)).toBe(true);
+    expect(answerMentions('There are five overdue tasks.', 5)).toBe(true);
+    expect(answerMentions('No tasks are overdue.', 0)).toBe(true);
+    expect(answerMentions('Deadline 2025-04-15, ₹5,000 and 2.5%', 5)).toBe(false);
+    expect(answerMentions('There are 15 overdue tasks.', 5)).toBe(false);
+  });
+  it('larger numbers still use the grounding matcher (rounding-aware)', () => {
+    expect(answerMentions('2,050 verified visitors', 2050)).toBe(true);
+    expect(answerMentions('93.2% of target', 0.9318)).toBe(true);
+    expect(answerMentions('93.1% of target', 0.9318)).toBe(false);
   });
 });
