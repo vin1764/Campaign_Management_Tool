@@ -34,7 +34,7 @@ export default function App() {
           <ErrorBoundary label={page} resetKey={`${page}|${st.active.key}|${st.asOf}|${st.ws.edits.length}`}
             onReset={() => { if (confirm(resetMessage(st.shared, st.active.kind === 'upload'))) actions.resetToOriginal(); }}>
             <CrashProbe view={page} />
-            {page === 'overview' && <Overview st={st} />}
+            {page === 'overview' && <Overview st={st} actions={actions} />}
             {page === 'channels' && <Channels st={st} />}
             {page === 'diagnose' && <Diagnose st={st} actions={actions} />}
             {page === 'manage' && <Manage st={st} actions={actions} />}

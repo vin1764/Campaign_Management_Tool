@@ -25,3 +25,9 @@ Baseline before tonight: step 1 checkpoint `6b479d4` — 117 tests passing, buil
 | M5 Grader experience + docs | **done** | 316 · browser 123 / 123 | "How to test this" panel; README "How to evaluate" + status (live vs mocks) + model/quota notes; responsive: no sideways scroll at 1280 px, tables scroll in cards, copilot never covers content at 1366 px. Decisions 64–66. |
 | M6 Final check | **done** | 316 · browser 123 / 123 | Fresh screenshots of every screen; live smoke test 3/3 with 1 model call each (`docs/smoke-report.md`); `docs/BLOCK_REPORT.md`. |
 | Copilot fixes A + B | **done** | 323 · browser 123 / 123 | Conversations per browser (migration drops shared ones; tested); "why" two-part rule + scorer checks + 2 offline tests. Decisions 67–68. |
+
+## UI redesign (clarity first)
+
+| Screen | Status | Tests | Notes |
+|---|---|---|---|
+| Overview | **done** | 331 · browser 130 / 130 | Verdict, 4 tiles, biggest-leak funnel, money + actions cards, Details; Data menu; Ask Copilot (closed by default); no "D" badges. No number changed (all pins pass). Decisions 69–72. |

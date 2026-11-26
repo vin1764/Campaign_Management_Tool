@@ -13,6 +13,7 @@ export function TopBar({ st, actions, onCopilot, copilotOpen }: { st: AppState; 
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [howto, setHowto] = useState(false);
+  const [menu, setMenu] = useState(false);
   const { active, asOf, range, save } = st;
   const step = (n: number) => { const d = addDays(asOf, n); if (d >= range.min && d <= range.max) actions.setAsOf(d); };
   const evStart = st.s.eventDays[0];
@@ -46,11 +47,16 @@ export function TopBar({ st, actions, onCopilot, copilotOpen }: { st: AppState; 
           {st.ws.edits.length > 0 && <b>· {st.ws.edits.length} edit{st.ws.edits.length === 1 ? '' : 's'}</b>}
         </span>
         <input ref={file} type="file" accept=".xlsx" hidden onChange={e => onFile(e.target.files?.[0])} data-testid="upload-input" />
-        <button className="btn" onClick={() => file.current?.click()} disabled={!!busy}>Upload .xlsx</button>
-        <button className="btn" data-testid="download-xlsx" disabled={!!busy}
-          title="The active dataset with all data edits applied, in the upload format: change it in Excel and upload it again."
-          onClick={async () => { const { downloadDataset } = await import('../engine/exportXlsx'); downloadDataset(active.pack, st.ws.edits); }}>Download data (.xlsx)</button>
-        <button className="btn" data-testid="reset-original" onClick={() => { if (confirm(resetMessage(st.shared, active.kind === 'upload'))) actions.resetToOriginal(); }}>Reset to original</button>
+        <div className="menu">
+          <button className="btn" data-testid="data-menu" aria-expanded={menu} onClick={() => setMenu(m => !m)}>Data ▾</button>
+          {menu && <div className="menu-list" data-testid="data-menu-list" onClick={() => setMenu(false)}>
+            <button className="btn" onClick={() => file.current?.click()} disabled={!!busy}>Upload .xlsx</button>
+            <button className="btn" data-testid="download-xlsx" disabled={!!busy}
+              title="The active dataset with all data edits applied, in the upload format: change it in Excel and upload it again."
+              onClick={async () => { const { downloadDataset } = await import('../engine/exportXlsx'); downloadDataset(active.pack, st.ws.edits); }}>Download data (.xlsx)</button>
+            <button className="btn" data-testid="reset-original" onClick={() => { if (confirm(resetMessage(st.shared, active.kind === 'upload'))) actions.resetToOriginal(); }}>Reset to original</button>
+          </div>}
+        </div>
       </div>
 
       <span className="spacer" />
@@ -65,7 +71,7 @@ export function TopBar({ st, actions, onCopilot, copilotOpen }: { st: AppState; 
       </span>
       <button className="btn link" onClick={() => setHowto(true)} data-testid="howto-open">How to test this</button>
       {howto && <HowToTest onClose={() => setHowto(false)} />}
-      <button className="btn" onClick={onCopilot} aria-pressed={copilotOpen}>{copilotOpen ? 'Hide Copilot' : 'Copilot'}</button>
+      <button className="btn primary" onClick={onCopilot} aria-pressed={copilotOpen} data-testid="copilot-toggle">{copilotOpen ? 'Close Copilot' : 'Ask Copilot'}</button>
 
       {busy && <div className="overlay"><div className="dialog"><div className="content">{busy}</div></div></div>}
       {err && <div className="overlay" onClick={() => setErr(null)}><div className="dialog"><div className="content msg err">{err}</div></div></div>}
@@ -115,7 +121,7 @@ export function Nav({ page, go }: { page: Page; go: (p: Page) => void }) {
   return (
     <nav className="nav">
       {PAGES.map(p => <button key={p.id} className={page === p.id ? 'active' : ''} onClick={() => go(p.id)}>{p.label}</button>)}
-      <div className="legend"><Mark kind="data" /> data: computed from the dataset<br /><Mark kind="assumption" /> assumption / plan</div>
+      <div className="legend" data-testid="legend">Numbers are computed from the data (hover one for its source). <Mark kind="assumption" /> = assumption or plan.</div>
     </nav>
   );
 }

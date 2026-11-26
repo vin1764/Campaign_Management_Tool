@@ -2,12 +2,12 @@
 // every number comes from the active data, so the checks work on any dataset.
 
 const HOW_TO_CHANGE: [string, string][] = [
-  ['Upload a file', 'Top bar → Upload .xlsx. Any workbook in the attendee format; the validator says what is wrong, by sheet and column, and how to fix it.'],
-  ['Download, edit in Excel, re-upload', 'Top bar → Download data (.xlsx) gives the active dataset with your data edits applied, in the upload format. Change anything, then Upload .xlsx.'],
+  ['Upload a file', 'Top bar → Data → Upload .xlsx. Any workbook in the attendee format; the validator says what is wrong, by sheet and column, and how to fix it.'],
+  ['Download, edit in Excel, re-upload', 'Top bar → Data → Download data (.xlsx) gives the active dataset with your data edits applied, in the upload format. Change anything, then Upload .xlsx.'],
   ['Edit the data here (with undo)', 'Manage → Data edits: change a registration status, add or remove a check-in, change daily spend, a target or a campaign. Each edit is logged and can be undone; Reset all edits goes back to the source.'],
   ['Change the assumptions', 'Settings: show-up and walk-in assumptions, venue capacity, decision thresholds, elasticity, persona mapping. Every screen and the copilot recompute.'],
   ['Replay history', 'Top bar → As of: pick any date (or Pre-event / Latest). Nothing after that date is used.'],
-  ['Start over', 'Top bar → Reset to original: original data, no edits, Sample tasks. With shared saving on, this resets it for everyone using the link (it asks first).'],
+  ['Start over', 'Top bar → Data → Reset to original: original data, no edits, Sample tasks. With shared saving on, this resets it for everyone using the link (it asks first).'],
 ];
 
 const SUGGESTED_CHECKS: [string, string][] = [

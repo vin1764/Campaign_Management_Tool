@@ -1,0 +1,47 @@
+// The computed verdict sentences and card titles (presentation layer). 2025 values appear here only as pins.
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { buildDataset, type SourcePack } from '../../engine/data';
+import { bottleneckStrip } from '../../engine/diagnosis';
+import { diagnose, leaks, signalLifts } from '../../engine/insights';
+import { snapshot } from '../../engine/metrics';
+import { targetProgress } from '../../engine/overview';
+import { generated, repoFile } from '../../engine/__tests__/helpers';
+import { channelsVerdict, diagnoseVerdict, flagsTitle, funnelTitle, leaksTitle, moneyTitle, overviewVerdict, signalsSummary, words } from '../verdicts';
+
+const ds25 = buildDataset(JSON.parse(readFileSync(repoFile('app/public/data/source.json'), 'utf8')) as SourcePack);
+const all = (ds: ReturnType<typeof buildDataset>, d: string) => {
+  const s = snapshot(ds, d), strip = bottleneckStrip(s), dg = diagnose(s);
+  return {
+    overview: overviewVerdict(s, targetProgress(s), strip), channels: channelsVerdict(s, dg.recommendations), diagnose: diagnoseVerdict(strip),
+    funnel: funnelTitle(strip), money: moneyTitle(s), leaks: leaksTitle(leaks(ds, d)), flags: flagsTitle(dg.flags), signals: signalsSummary(signalLifts(ds, d)),
+  };
+};
+
+describe('verdicts (2025 pins)', () => {
+  it('post-event Overview: the goal result and the biggest fixable leak', () => {
+    const v = all(ds25, '2025-04-20');
+    expect(v.overview).toBe('Missed the visitor goal by 150 (2,050 of 2,200). The biggest fixable leak is show-up: 515 people lost.');
+    expect(v.funnel).toBe('Show-up is the biggest fixable leak');
+    expect(v.diagnose).toBe('Fix show-up first: up to +348 visitors if it matched Campus Ambassadors (upper bound, assumption).');
+    expect(v.channels).toMatch(/^Campaigns: \d+ to scale, \d+ to fix, \d+ to stop/);
+    expect(v.signals).toMatch(/predict/);
+  });
+  it('pre-event Overview: on-track/behind from the projection, marked as an assumption', () => {
+    const v = all(ds25, '2025-04-11');
+    expect(v.overview).toMatch(/^(On track for|Behind) the visitor goal on projection \(assumption\): 2,150 of 2,200\./);
+    expect(v.overview).toMatch(/registration: 700 people lost/);
+  });
+});
+
+describe.each([['2025', () => ds25], ['2026 generated', () => buildDataset(generated())]] as const)('verdicts read correctly on any data (%s)', (_n, get) => {
+  const ds = get();
+  const days = ['history_start', 'event_starts_at', 'history_end'].map(k => String(ds.event[k]).slice(0, 10));
+  it.each(days)('as of %s: verdicts ≤ 25 words, no NaN / undefined / null', d => {
+    const v = all(ds, d);
+    for (const [k, text] of Object.entries(v)) {
+      expect(text, k).not.toMatch(/NaN|undefined|null|Infinity/);
+      if (['overview', 'channels', 'diagnose'].includes(k)) expect(words(text), `${k}: ${text}`).toBeLessThanOrEqual(25);
+    }
+  });
+});

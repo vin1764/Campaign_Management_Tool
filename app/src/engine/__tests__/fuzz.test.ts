@@ -15,6 +15,7 @@ import { seedTasks } from '../workspace';
 import { TOOLS, type ToolContext } from '../../copilot/tools';
 import { seedWorkspace } from '../workspace';
 import { clone, fixture, generated, repoFile } from './helpers';
+import { channelsVerdict, diagnoseVerdict, flagsTitle, funnelTitle, leaksTitle, moneyTitle, overviewVerdict, signalsSummary } from '../../ui/verdicts';
 
 const src25 = JSON.parse(readFileSync(repoFile('app/public/data/source.json'), 'utf8')) as SourcePack;
 
@@ -70,7 +71,11 @@ function exercise(p: SourcePack): void {
       el: elasticityTable(s), seed: seedTasks(ds, d),
       sim: s.campaigns.length >= 2 ? simulateReallocation(s, s.campaigns[0].campaign_id, s.campaigns[1].campaign_id, 1000) : null,
       drafts: [...lk.slice(0, 3).map(l => taskDraftFromLeak(l, s, 'me')), ...dg.flags.slice(0, 3).map(f => taskDraftFromFlag(f, s, 'me'))],
+      // the screens' computed sentences must read correctly on odd data too
+      verdicts: [overviewVerdict(s, targetProgress(s), bottleneckStrip(s)), channelsVerdict(s, dg.recommendations), diagnoseVerdict(bottleneckStrip(s)),
+        funnelTitle(bottleneckStrip(s)), moneyTitle(s), leaksTitle(lk), flagsTitle(dg.flags), signalsSummary(signalLifts(ds, d))],
     };
+    for (const v of out.verdicts) expect(v, v).not.toMatch(/undefined|null\b|NaN|Infinity/);
     const ctx = { ds, s, asOf: d, ws: seedWorkspace(ds, d), datasetLabel: 'fuzz' } as unknown as ToolContext;
     const tools = Object.fromEntries(TOOLS.filter(t => !['propose_task', 'calculate', 'query'].includes(t.name)).map(t => [t.name, t.run(ctx, {})]));
     BAD.length = 0; scan(out, d); scan(tools, `${d}.tools`);

@@ -46,10 +46,15 @@ page.on('dialog', d => d.accept());
 const text = sel => page.locator(sel).first().innerText();
 const kpi = async id => num((await page.locator(`[data-testid="${id}"] .v`).innerText()).replace(/[DA]\s*$/, ''));
 const badge = () => text('[data-testid="dataset-badge"]');
-const shot = (name, full = false) => page.screenshot({ path: path.join(SHOTS, name), fullPage: full });
+const shot = async (name, full = false) => { if (full) await page.evaluate(() => { const m = document.querySelector('main'); if (m) m.scrollTop = 0; }); return page.screenshot({ path: path.join(SHOTS, name), fullPage: full }); };
 const go = async (hash, sel) => { await page.goto(`${BASE}/#/${hash}`); await page.waitForSelector(sel); };
 /** numbers in the side-bucket panel: admitted, 3 buckets, total */
-const sideNumbers = async () => (await page.locator('[data-testid="side-buckets"] td.r').allInnerTexts()).map(t => num(t.replace(/[DA]\s*$/, '')));
+// collapsed "Details" sections render their content only when opened; the Data menu groups Upload / Download / Reset
+const openDetails = async () => { for (let i = 0; i < 20 && (await page.locator('details.more:not([open]) > summary').count()); i++) await page.locator('details.more:not([open]) > summary').first().click(); };
+const closeDetails = async () => { for (let i = 0; i < 20 && (await page.locator('details.more[open] > summary').count()); i++) await page.locator('details.more[open] > summary').first().click(); await page.evaluate(() => { const m = document.querySelector('main'); if (m) m.scrollTop = 0; }); };
+const dataMenu = async () => { if (!(await page.locator('[data-testid="data-menu-list"]').count())) await page.click('[data-testid="data-menu"]'); };
+const resetOriginal = async () => { await dataMenu(); await page.click('[data-testid="reset-original"]'); };
+const sideNumbers = async () => (await openDetails(), await page.locator('[data-testid="side-buckets"] td.r').allInnerTexts()).map(t => num(t.replace(/[DA]\s*$/, '')));
 // ---- copilot helpers. The scripted model is TEST-ONLY and reaches the app only through this request interception.
 let fakeBusy = 0; // > 0: the next N POSTs answer like the live overload (503 after the server's own retries)
 const OVERLOADED = '{"error":{"code":503,"message":"This model is currently experiencing high demand... Please try again later.","status":"UNAVAILABLE"}}';
@@ -60,7 +65,7 @@ const installFakeModel = () => page.route('**/api/chat', async route => {
   return route.fulfill({ json: { content: fakeModel(req.postDataJSON()), model: 'scripted-fake' } });
 });
 const openCopilot = async () => {
-  if ((await page.locator('[data-testid="copilot"]').getAttribute('class')).includes('closed')) await page.getByRole('button', { name: 'Copilot', exact: true }).click();
+  if ((await page.locator('[data-testid="copilot"]').getAttribute('class')).includes('closed')) await page.click('[data-testid="copilot-toggle"]');
 };
 const copilotReady = () => page.waitForSelector('[data-testid="copilot-input"]:not([disabled])', { timeout: 15000 });
 const ask = async q => {
@@ -81,7 +86,11 @@ async function checkScreens(label, exp) {
   await go('overview', '[data-testid="kpi-visitors"]');
   check(`[${label}] overview: verified visitors`, (await kpi('kpi-visitors')) === exp.visitors, String(await kpi('kpi-visitors')));
   check(`[${label}] overview: registrations`, (await kpi('kpi-registered')) === exp.registrations);
-  check(`[${label}] overview: identified counts only people identified by the deadline`, (await kpi('kpi-identified')) === exp.identified, String(await kpi('kpi-identified')));
+  check(`[${label}] overview: one computed verdict line and at most 4 tiles`, (await page.locator('[data-testid="verdict"]').count()) === 1 && (await page.locator('.tiles > .tile').count()) <= 4 && !/NaN|undefined/.test(await text('[data-testid="verdict"]')), await text('[data-testid="verdict"]'));
+  check(`[${label}] overview: the funnel highlights exactly one step (the biggest fixable leak) in red`, (await page.locator('[data-testid="funnel"] .barrow.hot').count()) === 1);
+  check(`[${label}] overview: no "D" badges; "A" only on assumptions`, (await page.locator('main .mk-data').count()) === 0);
+  await openDetails();
+  check(`[${label}] overview: identified counts only people identified by the deadline`, (await kpi('target-identified')) === exp.identified, String(await kpi('target-identified')));
   if (exp.identifiedAfter) check(`[${label}] overview: identified card shows the deadline split with walk-ins`, (await text('[data-testid="split-identified"]')).replace(/[DA]/g, '').includes(`+${exp.identifiedAfter.toLocaleString('en-IN')} walk-ins at the gate`), await text('[data-testid="split-identified"]'));
   check(`[${label}] overview: funnel identified is "via campaigns"`, (await text('[data-testid="funnel"]')).includes('Identified (via campaigns)'));
   check(`[${label}] overview: phase badge`, (await page.locator('[data-testid="phase"]').textContent()) === exp.phase);
@@ -150,6 +159,7 @@ await page.goto(`${BASE}/#/overview`);
 await page.waitForSelector('[data-testid="kpi-visitors"]');
 check('original dataset loads; badge + offline save status', (await badge()).includes('Original dataset') && (await text('[data-testid="save-status"]')).includes('Offline (this browser only)'));
 check('as-of range comes from the data', (await page.locator('[data-testid="asof"]').getAttribute('max')) === '2025-04-20');
+check('copilot panel is closed by default; one "Ask Copilot" button and a Data menu in the top bar', (await page.locator('[data-testid="copilot"]').getAttribute('class')).includes('closed') && (await text('[data-testid="copilot-toggle"]')) === 'Ask Copilot' && (await page.locator('[data-testid="data-menu"]').count()) === 1 && (await page.locator('[data-testid="download-xlsx"]').count()) === 0);
 
 // ---- copilot without a server key: honest "not configured", input disabled, no answers
 await openCopilot();
@@ -164,6 +174,7 @@ await page.waitForSelector('[data-testid="kpi-visitors"]');
 await checkScreens('2025', { visitors: 2050, registrations: 2800, identified: 3500, identifiedAfter: 125, untestable: true, phase: 'Post-event', targetVersion: lastTarget25.target_version,
   admitted: 1925, awc: 0, awr: 0, walkIns: 125, versions: 2, campaigns: campaigns25.length, unmapped: null });
 await go('overview', '[data-testid="kpi-visitors"]');
+await closeDetails();
 await shot('01-overview-2025.png', true);
 await go('channels', '[data-testid="channels-table"]');
 await page.locator('[data-testid="channels-table"] tbody tr[data-testid^="row-"]').first().click();
@@ -175,12 +186,14 @@ await shot('02b-diagnose-2025.png', true);
 await go('overview', '[data-testid="kpi-visitors"]');
 await page.getByRole('button', { name: 'Pre-event' }).click();
 await page.waitForFunction(() => document.querySelector('[data-testid="phase"]')?.textContent === 'Pre-event');
+await openDetails();
 check('as-of replay: pre-event shows 0 visitors and a projected basis', (await kpi('kpi-visitors')) === 0 && (await text('[data-testid="projection"]')).includes('projected'));
 check('as-of replay: pre-event visitors card shows projected vs goal (assumption)', (await text('[data-testid="visitors-projected"]')).includes('event not started yet') && (await page.locator('[data-testid="visitors-projected"] .mk-assumption').count()) === 1);
 check('as-of replay: stages after confirmed say "not yet — event starts"', ((await text('[data-testid="funnel"]')).match(/not yet — event starts/g) ?? []).length === 2);
 await go('diagnose', '[data-testid="bottleneck"]');
 check('as-of replay: pre-event bottleneck excludes post-event steps', (await page.locator('[data-testid="bottleneck"] .step').count()) === 2 && !/gate|Admitted/.test(await text('[data-testid="bottleneck"]')), await text('[data-testid="bottleneck"]'));
 await go('overview', '[data-testid="kpi-visitors"]');
+await closeDetails();
 await shot('03-overview-2025-pre-event.png', true);
 await page.getByRole('button', { name: 'Latest' }).click();
 
@@ -210,6 +223,7 @@ await go('channels', '[data-testid="channels-table"]');
 await page.click('[data-testid="view-personas"]');
 check('[2026] settings: Reset to defaults brings "Unmapped" back', (await page.locator('[data-testid="persona-table"] tbody td:first-child b').allInnerTexts()).map(x => x.trim()).includes('Unmapped'));
 await go('overview', '[data-testid="kpi-visitors"]');
+await closeDetails();
 await shot('06-overview-2026.png', true);
 await go('diagnose', '[data-testid="bottleneck"]');
 await shot('06b-diagnose-2026.png', true);
@@ -223,7 +237,7 @@ check('[2026] copilot: grounded answer about the uploaded data (no 2025 names)',
 await page.reload();
 await go('overview', '[data-testid="kpi-visitors"]');
 check('uploaded dataset survives a reload (IndexedDB)', (await badge()).includes('Uploaded') && (await kpi('kpi-visitors')) === E26.visitors);
-await page.getByRole('button', { name: 'Reset to original' }).click();
+await resetOriginal();
 await page.waitForFunction(() => document.querySelector('[data-testid="dataset-badge"]')?.textContent?.includes('Original dataset'));
 check('Reset to original restores 2,050', (await kpi('kpi-visitors')) === 2050);
 await go('manage/tasks', '[data-testid="tasks-table"]');
@@ -290,7 +304,8 @@ await go('settings', '[data-testid="settings-save"]');
 await page.fill('[data-testid="set-venueCapacityPerDay"]', '400');
 await page.click('[data-testid="settings-save"]');
 await page.waitForSelector('[data-testid="settings-msg"]');
-await go('overview', '[data-testid="projection"]');
+await go('overview', '[data-testid="kpi-visitors"]');
+await openDetails();
 check('capacity set: the projection panel states the capacity check (assumption)', (await text('[data-testid="projection"]')).includes('Venue capacity 400/day'));
 await go('diagnose', '[data-testid="leaks"]');
 check('capacity set: the waitlist leak says whether it binds on the peak day', /capacity (binds|does not bind) on the actual peak day/.test(await text('[data-testid="leaks"]')));
@@ -385,6 +400,7 @@ check('copilot: the conversation is kept per dataset (5 turns here; the 2026 tur
 // ---- grader loop: Download data (.xlsx) with the edits applied → upload the file → same numbers, no edits needed
 await go('overview', '[data-testid="kpi-visitors"]');
 const editedVisitors = await kpi('kpi-visitors');
+await dataMenu();
 const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-testid="download-xlsx"]')]);
 const dlPath = path.join(os.tmpdir(), 'growth-center-export-check.xlsx');
 await dl.saveAs(dlPath);
@@ -395,7 +411,7 @@ check('download → re-upload passes validation', (await text('[data-testid="upl
 await page.click('[data-testid="upload-accept"]');
 await page.waitForFunction(() => document.querySelector('[data-testid="dataset-badge"]')?.textContent?.includes('Uploaded'));
 check('re-uploaded export shows the edited numbers with no edits in its workspace', (await kpi('kpi-visitors')) === editedVisitors && !(await badge()).includes('edit'), `${await kpi('kpi-visitors')} vs ${editedVisitors}`);
-await page.getByRole('button', { name: 'Reset to original' }).click();
+await resetOriginal();
 await page.waitForFunction(() => document.querySelector('[data-testid="dataset-badge"]')?.textContent?.includes('Original dataset'));
 check('Reset to original after the round trip: original numbers, no edits', (await kpi('kpi-visitors')) === 2050 && !(await badge()).includes('edit'));
 
@@ -489,7 +505,7 @@ await go('overview', '[data-testid="kpi-visitors"]');
 if (/\bNaN\b|Infinity|undefined/.test(await page.locator('main').innerText())) oddBad.push('overview pre-event');
 check('odd file: every screen renders with no crash, NaN, Infinity or "undefined" (also pre-event)', oddBad.length === 0, oddBad.join(','));
 await shot('15-odd-file-overview.png', true);
-await page.getByRole('button', { name: 'Reset to original' }).click();
+await resetOriginal();
 await page.waitForFunction(() => document.querySelector('[data-testid="dataset-badge"]')?.textContent?.includes('Original dataset'));
 
 // the two 503s injected for the busy-model scenario are logged by the browser itself; nothing else is allowed

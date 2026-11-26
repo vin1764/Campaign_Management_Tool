@@ -1,18 +1,20 @@
 import { fmt, type Fmt, type Kind } from './format';
 
-// Every number on screen goes through <Num>, which always shows where it comes from:
-//   D = data (computed from the active dataset + edits, as of the selected date)
-//   A = assumption (an editable setting, plan or projection input — not observed)
+// Every number on screen goes through <Num>. Data is the default and carries no badge: hover any number for its
+// source. Only values that rest on an ASSUMPTION (projection, simulator, persona mapping, settings) show an "A".
 
 const TIP: Record<Kind, string> = {
-  data: 'data — computed from the active dataset (with your edits) as of the selected date',
-  assumption: 'assumption — an editable setting, plan or projection input, not an observed fact',
+  data: 'Data: computed from the active dataset (with your edits) as of the selected date',
+  assumption: 'Assumption: an editable setting, plan or projection input, not an observed fact',
 };
 
+/** The "A" marker. A data marker renders nothing (data is the default); kept so callers can be explicit. */
 export function Mark({ kind, note }: { kind: Kind; note?: string }) {
-  return <span className={`mk mk-${kind}`} title={note ? `${TIP[kind]}. ${note}` : TIP[kind]}>{kind === 'data' ? 'D' : 'A'}</span>;
+  if (kind === 'data') return null;
+  return <span className="mk mk-assumption" title={note ? `${TIP.assumption}. ${note}` : TIP.assumption}>A</span>;
 }
 
 export function Num({ v, f = 'int', kind = 'data', note }: { v: number | null | undefined; f?: Fmt; kind?: Kind; note?: string }) {
-  return <span className="n">{fmt(v, f)}<Mark kind={kind} note={v == null ? `${note ? note + '. ' : ''}Not available: the data can't produce this value` : note} /></span>;
+  const tip = `${TIP[kind]}${v == null ? `. ${note ? note + '. ' : ''}Not available: the data can't produce this value` : note ? `. ${note}` : ''}`;
+  return <span className="n" title={tip}>{fmt(v, f)}{kind === 'assumption' && <Mark kind="assumption" note={note} />}</span>;
 }
