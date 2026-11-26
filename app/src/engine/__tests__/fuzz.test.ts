@@ -15,6 +15,7 @@ import { seedTasks } from '../workspace';
 import { TOOLS, type ToolContext } from '../../copilot/tools';
 import { seedWorkspace } from '../workspace';
 import { clone, fixture, generated, repoFile } from './helpers';
+import { weekActions } from '../../ui/actions';
 import { channelsVerdict, diagnoseVerdict, flagsTitle, funnelTitle, leaksTitle, moneyTitle, overviewVerdict, signalsSummary } from '../../ui/verdicts';
 
 const src25 = JSON.parse(readFileSync(repoFile('app/public/data/source.json'), 'utf8')) as SourcePack;
@@ -74,8 +75,10 @@ function exercise(p: SourcePack): void {
       // the screens' computed sentences must read correctly on odd data too
       verdicts: [overviewVerdict(s, targetProgress(s), bottleneckStrip(s)), channelsVerdict(s, dg.recommendations), diagnoseVerdict(bottleneckStrip(s)),
         funnelTitle(bottleneckStrip(s)), moneyTitle(s), leaksTitle(lk), flagsTitle(dg.flags), signalsSummary(signalLifts(ds, d))],
+      week: weekActions(s, bottleneckStrip(s), lk, dg.flags, dg.recommendations, 'me'),
     };
-    for (const v of out.verdicts) expect(v, v).not.toMatch(/undefined|null\b|NaN|Infinity/);
+    for (const v of [...out.verdicts, ...out.week.map(x => x.text)]) expect(v, v).not.toMatch(/undefined|null\b|NaN|Infinity/);
+    expect(out.week.length).toBeLessThanOrEqual(3);
     const ctx = { ds, s, asOf: d, ws: seedWorkspace(ds, d), datasetLabel: 'fuzz' } as unknown as ToolContext;
     const tools = Object.fromEntries(TOOLS.filter(t => !['propose_task', 'calculate', 'query'].includes(t.name)).map(t => [t.name, t.run(ctx, {})]));
     BAD.length = 0; scan(out, d); scan(tools, `${d}.tools`);

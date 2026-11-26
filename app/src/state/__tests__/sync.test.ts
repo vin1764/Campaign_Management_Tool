@@ -8,7 +8,7 @@ import { addTask } from '../../engine/workspace';
 import { emptyDoc, ensureWorkspace, ORIGINAL_KEY, type AppDoc } from '../appDoc';
 import { mergeById, mergeDoc } from '../merge';
 import { makeSaver } from '../saver';
-import { localStore, openStore, SHARED_DOWN_LABEL, supabaseStore, type KV } from '../storage';
+import { initialWriteNeeded, localStore, openStore, SHARED_DOWN_LABEL, supabaseStore, type KV } from '../storage';
 import { resetMessage } from '../../ui/messages';
 import { parseDoc } from '../appDoc';
 import { forgetConversation, loadConversation, saveConversation, withTurn, EMPTY_CONVERSATION } from '../../copilot/session';
@@ -210,5 +210,42 @@ describe('copilot conversations are per browser, never in the shared workspace',
     expect(loadConversation(kv, ORIGINAL_KEY).turns).toEqual([]);
     kv.setItem('growth-center:conversation:bad', '{not json');
     expect(loadConversation(kv, 'bad')).toEqual(EMPTY_CONVERSATION);
+  });
+});
+
+describe('opening the app never writes unless something really changed (live QA: "Saving…" on open)', () => {
+  it('Supabase: load → no write; one edit → exactly one write', async () => {
+    const f = fakeSupabase(); vi.stubGlobal('fetch', f.fetchFn);
+    f.rows.set('default', { id: 'default', doc: JSON.parse(JSON.stringify(baseDoc())), updated_at: '2026-01-01T00:00:00Z' });
+    const shared = await supabaseStore('https://abcd1234.supabase.co', 'k', 'default');
+    const loaded = (await shared.load())!;
+    const shown = ensureWorkspace(loaded, ORIGINAL_KEY, ds, END); // what the app renders on open
+    expect(initialWriteNeeded(shared.raw!(), shown)).toBe(false);
+    expect(f.calls.filter(c => c.startsWith('POST'))).toHaveLength(0);
+    const saver = makeSaver(shared, () => {}, 0, localStore(memKV()));
+    saver.schedule(addTaskDoc(shown, 'One real change'));
+    await vi.waitFor(() => expect(f.calls.filter(c => c.startsWith('POST'))).toHaveLength(1));
+    await new Promise(r => setTimeout(r, 30));
+    expect(f.calls.filter(c => c.startsWith('POST'))).toHaveLength(1);
+  });
+  it('this browser\'s copy: unchanged on load → no write; a fresh browser or a one-time migration → one write, then never again', async () => {
+    const kv = memKV(); const st = localStore(kv);
+    expect(await st.load()).toBeNull();
+    const fresh = ensureWorkspace(emptyDoc(), ORIGINAL_KEY, ds, END);
+    expect(initialWriteNeeded(st.raw!(), fresh)).toBe(true); // brand-new workspace: write once
+    await st.save(fresh);
+    const again = ensureWorkspace((await st.load())!, ORIGINAL_KEY, ds, END);
+    expect(initialWriteNeeded(st.raw!(), again)).toBe(false);
+    // a legacy row (conversation inside the shared doc) is migrated once
+    kv.setItem('risa-growth-center:doc:v1', JSON.stringify({ ...fresh, workspaces: { [ORIGINAL_KEY]: { ...ws(fresh), copilot: { history: [], turns: [] } } } }));
+    const migrated = ensureWorkspace((await st.load())!, ORIGINAL_KEY, ds, END);
+    expect(initialWriteNeeded(st.raw!(), migrated)).toBe(true);
+    await st.save(migrated);
+    expect(initialWriteNeeded((await st.load(), st.raw!()), ensureWorkspace((await st.load())!, ORIGINAL_KEY, ds, END))).toBe(false);
+  });
+  it('key order alone is not a change', () => {
+    const d = baseDoc();
+    const reordered = JSON.parse(JSON.stringify({ settings: d.settings, workspaces: d.workspaces, updated_at: d.updated_at, version: d.version, kind: d.kind }));
+    expect(initialWriteNeeded(reordered, d)).toBe(false);
   });
 });

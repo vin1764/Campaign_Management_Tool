@@ -8,7 +8,7 @@ import { browserKV } from '../copilot/guard';
 import { emptyDoc, ensureWorkspace, ORIGINAL_KEY, updateSettings, updateWorkspace, type AppDoc } from './appDoc';
 import { deleteUpload, fileKey, getUpload, putUpload } from './datasetDb';
 import { makeSaver, type Saver } from './saver';
-import { openStore, SHARED_DOWN_LABEL, type DocStore, type SaveState } from './storage';
+import { initialWriteNeeded, openStore, SHARED_DOWN_LABEL, type DocStore, type SaveState } from './storage';
 
 export interface ActiveDataset { key: string; kind: 'original' | 'upload'; fileName?: string; uploadedAt?: string; pack: SourcePack }
 export interface PendingUpload { fileName: string; bytes: ArrayBuffer; result: ImportResult }
@@ -46,6 +46,7 @@ export function useApp() {
   const store = useRef<DocStore | null>(null);
   const original = useRef<SourcePack | null>(null);
   const loaded = useRef(false);
+  const storedRaw = useRef<unknown>(null); // the stored document as loaded: opening the app writes only if it changes it
 
   // ---- initial load: store → document → active dataset
   useEffect(() => {
@@ -55,6 +56,7 @@ export function useApp() {
         const { store: st, doc: d, notice } = await openStore(import.meta.env);
         if (notice) setSave({ state: 'local', label: notice.label, error: notice.error });
         store.current = st;
+        storedRaw.current = st.raw?.() ?? null;
         setShared(st.kind === 'supabase');
         let up = null;
         try { up = await getUpload(); } catch { up = null; }
@@ -81,7 +83,8 @@ export function useApp() {
   useEffect(() => {
     if (!doc || !store.current) return;
     if (!saver.current) saver.current = makeSaver(store.current, setSave, 400, undefined, adopt);
-    if (!loaded.current) { loaded.current = true; saver.current.schedule(doc); return; }
+    // first render after load: write only for a new workspace or a migration that really changes the stored row
+    if (!loaded.current) { loaded.current = true; if (initialWriteNeeded(storedRaw.current, doc)) saver.current.schedule(doc); return; }
     if (doc === adopted.current) return;
     saver.current.schedule(doc);
   }, [doc, adopt]);

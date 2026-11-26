@@ -7,6 +7,8 @@
         "identified_before": 458,
         "registrations_before": 177
       },
+      "confirmed_no_show": null,
+      "confirmed_no_show_by_campaign": null,
       "event_days": [
         "2026-02-27",
         "2026-02-28",
@@ -146,6 +148,8 @@
         "identified_before": 2179,
         "registrations_before": 1387
       },
+      "confirmed_no_show": null,
+      "confirmed_no_show_by_campaign": null,
       "event_days": [
         "2026-02-27",
         "2026-02-28",
@@ -285,6 +289,16 @@
         "identified_before": 2470,
         "registrations_before": 1780
       },
+      "confirmed_no_show": 555,
+      "confirmed_no_show_by_campaign": {
+        "K-101": 104,
+        "K-102": 164,
+        "K-103": 78,
+        "K-104": 83,
+        "K-105": 38,
+        "K-106": 44,
+        "K-107": 44
+      },
       "event_days": [
         "2026-02-27",
         "2026-02-28",
@@ -423,6 +437,16 @@
         "identified_after_walk_ins": 95,
         "identified_before": 2470,
         "registrations_before": 1780
+      },
+      "confirmed_no_show": 351,
+      "confirmed_no_show_by_campaign": {
+        "K-101": 57,
+        "K-102": 134,
+        "K-103": 27,
+        "K-104": 47,
+        "K-105": 23,
+        "K-106": 28,
+        "K-107": 35
       },
       "event_days": [
         "2026-02-27",

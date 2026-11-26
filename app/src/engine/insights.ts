@@ -82,7 +82,7 @@ export function signalLifts(ds: Dataset, asOf?: string, assumptions?: Partial<As
 
 // ============ Leaks: people we already paid to reach, lost between stages ============
 export interface Leak {
-  key: 'form_abandon' | 'waitlist_stuck' | 'interested_stale' | 'cancelled' | 'gate_failure' | 'no_intent_confirmed';
+  key: 'form_abandon' | 'waitlist_stuck' | 'interested_stale' | 'cancelled' | 'gate_failure' | 'no_intent_confirmed' | 'confirmed_no_show';
   label: string; stage: string; count: number; why: string; suggestedAction: string;
   /** 'measured' = the why-text is backed by this data as of the date; 'hypothesis' = not yet measurable */
   evidence: 'measured' | 'hypothesis' | 'structural';
@@ -179,7 +179,29 @@ export function leaks(ds: Dataset, asOf: string, assumptions?: Partial<Assumptio
     'Staff a manual-verification desk; pre-verify IDs on WhatsApp the day before.',
     [...gate.values()].map(x => ({ pid: String(x.person_id), cid: cidOf(x.person_id), detail: `${x.result}/${x.verification} at ${String(x.occurred_at).slice(0, 16)}` }))));
 
-  // 6. Until the last event day ends: confirmed registrants not yet admitted, with no intent signal (no-show risk).
+  // 6. Once the event has started: confirmed registrants with NO check-in record at all (the funnel's
+  //    Confirmed → Reached the gate loss). The why is correlational — the signals that differ between people who came
+  //    and people who didn't (signalLifts) — and says plainly that the reason itself is not recorded.
+  const evStart = days[0] ?? istDate(ds.event.event_starts_at);
+  if (asOf >= evStart) {
+    const anyCheckin = new Set(chk.map(x => String(x.person_id)));
+    const confirmed = regs.filter(r => (st.get(r.registration_id)?.status ?? 'interested') === 'confirmed' && ext(r.person_id));
+    const rows = confirmed.filter(r => !anyCheckin.has(String(r.person_id)))
+      .map(r => ({ pid: String(r.person_id), cid: cidOf(r.person_id), detail: `confirmed, no check-in record by ${asOf}` }));
+    const lifts = signalLifts(ds, asOf, A);
+    const predictive = lifts.filter(l => l.verdict === 'predicts show-up').sort((a, b) => (b.liftPP ?? 0) - (a.liftPP ?? 0));
+    const noValue = lifts.filter(l => l.verdict === 'no predictive value');
+    const sig = (l: SignalLift) => `"${l.signal}" (${pct(l.withSignal.showRate)} came with it vs ${pct(l.without.showRate)} without)`;
+    const why = `${rows.length} of ${confirmed.length} confirmed people had no check-in record by ${asOf}. `
+      + (predictive.length ? `People who came differ from those who didn't in: ${predictive.slice(0, 3).map(sig).join('; ')}.` : 'No pre-event signal clearly separates people who came from those who didn\'t in this data.')
+      + (noValue.length ? ` No difference: ${noValue.map(l => `"${l.signal}"`).join(', ')}.` : '')
+      + ' These are correlates; why people stayed away is not recorded (no no-show reason field).';
+    const target = predictive.length ? `confirmed people without "${predictive[0].signal}"` : 'confirmed people';
+    out.push(mk('confirmed_no_show', 'Confirmed but never came (no-show)', 'Confirmed → Reached the gate', why, 'measured',
+      `For the next event day or edition: a personal reminder from the person who acquired them 1–2 days before, starting with ${target}; ask no-shows one question (why) to learn the reason.`, rows));
+  }
+
+  // 7. Until the last event day ends: confirmed registrants not yet admitted, with no intent signal (no-show risk).
   //    Which signals count as "intent" is measured from check-ins to date when possible; otherwise it is a stated hypothesis.
   if (asOf < evEnd) {
     const lifts = signalLifts(ds, asOf, A);

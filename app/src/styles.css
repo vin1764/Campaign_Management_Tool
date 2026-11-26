@@ -324,3 +324,4 @@ tr.group td { background: #f6f7f9; font-size: 12px; padding-top: 6px; }
 .copilot .bot, .copilot .bubble-user { min-width: 0; overflow-wrap: anywhere; }
 .copilot details.raw pre { white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow: auto; }
 .copilot .md-table { display: block; max-width: 100%; overflow-x: auto; }
+.tip { background: #fff; border: 1px solid var(--line-strong); border-radius: 6px; padding: 6px 8px; font-size: 12px; box-shadow: 0 4px 12px rgba(0,0,0,.08); display: grid; gap: 2px; }

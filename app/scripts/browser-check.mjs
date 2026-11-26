@@ -38,6 +38,12 @@ const num = s => Number(String(s).replace(/[^\d.-]/g, ''));
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
 const page = await ctx.newPage();
+// count writes of the saved document (opening a page must not write; one edit = one write)
+await page.addInitScript(() => {
+  const set = Storage.prototype.setItem;
+  window.__docWrites = 0;
+  Storage.prototype.setItem = function (k, v) { if (k === 'risa-growth-center:doc:v1') window.__docWrites++; return set.call(this, k, v); };
+});
 const errors = [];
 page.on('pageerror', e => errors.push(String(e)));
 page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
@@ -95,6 +101,9 @@ async function checkScreens(label, exp) {
   check(`[${label}] overview: the funnel highlights exactly one step (the biggest fixable leak) in red`, (await page.locator('[data-testid="funnel"] .barrow.hot').count()) === 1);
   check(`[${label}] overview: no "D" badges; "A" only on assumptions`, (await page.locator('main .mk-data').count()) === 0);
   await openDetails();
+  const acts = await page.locator('[data-testid="week-action"]').allInnerTexts();
+  check(`[${label}] overview: "Do this week" = up to 3 computed actions, no goal-gap / status item`, acts.length > 0 && acts.length <= 3 && !acts.some(a => /goal/i.test(a)), acts.map(a => a.split('\n')[0]).join(' | '));
+  if (label === '2025') check('[2025] overview: the first action merges show-up across the flagged campaigns', /^Fix show-up on .+ and .+: \d+% of registrants came/.test(acts[0] ?? ''), acts[0]);
   check(`[${label}] overview: identified counts only people identified by the deadline`, (await kpi('target-identified')) === exp.identified, String(await kpi('target-identified')));
   if (exp.identifiedAfter) check(`[${label}] overview: identified card shows the deadline split with walk-ins`, (await text('[data-testid="split-identified"]')).replace(/[DA]/g, '').includes(`+${exp.identifiedAfter.toLocaleString('en-IN')} walk-ins at the gate`), await text('[data-testid="split-identified"]'));
   check(`[${label}] overview: funnel identified is "via campaigns"`, (await text('[data-testid="funnel"]')).includes('Identified (via campaigns)'));
@@ -120,6 +129,10 @@ async function checkScreens(label, exp) {
   await page.locator('[data-testid="channels-table"] th.sortable', { hasText: 'Visitors' }).click();
   check(`[${label}] channels: sortable`, (await page.locator('[data-testid="channels-table"] th.sortable', { hasText: 'Visitors' }).innerText()).match(/[▲▼]/) != null);
   check(`[${label}] channels: verdict + lead scatter (benchmark line, one bubble per costed campaign)`, (await page.locator('[data-testid="verdict"]').count()) === 1 && (await page.locator('[data-testid="cost-scatter"] .recharts-scatter-symbol').count()) > 0 && (await page.locator('[data-testid="cost-scatter"] .recharts-reference-line').count()) === 1);
+  const bubbles = await page.locator('[data-testid="cost-scatter"] .recharts-scatter-symbol').count();
+  const labels = await page.locator('[data-testid="cost-scatter"] .recharts-label-list text').count();
+  await page.locator('[data-testid="cost-scatter"] .recharts-scatter-symbol').first().hover();
+  check(`[${label}] channels: scatter labels only outliers; every bubble has a tooltip`, labels > 0 && labels <= bubbles && (await page.locator('[data-testid="scatter-tip"]').count()) === 1, `${labels} labels / ${bubbles} bubbles`);
   check(`[${label}] channels: table reduced to 6 columns`, (await page.locator('[data-testid="channels-table"] thead th').count()) === 6);
   check(`[${label}] channels: share chart renders`, (await page.locator('[data-testid="share-chart"] .recharts-bar-rectangle').count()) > 0);
   check(`[${label}] channels: simulator shows a net estimate marked as assumption`, (await text('[data-testid="sim-result"]')).includes('Net') && (await page.locator('[data-testid="sim-result"] .mk-assumption').count()) > 0);
@@ -132,6 +145,7 @@ async function checkScreens(label, exp) {
   // ---- Diagnose
   await go('diagnose', '[data-testid="bottleneck"]');
   check(`[${label}] diagnose: verdict names the top recoverable step and its +N`, /^Fix .+ first: up to \+[\d,]+ visitors/.test(await text('[data-testid="verdict"] p')), await text('[data-testid="verdict"] p'));
+  if (label === '2025') check('[2025] diagnose: the Leaks title names the no-show leak (consistent with the bottleneck)', (await text('[data-testid="leaks-panel"] h3')).startsWith('Confirmed but never came (no-show): the largest leak, 515 people'), await text('[data-testid="leaks-panel"] h3'));
   check(`[${label}] diagnose: leaks ranked largest first`, await page.locator('[data-testid="leaks"] .leakrow .cnt').allInnerTexts().then(v => v.map(x => num(x)).every((x, i, a) => i === 0 || x <= a[i - 1])));
   check(`[${label}] diagnose: at most 5 flags visible until "show all"`, (await page.locator('[data-testid="flag-row"]').count()) <= 5);
   check(`[${label}] diagnose: signals collapsed by default with a computed one-line summary`, (await page.locator('[data-testid="signals"]').count()) === 0 && /predict|signal|measurable|judge/i.test(await text('[data-testid="signals-panel"] h3')));
@@ -280,11 +294,17 @@ await page.waitForSelector('[data-testid="kpi-visitors"]');
 check('edits survive a reload', (await kpi('kpi-visitors')) === 2049 && (await badge()).includes('2 edits'));
 
 // ---- tasks
+await page.reload();
+await page.waitForSelector('[data-testid="kpi-visitors"]');
+await page.waitForTimeout(1500);
+check('opening the app writes nothing and never shows "Saving…"', (await page.evaluate(() => window.__docWrites)) === 0 && !(await text('[data-testid="save-status"]')).includes('Saving'), String(await page.evaluate(() => window.__docWrites)));
 await go('manage/tasks', '[data-testid="tasks-table"]');
 check('seeded tasks show the Sample label', (await page.locator('[data-testid="tasks-table"] .badge.sample').count()) > 0);
 await page.click('[data-testid="new-task"]');
 await page.locator('[data-testid="task-form"] input').first().fill('Browser-check task');
 await page.click('[data-testid="task-save"]');
+await page.waitForTimeout(800);
+check('one real change (a new task) = exactly one write', (await page.evaluate(() => window.__docWrites)) === 1, String(await page.evaluate(() => window.__docWrites)));
 await page.reload();
 await page.waitForSelector('[data-testid="tasks-table"]');
 check('a new task survives a reload', (await text('[data-testid="tasks-table"]')).includes('Browser-check task'));

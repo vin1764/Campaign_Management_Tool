@@ -136,22 +136,42 @@ function CostScatter({ st, rec }: { st: AppState; rec: Map<string, Recommendatio
   const left = pts.filter(p => !plotted.includes(p as never));
   const yName = post ? 'Show-up rate' : 'Registration rate';
   const title = scatterTitle(plotted, bench, post);
+  // labels only on outliers (not SCALE, cheapest, most expensive, best and worst rate) and the hovered bubble
+  const [hover, setHover] = useState<string | null>(null);
+  const outliers = new Set<string>();
+  if (plotted.length) {
+    for (const p of plotted) if (p.decision !== 'SCALE') outliers.add(p.name);
+    const by = (f: (p: (typeof plotted)[number]) => number) => [...plotted].sort((a, b) => f(a) - f(b));
+    outliers.add(by(p => p.x)[0].name); outliers.add(by(p => -p.x)[0].name); outliers.add(by(p => p.y)[0].name); outliers.add(by(p => -p.y)[0].name);
+  }
   // labels on every point, without overlaps: each label takes the first free spot around its bubble
   const placed: { x: number; y: number; w: number; h: number }[] = [];
-  const label = (props: { x?: number | string; y?: number | string; width?: number | string; value?: unknown }) => {
+  // pass 1 (invisible): every bubble's box, so labels avoid bubbles as well as each other
+  const collect = (props: { x?: number | string; y?: number | string; width?: number | string }) => {
+    const r = Number(props.width ?? 0) / 2;
+    placed.push({ x: Number(props.x) + r, y: Number(props.y) + r, w: 2 * r + 2, h: 2 * r + 2 });
+    return null;
+  };
+  const label = (props: { x?: number | string; y?: number | string; width?: number | string; value?: unknown; parentViewBox?: { width?: number; height?: number } }) => {
     const cx = Number(props.x) + Number(props.width ?? 0) / 2, cy = Number(props.y) + Number(props.width ?? 0) / 2, r = Number(props.width ?? 0) / 2;
     const text = String(props.value ?? ''), w = text.length * 6.2 + 4, h = 13;
-    const tries: [number, number][] = [[0, -r - 8], [0, r + 14], [r + 4 + w / 2, 4], [-r - 4 - w / 2, 4], [0, -r - 22], [0, r + 28], [r + 4 + w / 2, -12], [-r - 4 - w / 2, 18]];
-    const hit = (bx: number, by: number) => placed.some(q => Math.abs(q.x - bx) < (q.w + w) / 2 && Math.abs(q.y - by) < (q.h + h) / 2);
-    const [dx, dy] = tries.find(([tx, ty]) => !hit(cx + tx, cy + ty)) ?? tries[0];
+    if (!outliers.has(text) && text !== hover) return null;
+    const tries: [number, number][] = [[0, -r - 8], [0, r + 14], [r + 4 + w / 2, 4], [-r - 4 - w / 2, 4], [0, -r - 22], [0, r + 28], [r + 4 + w / 2, -12], [-r - 4 - w / 2, 18], [r + 8 + w / 2, -26], [-r - 8 - w / 2, 30], [0, -r - 36], [0, r + 42]];
+    const W = props.parentViewBox?.width ?? Infinity, H = props.parentViewBox?.height ?? Infinity;
+    const outside = (bx: number, by: number) => by - h < 2 || by > H - 50 || bx - w / 2 < 70 || bx + w / 2 > W - 4; // stay inside the plot
+    const hit = (bx: number, by: number) => outside(bx, by) || placed.some(q => Math.abs(q.x - bx) < (q.w + w) / 2 && Math.abs(q.y - by) < (q.h + h) / 2);
+    const k = tries.findIndex(([tx, ty]) => !hit(cx + tx, cy + ty));
+    const [dx, dy] = tries[k < 0 ? 0 : k];
     placed.push({ x: cx + dx, y: cy + dy - 4, w, h });
-    return <text x={cx + dx} y={cy + dy} textAnchor="middle" fontSize={11} fill="#3b4656">{text}</text>;
+    const far = k >= 4; // beyond the four nearest spots: a leader line shows which bubble the label belongs to
+    return <g>{far && <line x1={cx} y1={cy} x2={cx + dx} y2={cy + dy + (dy < 0 ? 3 : -11)} stroke="#8a96a5" strokeWidth={1} />}
+      <text x={cx + dx} y={cy + dy} textAnchor="middle" fontSize={11} fill="#3b4656">{text}</text></g>;
   };
   return (
     <div className="panel card" data-testid="cost-scatter">
-      <header><h3>{title}</h3><span className="hint">Bubble = spend · colour = decision · dashed line = decision benchmark{bench != null ? ` (${fmt(bench, 'inr')})` : ''}</span></header>
+      <header><h3>{title}</h3><span className="hint">Bubble = spend · colour = decision · dashed line = decision benchmark · hover a bubble for its details{bench != null ? ` (${fmt(bench, 'inr')})` : ''}</span></header>
       {plotted.length ? <div className="chart" style={{ height: 300 }}><ResponsiveContainer>
-        <ScatterChart margin={{ top: 10, right: 30, bottom: 20, left: 10 }}>
+        <ScatterChart margin={{ top: 24, right: 30, bottom: 20, left: 10 }}>
           <CartesianGrid stroke="#eef0f3" />
           <XAxis type="number" dataKey="x" name={post ? 'Cost per verified visitor' : 'Cost per registration'} tickFormatter={(v: number) => fmt(v, 'inr')} fontSize={11}
             domain={[0, (max: number) => Math.ceil(max * 1.15)]}
@@ -159,9 +179,15 @@ function CostScatter({ st, rec }: { st: AppState; rec: Map<string, Recommendatio
           <YAxis type="number" dataKey="y" name={yName} tickFormatter={(v: number) => fmt(v, 'pct')} fontSize={11} domain={[0, 1]} label={{ value: `${yName} →`, angle: -90, position: 'insideLeft', fontSize: 11 }} />
           <ZAxis type="number" dataKey="z" range={[60, 900]} name="Spend" />
           {bench != null && <ReferenceLine x={bench} stroke="#5d6b7c" strokeDasharray="5 4" />}
-          <Tooltip formatter={(v: unknown, n: unknown) => (n === 'Spend' ? fmt(Number(v), 'inr') : String(n).startsWith('Cost') ? fmt(Number(v), 'inr') : fmt(Number(v), 'pct1'))} />
-          <Scatter data={plotted} isAnimationActive={false}>
+          <Tooltip cursor={false} content={({ active, payload }) => {
+            const p = active && payload?.[0]?.payload as (typeof plotted)[number] | undefined;
+            if (!p) return null;
+            return <div className="tip" data-testid="scatter-tip"><b>{p.name}</b><div>{post ? 'Cost per verified visitor' : 'Cost per registration'} {fmt(p.x, 'inr')}{bench ? ` (${(p.x / bench).toFixed(1)}× benchmark)` : ''}</div>
+              <div>{yName} {fmt(p.y, 'pct1')} · spend {fmt(p.z, 'inr')}</div><div>Decision <span className={`decision ${p.decision}`}>{p.decision}</span></div></div>;
+          }} />
+          <Scatter data={plotted} isAnimationActive={false} onMouseEnter={(d: unknown) => setHover((d as { name?: string })?.name ?? null)} onMouseLeave={() => setHover(null)}>
             {plotted.map(p => <Cell key={p.id} fill={DECISION_COLOR[p.decision]} fillOpacity={0.75} />)}
+            <LabelList dataKey="name" content={collect as never} />
             <LabelList dataKey="name" content={label as never} />
           </Scatter>
         </ScatterChart></ResponsiveContainer></div>

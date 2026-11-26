@@ -3,8 +3,8 @@
 // Everything else is in collapsed Details. Presentation only: every value comes from the engine.
 import { useMemo, useState } from 'react';
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { bottleneckStrip, taskDraftFromFlag } from '../engine/diagnosis';
-import { diagnose } from '../engine/insights';
+import { bottleneckStrip } from '../engine/diagnosis';
+import { diagnose, leaks as computeLeaks } from '../engine/insights';
 import { COST_LABELS, funnelSteps, targetProgress, targetVersions, type TargetProgress } from '../engine/overview';
 import { addTask, type TaskDraft } from '../engine/workspace';
 import { draftError } from '../state/taskFilters';
@@ -15,6 +15,7 @@ import { peopleNames } from '../ui/nav';
 import { Mark, Num } from '../ui/Num';
 import { costRatios, funnelTitle, moneyTitle, overviewVerdict, stepName, topStep } from '../ui/verdicts';
 import { TaskForm } from './manage/TaskForm';
+import { weekActions } from '../ui/actions';
 
 const axisNum = (v: number) => (Math.abs(v) >= 1e5 ? `${(v / 1e5).toFixed(1)}L` : Math.abs(v) >= 1e3 ? `${(v / 1e3).toFixed(0)}k` : String(v));
 const STEP_TO: Record<string, string> = { registered: 'Registered', confirmed: 'Confirmed', reachedGate: 'Reached the gate', admitted: 'Admitted' };
@@ -67,12 +68,9 @@ export function Overview({ st, actions }: { st: AppState; actions: Actions }) {
   const ratio = new Map(costRatios(s).map(r => [r.c.campaign_id, r.ratio]));
   const dec = new Map(d.recommendations.map(r => [r.campaign_id, r.decision]));
   const topSpend = [...s.campaigns].sort((a, b) => b.spend - a.spend).slice(0, 5);
-  const actionsList = useMemo(() => {
-    const seen = new Set<string>(); const out = [];
-    // one action per campaign (or area), highest severity first
-    for (const f of d.flags) { const k = f.campaign_name; if (seen.has(k) || f.severity === 'info') continue; seen.add(k); out.push(f); if (out.length === 3) break; }
-    return out;
-  }, [d.flags]);
+  const lk = useMemo(() => computeLeaks(st.ds, s.asOf, s.assumptions), [st.ds, s.asOf, s.assumptions]);
+  // only actionable items: top recoverable step (merged across campaigns), largest other leak, worst-cost campaign
+  const actionsList = useMemo(() => weekActions(s, strip, lk, d.flags, d.recommendations, st.me), [s, strip, lk, d, st.me]);
   const names = peopleNames(st);
   const saveOne = () => {
     if (!draft) return;
@@ -146,12 +144,13 @@ export function Overview({ st, actions }: { st: AppState; actions: Actions }) {
           </table>
           <a href="#/channels">All campaigns on Channels →</a>
         </Card>
-        <Card testid="actions-card" title={actionsList.length ? `Do this week: start with ${actionsList[0].campaign_name}` : 'Nothing urgent this week'} sub="Highest-severity flag per campaign, from the diagnosis">
-          <ol className="actions">{actionsList.map((f, i) => (
-            <li key={i}><span className={`sev ${f.severity}`}>{f.severity}</span> {f.message}
-              <button className="btn small" data-testid="action-task" onClick={() => { setErr(null); setDraft(taskDraftFromFlag(f, s, st.me)); }}>Create task</button></li>))}
+        <Card testid="actions-card" title={actionsList.length ? `Do this week: ${actionsList.length} action${actionsList.length === 1 ? '' : 's'}, starting with ${actionsList[0].text.split(/ on |:/)[0].toLowerCase()}` : 'Nothing to act on this week'} sub="Computed from the diagnosis: the step to fix first, the largest other leak, the most expensive campaign">
+          <ol className="actions">{actionsList.map(a => (
+            <li key={a.key} data-testid="week-action"><b>{a.text}</b>
+              <button className="btn small" data-testid="action-task" onClick={() => { setErr(null); setDraft(a.draft); }}>Create task</button>
+              {a.detail && <span className="sub">{a.detail}</span>}</li>))}
           </ol>
-          {actionsList.length > 0 && <button className="btn primary small" data-testid="actions-bulk" onClick={() => setBulk(actionsList.map(f => taskDraftFromFlag(f, s, st.me)))}>Create tasks ({actionsList.length})</button>}
+          {actionsList.length > 0 && <button className="btn primary small" data-testid="actions-bulk" onClick={() => setBulk(actionsList.map(a => a.draft))}>Create tasks ({actionsList.length})</button>}
         </Card>
       </div>
 

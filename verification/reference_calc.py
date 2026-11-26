@@ -161,6 +161,10 @@ def compute(event, t, as_of):
             "walk_ins": len(walkins),
         },
         "per_campaign": per_campaign,
+        # leak "Confirmed but never came": confirmed people with no check-in record at all (only once the event has started)
+        "confirmed_no_show": None if phase == "pre-event" else len(confirmed_people - scanned),
+        "confirmed_no_show_by_campaign": None if phase == "pre-event" else
+            {str(cid): n for cid in t["Campaigns"]["campaign_id"] if (n := len({p for p in confirmed_people - scanned if campaign_of(p) == cid}))},
     }
 
 

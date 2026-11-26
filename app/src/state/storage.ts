@@ -15,7 +15,19 @@ export interface DocStore {
   save(doc: AppDoc): Promise<AppDoc | void>;
   /** Shared stores: fetch a newer remote version, merged with `local`; null when nothing changed. */
   refresh?(local: AppDoc): Promise<AppDoc | null>;
+  /** the document exactly as stored when last loaded (before migrations), to tell whether opening the app changed it */
+  raw?(): unknown;
 }
+
+/** JSON with sorted keys (key order never counts as a change). */
+export function canonical(x: unknown): string {
+  const norm = (v: unknown): unknown => (Array.isArray(v) ? v.map(norm) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v as object).sort().map(k => [k, norm((v as Record<string, unknown>)[k])])) : v);
+  return JSON.stringify(norm(JSON.parse(JSON.stringify(x ?? null))));
+}
+
+/** Opening the app writes ONLY when the document it would show differs from what is stored: a brand-new workspace,
+ * or a one-time migration that really changes the row. Otherwise nothing is written (no "Saving…" on open). */
+export const initialWriteNeeded = (stored: unknown, doc: AppDoc): boolean => stored == null || canonical(stored) !== canonical(doc);
 
 export const OFFLINE_LABEL = 'Offline (this browser only)';
 export const SHARED_DOWN_LABEL = 'Offline (this browser only) — shared save unavailable';
@@ -28,12 +40,15 @@ export const SUPABASE_TABLE = 'growth_workspace';
 export interface KV { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void }
 
 export function localStore(kv: KV = globalThis.localStorage, key = LOCAL_KEY): DocStore {
+  let last: unknown = null;
   return {
     kind: 'local', label: OFFLINE_LABEL,
+    raw: () => last,
     async load() {
       const raw = kv.getItem(key);
+      last = null;
       if (!raw) return null;
-      try { return parseDoc(JSON.parse(raw)); } catch { return null; }
+      try { last = JSON.parse(raw); return parseDoc(last); } catch { return null; }
     },
     async save(doc) { kv.setItem(key, JSON.stringify(doc)); },
   };
@@ -56,6 +71,7 @@ export async function supabaseStore(url: string, anonKey: string, workspaceId: s
   const db = createClient(url, anonKey, { auth: { persistSession: false } });
   const timeoutMs = opts.timeoutMs ?? SUPABASE_TIMEOUT_MS;
   let base: AppDoc | null = null;          // the document as last seen on the server by this tab
+  let loadedRaw: unknown = null;           // the row's doc exactly as loaded (before migrations)
   let remoteAt: string | null = null;      // its updated_at
   const fetchRow = async (cols: string): Promise<Row | null> => {
     const ac = new AbortController();
@@ -71,8 +87,10 @@ export async function supabaseStore(url: string, anonKey: string, workspaceId: s
   };
   return {
     kind: 'supabase', label: 'Saved to Supabase',
+    raw: () => loadedRaw,
     async load() {
       const row = await fetchRow('doc, updated_at');
+      loadedRaw = row?.doc ?? null;
       if (!row) return null;
       base = parseRow(row); remoteAt = row.updated_at;
       return base;
