@@ -1,0 +1,24 @@
+# secrets — never commit
+.env
+.env.*
+!.env.example
+*.pem
+
+# dependencies / builds
+node_modules/
+dist/
+dist-ssr/
+.vercel/
+
+# python
+__pycache__/
+*.pyc
+.venv/
+
+# editors / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.log
