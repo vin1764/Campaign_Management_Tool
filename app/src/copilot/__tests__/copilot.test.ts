@@ -47,6 +47,17 @@ describe.each([['2025', ds25, END25], ['2026 generated', ds26, END26]] as const)
       if (x.spend_share != null) expect(x.spend_share).toBeCloseTo(x.net_spend_inr / den.total_net_spend_inr, 3);
     }
   });
+  it('get_campaigns compares each campaign with the decision benchmark as data (live eval q11)', () => {
+    const r: any = run(ctx, 'get_campaigns').result;
+    const bench = r.benchmark_for_decisions_campaign_visitors_only_inr;
+    for (const c of r.campaigns) {
+      const own = ctx.s.phase === 'pre-event' ? c.cost_per_registration_inr : c.cost_per_verified_visitor_inr;
+      if (own == null || bench == null) { expect(c.cost_vs_benchmark).toBeNull(); continue; }
+      expect(Math.abs(c.cost_vs_benchmark.difference_inr - Math.abs(own - bench))).toBeLessThanOrEqual(1);
+      expect(c.cost_vs_benchmark.direction).toMatch(own < bench - 1 ? /below/ : own > bench + 1 ? /above/ : /./);
+      expect(c.cost_vs_benchmark.ratio).toBeCloseTo(own / bench, 1);
+    }
+  });
   it('get_overview: Identified excludes walk-ins; the goal counts only people identified by the deadline (live QA)', () => {
     const r: any = run(ctx, 'get_overview').result;
     const T = ctx.s.totals;

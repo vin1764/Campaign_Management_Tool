@@ -80,6 +80,13 @@ export const TOOLS: ToolDef[] = [
         benchmark_for_decisions_campaign_visitors_only_inr: money(post ? s.blended.cpv : s.blended.cpr), benchmark_label: COST_LABELS.benchmark, cost_labels_note: COST_LABELS.explain,
         campaigns: cs.map(c => {
           const r = rec.get(c.campaign_id)!;
+          // live eval q11: models computed "₹73 below the benchmark" in their heads; give the comparison as data
+          const own = post ? c.cpv : c.cpr, bench = post ? s.blended.cpv : s.blended.cpr;
+          const vsBench = own == null || bench == null || bench <= 0 ? null : {
+            metric: post ? 'cost per verified visitor' : 'cost per registration',
+            ratio: r2(own / bench, 2), difference_inr: money(Math.abs(own - bench)),
+            direction: Math.round(own) === Math.round(bench) ? 'equal' : own < bench ? 'below (cheaper)' : 'above (more expensive)',
+          };
           return {
             id: c.campaign_id, name: c.campaign_name, channel: c.channel, owner: c.owner_name, persona: personaOfChannel(String(c.channel), s.assumptions.personas) ?? 'Unmapped',
             identified: c.identified, registered: c.registered, confirmed: c.funnel.confirmed, reached_gate: c.funnel.reachedGate, admitted: c.funnel.admitted,
@@ -88,6 +95,7 @@ export const TOOLS: ToolDef[] = [
             net_spend_inr: c.spend, cost_per_registration_inr: money(c.cpr), cost_per_verified_visitor_inr: money(c.cpv),
             spend_share: r2(c.spendShare), visitor_share: r2(c.visitorShare), registration_share: r2(c.regShare),
             registrations_last_window: c.regsLast7, registrations_previous_window: c.regsPrev7, momentum: post ? null : r2(c.momentum),
+            cost_vs_benchmark: vsBench,
             decision: r.decision, reasons: r.reasons,
           };
         }),
