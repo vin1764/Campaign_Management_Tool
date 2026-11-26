@@ -106,7 +106,7 @@ The browser check runs every screen on both datasets (see Testing).
 
 ## Testing
 
-`cd app && npm test` runs offline (no network, no keys): **225 tests**.
+`cd app && npm test` runs offline (no network, no keys): **228 tests**.
 
 | File | Tests | What |
 |---|---|---|
@@ -121,7 +121,7 @@ The browser check runs every screen on both datasets (see Testing).
 | `engine/__tests__/settings-bets.test.ts` | 8 | assumption validation, bets KPIs on both datasets, suggestions |
 | `state/__tests__/manage.test.ts` | 18 | data edits flow into analytics, undo/reset, reload persistence, saving policy, API stub |
 | `copilot/__tests__/copilot.test.ts` | 37 | every tool on both datasets and after an edit, scripted-model loop (confirmation, round cap, errors, follow-ups), grounding, server validation + mocked Gemini call, cost labels, Identified by deadline |
-| `copilot/__tests__/retry.test.ts` | 12 | mocked SDK: 503 → success, 429 → success, primary exhausted → fallback, all fail → friendly busy, 400 not retried, 404 skips model, time budget; client busy retry + messages |
+| `copilot/__tests__/retry.test.ts` | 15 | mocked SDK: 503 → success, 429 → success, quota 429 → next model at once, primary exhausted → fallback, all fail → friendly busy, 400 not retried, 404 skips model, time budget; client busy retry + messages |
 | `copilot/__tests__/evals.test.ts` | 6 | eval set validity; every expectation resolves on both datasets; scoring |
 
 **Browser check** (`app/scripts/browser-check.mjs`, Playwright + Chromium, against the production build): **106 checks** across every screen on the original **and** the uploaded 2026 dataset, plus the full demo workflow with a test-only scripted model. All pass. Screenshots are in `docs/screenshots/`.

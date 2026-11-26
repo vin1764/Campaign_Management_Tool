@@ -54,6 +54,33 @@ describe('server: retry with backoff, then model fallback', () => {
     expect(r.body.attempts.map((a: any) => a.ok)).toEqual([false, true]);
   });
 
+  // live finding (eval through the deployed app): the free-tier quota of the primary was used up, and retrying it 4×
+  // (then the first fallback 4×) burned ~16 s per call before the working fallback answered.
+  const QUOTA = '{"error":{"code":429,"message":"You exceeded your current quota, please check your plan and billing details. * Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-x\\nPlease retry in 41.5s.","status":"RESOURCE_EXHAUSTED","details":[{"@type":"type.googleapis.com/google.rpc.QuotaFailure","violations":[{"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier","quotaValue":"20"}]},{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"41s"}]}}';
+  it('429 quota exceeded: no same-model retry, straight to the next model, no waiting', async () => {
+    const h = await loadHandler([() => apiError(429, QUOTA), () => apiError(429, QUOTA), () => OK()]);
+    const r = await h.call();
+    expect(r.code).toBe(200);
+    expect(h.calls).toEqual(h.mod.modelList());
+    expect(h.slept).toEqual([]);
+    expect(r.body.model).toBe(h.mod.modelList()[2]);
+    expect(r.body.attempts[0]).toMatchObject({ kind: 'quota', status: 429 });
+    expect(r.body.attempts[0].message).toMatch(/^quota exceeded: GenerateRequestsPerDayPerProjectPerModel-FreeTier \(limit 20\) · retry in 4\d s/);
+  });
+  it('every model out of quota → busy (retryable) with the quota named in the detail', async () => {
+    const h = await loadHandler([() => apiError(429, QUOTA)]);
+    const r = await h.call();
+    expect(r.code).toBe(503);
+    expect(r.body.retryable).toBe(true);
+    expect(h.calls).toHaveLength(h.mod.modelList().length);
+    expect(r.body.detail).toMatch(/quota exceeded/);
+  });
+  it('quotaSummary ignores errors that are not about quota', async () => {
+    const h = await loadHandler([() => OK()]);
+    expect(h.mod.quotaSummary(OVERLOADED)).toBeNull();
+    expect(h.mod.classifyError(apiError(503, OVERLOADED)).kind).toBe('retryable');
+  });
+
   it('429 RESOURCE_EXHAUSTED then success', async () => {
     const h = await loadHandler([() => apiError(429, '{"error":{"code":429,"status":"RESOURCE_EXHAUSTED"}}'), () => OK()]);
     expect((await h.call()).code).toBe(200);

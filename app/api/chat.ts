@@ -18,15 +18,28 @@ export const RETRY = { retries: 3, baseDelayMs: 1000, deadlineMs: 25_000, perAtt
 export const deps = { sleep: (ms: number) => new Promise<void>(r => setTimeout(r, ms)), random: Math.random, now: () => Date.now() };
 
 export interface Attempt { model: string; attempt: number; ok: boolean; status: number | null; kind?: ErrorKind; message?: string }
-export type ErrorKind = 'retryable' | 'not-found' | 'fatal';
+export type ErrorKind = 'retryable' | 'quota' | 'not-found' | 'fatal';
 
-/** Classify an SDK / network error. Retryable: overload, rate limit, server errors, timeouts. */
+/** A quota 429 ("You exceeded your current quota") does not clear in seconds; summarise which quota and the suggested wait. */
+export function quotaSummary(full: string): string | null {
+  if (!/exceeded your current quota|Quota exceeded for metric/i.test(full)) return null;
+  const id = /"quotaId"\s*:\s*"([^"]+)"/.exec(full)?.[1] ?? /Quota exceeded for metric:\s*([^,\s]+)/i.exec(full)?.[1] ?? 'unknown quota';
+  const limit = /limit:\s*(\d+)/i.exec(full)?.[1] ?? /"quotaValue"\s*:\s*"?(\d+)/.exec(full)?.[1];
+  const wait = /retry in ([\d.]+)\s*s/i.exec(full)?.[1] ?? /"retryDelay"\s*:\s*"([\d.]+)s"/.exec(full)?.[1];
+  return `quota exceeded: ${id}${limit ? ` (limit ${limit})` : ''}${wait ? ` · retry in ${Math.ceil(Number(wait))} s` : ''}`;
+}
+
+/** Classify an SDK / network error. Retryable: overload, rate limit, server errors, timeouts.
+ * Quota: a 429 that says the quota is used up — retrying the same model within seconds cannot help, so go to the next model. */
 export function classifyError(e: unknown): { status: number | null; kind: ErrorKind; message: string } {
-  const message = String((e as Error)?.message ?? e).slice(0, 800);
+  const full = String((e as Error)?.message ?? e);
+  const quota = quotaSummary(full);
+  const message = (quota ? `${quota} — ${full}` : full).slice(0, 800);
   const st = (e as { status?: unknown })?.status;
   const status = typeof st === 'number' ? st : Number((/"code"\s*:\s*(\d{3})/.exec(message) ?? /\b(4\d\d|5\d\d)\b/.exec(message) ?? [])[1]) || null;
   const name = (e as Error)?.name ?? '';
   if (status === 404 || /NOT_FOUND|is not found|not supported for generateContent/i.test(message)) return { status, kind: 'not-found', message };
+  if (quota && (status === 429 || status == null)) return { status: status ?? 429, kind: 'quota', message };
   if ([429, 500, 502, 503, 504].includes(status ?? 0) || /UNAVAILABLE|RESOURCE_EXHAUSTED|overloaded|high demand|try again later|DEADLINE_EXCEEDED/i.test(message)
     || name === 'AbortError' || /timed? ?out|aborted/i.test(message)) return { status, kind: 'retryable', message };
   return { status, kind: 'fatal', message };
@@ -63,6 +76,7 @@ export async function callModels<T>(models: string[], fn: (model: string, timeou
         if (c.kind === 'fatal') return { ok: false, kind: 'failed', attempts, last };
         if (c.kind === 'not-found') break; // this model id is unavailable: next model
         sawRetryable = true;
+        if (c.kind === 'quota') break; // quota used up for this model: no point retrying it now, next model
         if (i === policy.retries) break; // retries used up: next model
         const delay = policy.baseDelayMs * 2 ** i * (0.75 + 0.5 * deps.random()); // ≈1 s, 2 s, 4 s ± 25 %
         if (deps.now() - start + delay + policy.minAttemptMs > policy.deadlineMs) break;

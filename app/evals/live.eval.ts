@@ -16,7 +16,7 @@ import type { SourcePack } from '../src/engine/data';
 import { evalContext, retryDelayMs, scoreTurn, type EvalCase, type EvalFile, type EvalScore } from '../src/copilot/evals';
 import { runTurn, type ChatRequest, type ChatResponse, type GContent, type Turn } from '../src/copilot/loop';
 
-const REPORT = new URL('../../docs/eval-report.md', import.meta.url);
+const REPORT = process.env.EVAL_REPORT ? new URL(`file://${process.env.EVAL_REPORT}`) : new URL('../../docs/eval-report.md', import.meta.url);
 const file = JSON.parse(readFileSync(new URL('../../docs/copilot-evals.json', import.meta.url), 'utf8')) as EvalFile;
 const src = JSON.parse(readFileSync(new URL('../public/data/source.json', import.meta.url), 'utf8')) as SourcePack;
 const BASE = process.env.EVAL_BASE_URL?.trim().replace(/\/+$/, '');
@@ -36,7 +36,9 @@ const remote = async (req: ChatRequest): Promise<ChatResponse> => paced(async ()
   const r = await fetch(`${BASE}/api/chat`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(req) });
   let body: any = {};
   try { body = await r.json(); } catch { /* not JSON */ }
-  if (!r.ok) return { ok: false, status: r.status, error: String(body.error ?? `HTTP ${r.status}`), detail: body.detail ? String(body.detail) : undefined, retryable: body.retryable === true || r.status === 429 || r.status === 503 };
+  // the server's per-attempt log (model, status) goes into the detail so the report shows WHY a call failed
+  const tried = Array.isArray(body.attempts) ? ` [attempts: ${body.attempts.map((a: any) => `${a.model}#${a.attempt}=${a.status ?? a.kind}`).join(', ')}]` : '';
+  if (!r.ok) return { ok: false, status: r.status, error: String(body.error ?? `HTTP ${r.status}`), detail: (body.detail ? String(body.detail).slice(0, 300) : r.headers.get('x-vercel-error') ?? '') + tried || undefined, retryable: body.retryable === true || r.status === 429 || r.status === 503 };
   return { ok: true, content: body.content as GContent, model: body.model as string | undefined };
 });
 
@@ -107,7 +109,8 @@ it('live copilot evaluation', async () => {
     const head = r.skipped ? `### ⏸ ${r.c.id} · ${r.c.category} — skipped: model busy (after the end-of-run retry)` : `### ${s!.pass ? '✅' : '❌'} ${r.c.id} · ${r.c.category} — ${r.c.question}${r.attempt === 2 ? ' (passed on the end-of-run retry)' : ''}`;
     return `${head}\n\n- as of ${r.asOf}${r.c.edits ? ` · edits: ${JSON.stringify(r.c.edits)}` : ''}${r.c.follow_up_of ? ` · follow-up of ${r.c.follow_up_of}` : ''}\n`
       + `- model: ${modelOf(t).join(' → ') || 'none'}${modelOf(t).some(m => m !== primary) ? ' **(fallback)**' : ''} · tools: ${t.steps.map(x => `${x.name}${x.ok ? '' : ' (error)'}`).join(', ') || 'none'} · rounds ${t.rounds}\n`
-      + (s ? s.checks.map(k => `- ${k.pass ? '✓' : '✗'} ${k.name}${k.detail ? ` — ${k.detail}` : ''}`).join('\n') + '\n' : `- error: ${t.errorDetail ?? t.error}\n`)
+      + (s ? s.checks.map(k => `- ${k.pass ? '✓' : '✗'} ${k.name}${k.detail ? ` — ${k.detail}` : ''}`).join('\n') + '\n' : '')
+      + (t.errorDetail || !s ? `- error detail: ${(t.errorDetail ?? t.error ?? '').replace(/\s+/g, ' ').slice(0, 600)}\n` : '')
       + `\n> ${(t.answer ?? t.error ?? '').replace(/\n/g, '\n> ')}\n`;
   });
   writeFileSync(REPORT, [
