@@ -4,6 +4,7 @@ import { BetsTab } from './manage/BetsTab';
 import { CampaignsTab } from './manage/CampaignsTab';
 import { EditsTab } from './manage/EditsTab';
 import { TasksTab } from './manage/TasksTab';
+import { peopleNames } from '../ui/nav';
 
 type Tab = 'campaigns' | 'tasks' | 'bets' | 'edits';
 const TABS: Tab[] = ['campaigns', 'tasks', 'bets', 'edits'];
@@ -16,7 +17,11 @@ export function Manage({ st, actions }: { st: AppState; actions: Actions }) {
   const go = (t: Tab) => { location.hash = `/manage/${t}`; setTab(t); };
   return (
     <>
-      <div className="page-head"><h2>Manage</h2><p>Campaigns, tasks and data edits. Changes save automatically and update every screen.</p></div>
+      <div className="page-head"><h2>Manage</h2><span className="spacer" />
+        <label className="me-picker" title="Used for 'Mine', task ownership and the edit log">You
+          <select value={st.me} onChange={e => actions.setMe(e.target.value)} data-testid="me-picker">
+            {peopleNames(st).map(n => <option key={n}>{n}</option>)}
+          </select></label></div>
       <div className="tabs" role="tablist">
         {([['tasks', `Tasks (${st.ws.tasks.filter(t => t.status !== 'done').length} open)`], ['campaigns', 'Campaigns'], ['bets', `Bets (${(st.ws.bets ?? []).length})`], ['edits', `Data edits (${st.ws.edits.length})`]] as [Tab, string][])
           .map(([id, label]) => <button key={id} role="tab" className={tab === id ? 'active' : ''} onClick={() => go(id)} data-testid={`tab-${id}`}>{label}</button>)}

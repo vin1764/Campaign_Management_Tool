@@ -13,7 +13,7 @@ import { fmt } from '../ui/format';
 import { ActionList, ActionRow, Card, Details, Tile, Verdict, type Tone } from '../ui/layout';
 import { peopleNames } from '../ui/nav';
 import { Mark, Num } from '../ui/Num';
-import { costRatios, funnelTitle, moneyTitle, overviewVerdict } from '../ui/verdicts';
+import { actionsTitle, costRatios, funnelTitle, moneyTitle, overviewVerdict } from '../ui/verdicts';
 import { TaskForm } from './manage/TaskForm';
 import { FunnelTable } from '../ui/FunnelTable';
 import { decisionLabel, FUNNEL_SUB, TIP } from '../ui/glossary';
@@ -82,7 +82,7 @@ export function Overview({ st, actions }: { st: AppState; actions: Actions }) {
 
   return (
     <>
-      <div className="page-head"><h2>Overview</h2>{s.targets && <p>Targets in force: <b data-testid="target-version">{s.targets.target_version}</b></p>}</div>
+      <div className="page-head"><h2>Overview</h2></div>
       <Verdict text={overviewVerdict(s, progress, strip)} asOf={s.asOf} phase={s.phase} />
       {done && <div className="msg ok" data-testid="task-created">{done}</div>}
 
@@ -128,7 +128,7 @@ export function Overview({ st, actions }: { st: AppState; actions: Actions }) {
             })}</tbody>
           </table>
         </Card>
-        <Card testid="actions-card" title={actionsList.length ? `Do this week: ${actionsList.length} action${actionsList.length === 1 ? '' : 's'}, starting with ${actionsList[0].text.split(/ on |:/)[0].toLowerCase()}` : 'Nothing to act on this week'} sub="Computed from the diagnosis: the biggest win, where we lose the most other people, the most expensive campaign"
+        <Card testid="actions-card" title={actionsTitle(s.phase, actionsList.length)} sub="Computed from the diagnosis: the biggest win, where we lose the most other people, the most expensive campaign"
           footer={actionsList.length > 0 && <button className="btn primary" data-testid="actions-bulk" onClick={() => setBulk(actionsList.map(a => a.draft))}>Create tasks ({actionsList.length})</button>}>
           <ActionList testid="week-actions">{actionsList.map((a, i) => (
             <ActionRow key={a.key} testid="week-action" lead={<span className="rank">{i + 1}</span>} title={a.text} sub={a.detail}
@@ -200,7 +200,7 @@ export function Overview({ st, actions }: { st: AppState; actions: Actions }) {
             <tbody>
               {versions.map(v => (
                 <tr key={v.version}>
-                  <td><b>{v.version}</b> {v.inForce && <span className="badge ai">in force</span>}</td><td>{v.effective}</td>
+                  <td><b data-testid={v.inForce ? 'target-version' : undefined}>{v.version}</b> {v.inForce && <span className="badge ai">in force</span>}</td><td>{v.effective}</td>
                   <td className="r"><Num v={v.values.identified} /></td><td className="r"><Num v={v.values.registrations} /></td>
                   <td className="r"><Num v={v.values.visitors} /></td><td className="r"><Num v={v.values.budget} f="inr" /></td>
                   <td>{v.changes.length ? v.changes.map(c => <div key={c.field}>{c.field}: {fmt(c.from)} → <b>{fmt(c.to)}</b></div>) : <span className="hint">{versions[0] === v ? 'first version' : 'no change'}</span>}</td>

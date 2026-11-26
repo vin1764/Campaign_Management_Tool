@@ -5,7 +5,7 @@ import { addDays } from '../engine/data';
 import type { Issue } from '../engine/validate';
 import type { Actions, AppState, PendingUpload } from '../state/useApp';
 import { Mark } from './Num';
-import { PAGES, peopleNames, type Page } from './nav';
+import { PAGES, type Page } from './nav';
 
 export function TopBar({ st, actions, onCopilot, copilotOpen }: { st: AppState; actions: Actions; onCopilot: () => void; copilotOpen: boolean }) {
   const file = useRef<HTMLInputElement>(null);
@@ -50,12 +50,6 @@ export function TopBar({ st, actions, onCopilot, copilotOpen }: { st: AppState; 
       </div>
 
       <span className="spacer" />
-      <div className="group">
-        <span className="label">You</span>
-        <select value={st.me} onChange={e => actions.setMe(e.target.value)} title="Used for 'My tasks' and the edit log">
-          {peopleNames(st).map(n => <option key={n}>{n}</option>)}
-        </select>
-      </div>
       <span className={`pill ${save.state}`} title={save.error ? `Shared save unavailable: ${save.error}. Your changes are kept in this browser.` : (save.state === 'local' ? 'No Supabase keys configured: saved in this browser only.' : '')} data-testid="save-status">
         {save.state === 'saving' ? 'Saving…' : save.state === 'saved' ? 'Saved' : save.state === 'local' ? (save.label || 'Offline (this browser only)') : save.state === 'error' ? save.label : '…'}
       </span>

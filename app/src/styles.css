@@ -410,3 +410,7 @@ textarea { padding: 8px; font-size: 13px; }
 .copilot .working.sources { font-size: 12px; color: var(--muted); margin-top: var(--s2); padding: var(--s2) var(--s3); background: #f6f7f9; border-radius: 6px; display: grid; gap: var(--s1); }
 .copilot .proposal dl.pfields { grid-template-columns: 1fr 1fr; gap: var(--s2) var(--s3); }
 .topbar .menu .menu-list { left: auto; right: 0; }
+
+/* Manage: the current-user picker (moved out of the top bar) */
+.me-picker { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.me-picker select { height: 32px; }

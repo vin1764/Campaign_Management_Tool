@@ -141,3 +141,7 @@ Order of priority used: (1) PDF Part 2 + grading table, (2) Rule #1 — nothing 
 86. **"Turn-up rate" keeps the engine's definition.** The requested glossary line read "% of confirmed people who came", but the metric is registrant visitors ÷ registrations (what the decisions and the 2025 pins use). Changing the denominator would move numbers, so only the label changed and the tooltip states the true definition.
 87. **Funnel table on Overview and Diagnose.** Columns Lost, % lost (1 decimal, of the step before) and Could gain (+N est., tooltip on the header). The highlight is the row with the largest Could gain, and the subtitle says it is not the same as the most people lost. Before the fest, the steps after Confirmed say "not yet" and only the earlier steps are ranked.
 
+### Post-fest wording, You picker, header
+88. **After the fest, "Do this week" becomes "Fix for next edition".** Same computed actions; only the card title changes with the phase (`actionsTitle`). Copilot starters already said "change for the next fest" after the event, and the system prompt (rule 16) says so too.
+89. **The "You" picker lives in Manage**, above the tabs (it drives task ownership, "Mine" and the edit log, all Manage concepts); the top bar no longer wraps at 1440 px. "Targets in force" left the Overview header; the version in force is marked in Details → Target versions.
+

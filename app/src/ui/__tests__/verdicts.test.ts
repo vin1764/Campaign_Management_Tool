@@ -45,3 +45,13 @@ describe.each([['2025', () => ds25], ['2026 generated', () => buildDataset(gener
     }
   });
 });
+
+describe('actions card title follows the phase', () => {
+  it('after the fest: changes for the next edition; before / during: this week', async () => {
+    const { actionsTitle } = await import('../verdicts');
+    expect(actionsTitle('post-event', 3)).toBe('Fix for next edition: 3 changes');
+    expect(actionsTitle('post-event', 0)).toBe('Nothing to fix for next edition');
+    expect(actionsTitle('pre-event', 1)).toBe('Do this week: 1 action');
+    expect(actionsTitle('event-days', 2)).toBe('Do this week: 2 actions');
+  });
+});

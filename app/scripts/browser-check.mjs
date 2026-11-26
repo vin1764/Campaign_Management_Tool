@@ -134,6 +134,8 @@ async function checkScreens(label, exp) {
   await openDetails();
   const acts = await page.locator('[data-testid="week-action"] .ar-title').allInnerTexts();
   check(`[${label}] overview: "Do this week" = up to 3 computed actions, no goal-gap / status item`, acts.length > 0 && acts.length <= 3 && !acts.some(a => /goal/i.test(a)), acts.map(a => a.split('\n')[0]).join(' | '));
+  check(`[${label}] overview: after the fest the actions card is "Fix for next edition"`, (await text('[data-testid="actions-card"] h3')).startsWith('Fix for next edition:'), await text('[data-testid="actions-card"] h3'));
+  check(`[${label}] overview: no "Targets in force" line and no You picker in the top bar`, !(await text('.page-head')).includes('Targets in force') && (await page.locator('.topbar select').count()) === 0);
   if (label === '2025') check('[2025] overview: the first action merges show-up across the flagged campaigns', /^Fix turn-up on .+ and .+: \d+% of registrants came/.test(acts[0] ?? ''), acts[0]);
   check(`[${label}] overview: identified counts only people identified by the deadline`, (await kpi('target-identified')) === exp.identified, String(await kpi('target-identified')));
   if (exp.identifiedAfter) check(`[${label}] overview: identified card shows the deadline split with walk-ins`, (await text('[data-testid="split-identified"]')).replace(/[DA]/g, '').includes(`+${exp.identifiedAfter.toLocaleString('en-IN')} walk-ins at the gate`), await text('[data-testid="split-identified"]'));
@@ -253,6 +255,7 @@ check('as-of replay: stages after confirmed say "not yet — event starts"', ((a
 await go('diagnose', '[data-testid="bottleneck"]');
 check('as-of replay: pre-event bottleneck excludes post-event steps', (await page.locator('[data-testid="bottleneck"] .step').count()) === 2 && !/→ Came|→ Let in/.test(await text('[data-testid="bottleneck"] tbody')) && ((await text('[data-testid="bottleneck"] tbody')).match(/not yet/g) ?? []).length === 2, await text('[data-testid="bottleneck"]'));
 await go('overview', '[data-testid="kpi-visitors"]');
+check('as-of replay: before the fest the actions card is "Do this week"', /^(Do this week|Nothing to act on this week)/.test(await text('[data-testid="actions-card"] h3')), await text('[data-testid="actions-card"] h3'));
 await closeDetails();
 await shot('03-overview-2025-pre-event.png', true);
 await page.getByRole('button', { name: 'Latest' }).click();
@@ -306,6 +309,7 @@ await resetOriginal();
 await page.waitForFunction(() => document.querySelector('[data-testid="dataset-badge"]')?.textContent?.includes('Original dataset'));
 check('Reset to original restores 2,050', (await kpi('kpi-visitors')) === 2050);
 await go('manage/tasks', '[data-testid="tasks-table"]');
+check('Manage: the You picker sits above the tabs and lists the people', (await page.locator('.page-head [data-testid="me-picker"] option').count()) > 1);
 check('Reset to original also resets the workspace (tasks people created are gone, Sample tasks back)', (await page.locator('[data-testid="tasks-table"] .badge.user').count()) === 0 && (await page.locator('[data-testid="tasks-table"] .badge.seed').count()) > 0 && !(await badge()).includes('edit'));
 await go('overview', '[data-testid="kpi-visitors"]');
 

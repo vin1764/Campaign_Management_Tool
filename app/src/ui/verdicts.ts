@@ -110,3 +110,11 @@ export function signalsSummary(lifts: SignalLift[]): string {
   if (no.length) return `No signal predicts who comes; ${list(no)} ${no.length === 1 ? 'shows' : 'show'} no effect.`;
   return 'Too few people on one side to judge any signal yet.';
 }
+
+/** The Overview actions card title: before / during the fest "Do this week"; after it, the same computed actions are
+ * changes for the next edition. */
+export function actionsTitle(phase: Snapshot['phase'], n: number): string {
+  const post = phase === 'post-event';
+  if (!n) return post ? 'Nothing to fix for next edition' : 'Nothing to act on this week';
+  return post ? `Fix for next edition: ${n} change${n === 1 ? '' : 's'}` : `Do this week: ${n} action${n === 1 ? '' : 's'}`;
+}
