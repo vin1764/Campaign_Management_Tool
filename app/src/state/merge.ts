@@ -50,6 +50,7 @@ export function mergeWorkspace(base: Workspace | undefined, local: Workspace, re
     edits: edits.map((e, i) => ({ e, i })).sort((x, y) => x.e.at.localeCompare(y.e.at) || x.i - y.i).map(x => x.e),
     tasks: mergeById(base?.tasks, local.tasks, remote.tasks),
     bets: mergeById(base?.bets, local.bets ?? [], remote.bets ?? []),
+    decisions: mergeById(base?.decisions, local.decisions ?? [], remote.decisions ?? []),
     campaignMeta: mergeRecord(base?.campaignMeta, local.campaignMeta, remote.campaignMeta),
     assumptions: mergeValue(base?.assumptions, local.assumptions, remote.assumptions),
     activity: mergeActivity(local.activity, remote.activity),

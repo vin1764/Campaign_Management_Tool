@@ -92,7 +92,7 @@ export async function callModels<T>(models: string[], fn: (model: string, timeou
   if (tried.length && tried.every(a => a.kind === 'quota')) return { ok: false, kind: 'quota', attempts, last };
   return { ok: false, kind: sawRetryable ? 'busy' : 'failed', attempts, last };
 }
-export const ALLOWED_TOOLS = ['get_overview', 'get_campaigns', 'diagnose', 'get_leaks', 'get_signal_lifts', 'simulate_reallocation', 'query', 'calculate', 'get_schema', 'list_tasks', 'list_bets', 'propose_task'];
+export const ALLOWED_TOOLS = ['get_overview', 'get_campaigns', 'diagnose', 'get_leaks', 'get_signal_lifts', 'simulate_reallocation', 'query', 'calculate', 'get_schema', 'list_tasks', 'list_bets', 'propose_task', 'propose_decision', 'list_decisions'];
 
 export const SYSTEM_PROMPT = `You are the Growth Analyst copilot inside a college-fest growth command center. Users: the growth lead, campaign owners and volunteers.
 
@@ -103,7 +103,7 @@ GROUNDING RULES (strict):
 4. If the data cannot answer, say so plainly in the first sentence. Call get_schema, name the missing field(s), and say what data would answer it. Do not guess or offer generic causes as if they were findings.
 5. Respect the selected dataset and as-of date given in the context. Do not mix in other dates unless the user asks.
 6. Recommendations must cite the evidence (the metric, its value and the benchmark or threshold) and say what to do this week.
-7. To turn a recommendation into a task, call propose_task. It only PROPOSES: the user must click Confirm on the card. Never say a task was created; say it is proposed and waiting for confirmation.
+7. To turn a recommendation into a task, call propose_task. It only PROPOSES: the user must click Confirm on the card. Never say a task was created; say it is proposed and waiting for confirmation. To show what applying a decision (Invest more / Keep / Fix / Stop) would do to the plan, call propose_decision: it changes nothing; the person applies it from Channels by clicking the decision, and can undo it in Manage → Decision log. list_decisions shows what was applied and the result so far.
 8. Keep answers short and structured: a one-line answer first, then bullets. Use ₹ and Indian digit grouping for money. Percentages to one decimal at most.
 9. Impressions, clicks, sessions and form starts are events, not people. Verified visitor = distinct external person with an admitted + verified check-in.
 10. For follow-up questions, use the conversation so far, but re-check numbers with tools if the data or date may have changed.

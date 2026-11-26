@@ -2,6 +2,7 @@
 // so every number the model sees is computed by the same code as the dashboard. The server never sees the data
 // except through these results.
 
+import { decisionWord, previewDecision, resultSoFar } from '../engine/decisions';
 import { kpiProgress } from '../engine/taskKpi';
 import type { Dataset } from '../engine/data';
 import { betKpiValue, kpiDef, suggestBetStatus } from '../engine/bets';
@@ -232,6 +233,36 @@ export const TOOLS: ToolDef[] = [
     run: ({ ws, s }) => ({
       as_of: s.asOf,
       bets: (ws.bets ?? []).map(b => { const v = betKpiValue(s, b); const sug = suggestBetStatus(v.value, b); return { name: b.name, status: b.status, sample: b.label === 'Sample', hypothesis: b.hypothesis, owner: b.owner, kpi: kpiDef(b.kpi).label, kpi_now: r2(v.value), thresholds: b.thresholds, suggestion: sug.suggestion, budget_inr: b.budget_inr }; }),
+    }),
+  },
+  {
+    name: 'propose_decision',
+    description: 'PREVIEW what applying a campaign decision (Invest more / Keep / Fix / Stop) would do to the PLAN: status, planned budget, tasks, expected effect. Changes nothing: the person applies it from Channels (click the decision). Defaults to the decision the rules give; for Invest more pass from_campaign and amount_inr (planned budget moved).',
+    parameters: { type: 'object', additionalProperties: false, required: ['campaign'], properties: {
+      campaign: { type: 'string', maxLength: 120 }, decision: { type: 'string', enum: ['SCALE', 'KEEP', 'FIX', 'STOP'] },
+      from_campaign: { type: 'string', maxLength: 120 }, amount_inr: { type: 'number' } } },
+    run: ({ ws, s }, a) => {
+      const c = findCampaign(s, a.campaign);
+      if (!c) return { error: `No campaign "${a.campaign}". Known: ${s.campaigns.map(x => x.campaign_name).join(', ')}` };
+      const d = diagnose(s);
+      const base = d.recommendations.find(r => r.campaign_id === c.campaign_id)!;
+      const rec = { ...base, decision: (a.decision as typeof base.decision) ?? base.decision };
+      const from = a.from_campaign != null ? findCampaign(s, a.from_campaign) : null;
+      if (a.from_campaign != null && !from) return { error: `No campaign "${a.from_campaign}".` };
+      const pv = previewDecision(ws, s, { rec, flags: d.flags, owner: c.owner_name || 'owner', move: rec.decision === 'SCALE' && from ? { from: from.campaign_id, amount: Number(a.amount_inr ?? 0) } : undefined });
+      return { campaign: c.campaign_name, decision: decisionWord(rec.decision), rules_decision: decisionWord(base.decision), reasons: base.reasons, changes: pv.lines, ...(pv.error ? { cannot_apply: pv.error } : {}), expected_visitors_gained: pv.gained, applied: false,
+        instruction: 'Nothing was changed. Tell the person what applying it would do; they apply it from Channels by clicking the decision (it can be undone in Manage → Decision log).' };
+    },
+  },
+  {
+    name: 'list_decisions',
+    description: 'Decisions applied to the plan (decision log): what, when, by whom, the numbers then, the expected effect, result so far (then → now) and whether it was undone.',
+    parameters: NO_ARGS,
+    run: ({ ws, s }) => ({
+      as_of: s.asOf,
+      decisions: (ws.decisions ?? []).map(r => { const res = resultSoFar(s, r); return { campaign: r.campaign_name, decision: decisionWord(r.decision), applied_at: r.at, applied_as_of: r.as_of, by: r.by, undone: !!r.undone_at,
+        expected: r.expected, metric: r.snapshot.metric, then: r2(r.snapshot.value), now: r2(res?.value ?? null), turn_up_then: r2(r.snapshot.show_rate), turn_up_now: r2(res?.show_rate ?? null), visitors_then: r.snapshot.visitors, visitors_now: res?.visitors ?? null,
+        plan_move: r.move ? { from: s.campaigns.find(x => x.campaign_id === r.move!.from)?.campaign_name ?? r.move.from, amount_inr: r.move.amount, expected_visitors_gained: r.move.gained } : null }; }),
     }),
   },
   {

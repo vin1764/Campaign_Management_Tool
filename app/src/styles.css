@@ -580,3 +580,12 @@ input.text-sm { height: 32px; width: 200px; }
 .status.met { background: #e6f4ea; color: #1d7a46; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 10px; }
 .task-count { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px; border-radius: 9px; background: #eef2f7; color: #3b4656; font-size: 11px; font-weight: 600; text-decoration: none; vertical-align: 1px; }
 .task-count::before { content: '☐'; font-size: 10px; margin-right: 3px; font-weight: 400; }
+button.decision.apply-pill { border: 0; cursor: pointer; font: inherit; }
+button.decision.apply-pill:hover { filter: brightness(.95); text-decoration: underline; }
+.plan-bar { position: relative; display: block; height: 10px; width: 100%; }
+.plan-bar i { position: absolute; left: 0; top: 0; height: 100%; border-radius: 5px; }
+.plan-bar i.planned { background: #dbe4ee; }
+.plan-bar i.spent { background: #1f4e79; height: 4px; top: 3px; }
+.plan-total td { border-top: 2px solid var(--line-strong); }
+.lrow.undone { opacity: .55; }
+.lrow .lt .decision { margin-right: 4px; }

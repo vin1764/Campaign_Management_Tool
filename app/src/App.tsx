@@ -37,7 +37,7 @@ export default function App() {
             onReset={() => { if (confirm(resetMessage(st.shared, st.active.kind === 'upload'))) actions.resetToOriginal(); }}>
             <CrashProbe view={page} />
             {page === 'overview' && <Overview st={st} actions={actions} />}
-            {page === 'channels' && <Channels st={st} />}
+            {page === 'channels' && <Channels st={st} actions={actions} />}
             {page === 'diagnose' && <Diagnose st={st} actions={actions} />}
             {page === 'manage' && <Manage st={st} actions={actions} />}
             {page === 'settings' && <Settings key={st.active.key} st={st} actions={actions} />}

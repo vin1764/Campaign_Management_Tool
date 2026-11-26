@@ -1,3 +1,4 @@
+import type { DecisionRecord } from './decisions';
 import { dayMonth, decisionTaskTitle, LEAK_ACTION, LEAK_NOUN } from './plain';
 import { kpiValue, type KpiRef } from './taskKpi';
 import { uid } from './uid';
@@ -38,6 +39,8 @@ export interface Workspace {
   activity: Activity[];
   /** bets / experiments (see engine/bets.ts); optional so older saves load */
   bets?: Bet[];
+  /** decisions applied to the plan (engine/decisions.ts); optional so older saves load */
+  decisions?: DecisionRecord[];
   // NOTE: copilot conversations are NOT part of the workspace: they stay in each browser (src/copilot/session.ts).
   // Older saves may still carry a `copilot` field; normalizeWorkspace() drops it.
 }

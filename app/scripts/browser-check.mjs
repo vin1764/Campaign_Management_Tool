@@ -463,6 +463,39 @@ await go('settings', '[data-testid="settings-page"]');
 await openDetails();
 await page.click('[data-testid="settings-reset"]');
 
+// ---- Apply decisions (plan only): Stop a campaign from its decision pill, see it in the plan and the log, then Undo
+await go('channels', '[data-testid="channels-table"]');
+const stopPill = page.locator('[data-testid="decision"]', { hasText: 'Stop' }).first();
+const stopRow = stopPill.locator('xpath=ancestor::tr');
+const stopName = (await stopRow.locator('td b').first().innerText()).trim();
+const visitorsBeforeApply = await (async () => { await go('overview', '[data-testid="kpi-visitors"]'); return kpi('kpi-visitors'); })();
+await go('channels', '[data-testid="channels-table"]');
+await page.locator('[data-testid="decision"]', { hasText: 'Stop' }).first().click();
+await page.waitForSelector('[data-testid="apply-sheet"]');
+check('apply: the decision pill opens a confirm sheet that says what changes (plan only)', /stopped/.test(await text('[data-testid="apply-preview"]')) && /never changed/.test(await text('[data-testid="apply-preview"]')));
+await shot('19-apply-stop.png');
+await page.click('[data-testid="apply-confirm"]');
+await page.waitForSelector('[data-testid="apply-done"]');
+await page.click('[data-testid="table-plan"]');
+const planRow = page.locator('[data-testid="plan-table"] tbody tr', { hasText: stopName });
+check('apply: the Plan view shows the campaign stopped; Unallocated is shown', (await planRow.innerText()).includes('stopped') && (await page.locator('[data-testid="plan-unallocated"]').count()) === 1);
+await go('overview', '[data-testid="kpi-visitors"]');
+check('apply: the data is not changed (visitors identical, no data edit)', (await kpi('kpi-visitors')) === visitorsBeforeApply && !(await badge()).includes('edit'));
+await go('manage/decisions', '[data-testid="decision-log"]');
+const decRow = page.locator('[data-testid="decision-row"]', { hasText: stopName });
+check('apply: the Decision log lists it with "result so far"', (await decRow.count()) === 1 && /→/.test(await decRow.locator('[data-testid="decision-result"]').innerText()));
+await go('manage/tasks', '[data-testid="tasks-table"]');
+check('apply: Stop created a wind-down task', (await page.locator('[data-testid="task-row"]', { hasText: 'Wind down' }).count()) === 1);
+await go('manage/decisions', '[data-testid="decision-log"]');
+await page.locator('[data-testid="decision-row"]', { hasText: stopName }).locator('[data-testid="decision-menu"]').click();
+await page.click('[data-testid="decision-undo"]');
+await page.waitForTimeout(300);
+await go('channels', '[data-testid="channels-table"]');
+await page.click('[data-testid="table-plan"]');
+const planAfter = await page.locator('[data-testid="plan-table"] tbody tr', { hasText: stopName }).innerText();
+await go('manage/tasks', '[data-testid="tasks-table"]');
+check('apply: Undo restores the plan (no longer stopped) and removes the untouched wind-down task', !planAfter.includes('stopped') && (await page.locator('[data-testid="task-row"]', { hasText: 'Wind down' }).count()) === 0, planAfter);
+
 // ---- Bets: two Sample drafts; a new running bet shows its live KPI and a suggestion
 await go('manage/bets', '[data-testid="bets"]');
 check('bets: two placeholder drafts (sample tooltip, no badge), one line each', (await page.locator('[data-testid="bet-card"][data-sample="1"]').count()) === 2 && (await page.locator('[data-testid="bets"] .badge').count()) === 0);

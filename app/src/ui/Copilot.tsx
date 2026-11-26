@@ -20,7 +20,7 @@ type Status = { kind: 'checking' } | { kind: 'ready'; model: string } | { kind: 
 const TOOL_LABEL: Record<string, string> = {
   get_overview: 'Overview figures', get_campaigns: 'Campaign table', diagnose: 'Diagnosis (biggest win and flags)', get_leaks: 'Where we lose people',
   get_signal_lifts: 'Signals that predict who comes', simulate_reallocation: 'Budget simulator', query: 'Data query', calculate: 'Calculator',
-  get_schema: 'What the data contains', list_tasks: 'Tasks', list_bets: 'Bets', propose_task: 'Task proposal',
+  get_schema: 'What the data contains', list_tasks: 'Tasks', list_bets: 'Bets', propose_task: 'Task proposal', propose_decision: 'Decision preview', list_decisions: 'Decision log',
 };
 
 // ---- minimal, safe markdown: paragraphs, headings, bullet / numbered lists, short tables, **bold**, *italic*, `code`

@@ -5,7 +5,9 @@ import { costAxis, rateAxis, shareAxis } from '../ui/chartAxes';
 import { diagnose, simulateReallocation, type Recommendation, type SimResult } from '../engine/insights';
 import type { CampaignMetrics } from '../engine/metrics';
 import { COST_LABELS, defaultCampaignOrder, outcomeShares, personaOfChannel, personaRollup } from '../engine/overview';
-import type { AppState } from '../state/useApp';
+import type { Actions, AppState } from '../state/useApp';
+import { ApplyDecisionSheet } from './ApplyDecision';
+import { planView } from '../engine/decisions';
 import { fmt } from '../ui/format';
 import { Mark, Num } from '../ui/Num';
 import { Card, Info, Verdict } from '../ui/Layout';
@@ -23,7 +25,7 @@ function CostCell({ v, spend, pre, n }: { v: number | null; spend: number; pre?:
   return <span className="hint" title={why}>{why}<Mark kind="data" note={why} /></span>;
 }
 
-export function Channels({ st }: { st: AppState }) {
+export function Channels({ st, actions }: { st: AppState; actions: Actions }) {
   const { s } = st;
   const d = useMemo(() => diagnose(s), [s]);
   const rec = useMemo(() => new Map(d.recommendations.map(r => [r.campaign_id, r])), [d]);
@@ -32,6 +34,9 @@ export function Channels({ st }: { st: AppState }) {
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 }>({ key: 'default', dir: 1 });
   const [open, setOpen] = useState<string | null>(null);
   const [allRows, setAllRows] = useState(false);
+  const [applying, setApplying] = useState<Recommendation | null>(null);
+  const [applied, setApplied] = useState<string | null>(null);
+  const [tableView, setTableView] = useState<'decisions' | 'plan'>('decisions');
   const openTasks = useMemo(() => st.ws.tasks.filter(t => t.status !== 'done' && t.campaign_id).reduce((m, t) => m.set(t.campaign_id!, (m.get(t.campaign_id!) ?? 0) + 1), new Map<string, number>()), [st.ws.tasks]);
   const post = s.phase !== 'pre-event';
   const personas = s.assumptions.personas;
@@ -76,7 +81,10 @@ export function Channels({ st }: { st: AppState }) {
       {view === 'campaigns' && (
         <div className="panel card" data-testid="channels-table">
           <header className="card-header"><div className="ch-text"><h3>Campaigns and decisions<Info testid="default-sort" text={`${sort.key === 'default' ? 'Sorted by decision severity, then cost per outcome. ' : ''}Click a row for the reasons and the full funnel. Decisions compare each campaign's ${d.recommendations[0]?.metricUsed ?? 'cost per outcome'} with the ${COST_LABELS.benchmark} (${fmt(post ? s.blended.cpv : s.blended.cpr, 'inr')}); thresholds are editable in Settings. ${COST_LABELS.explain} Email and engagement rates use each interaction's own campaign: ${s.engagementAttribution}`} /></h3></div>
-            <div className="ch-actions">{sort.key !== 'default' && <button className="btn" onClick={() => setSort({ key: 'default', dir: 1 })}>Default order</button>}<AskButton about={{ section: 'channels-table', entities: [], asOf: s.asOf }} /></div></header>
+            <div className="ch-actions"><div className="seg" role="group" aria-label="Table view"><button className={tableView === 'decisions' ? 'on' : ''} onClick={() => setTableView('decisions')} data-testid="table-decisions">Decisions</button><button className={tableView === 'plan' ? 'on' : ''} onClick={() => setTableView('plan')} data-testid="table-plan">Plan</button></div>
+              {sort.key !== 'default' && <button className="btn" onClick={() => setSort({ key: 'default', dir: 1 })}>Default order</button>}<AskButton about={{ section: 'channels-table', entities: [], asOf: s.asOf }} /></div></header>
+          {applied && <div className="msg ok" data-testid="apply-done" onClick={() => setApplied(null)}>{applied}</div>}
+          {tableView === 'plan' ? <PlanTable st={st} /> : <>
           <table className="grid">
             <thead><tr>{head(cols[0], '')}{cols.slice(1).map(c => head(c))}</tr></thead>
             <tbody>
@@ -92,7 +100,7 @@ export function Channels({ st }: { st: AppState }) {
                       <td className="r"><Num v={post ? c.visitors : c.registered} /></td>
                       <td className="r"><CostCell v={costOf(c)} spend={c.spend} pre={!post} n={post ? c.visitors : c.registered} /></td>
                       <td className="r">{c.showRate == null ? <span className="hint">{post ? 'n/a' : 'n/a — before event'}</span> : <Num v={c.showRate} f="pct" />}</td>
-                      <td className="r"><span className={`decision ${r.decision}`} data-testid="decision" title={r.decision}>{decisionLabel(r.decision)}</span> <span className="hint">{open === c.campaign_id ? '▴' : '▾'}</span>
+                      <td className="r"><button className={`decision ${r.decision} apply-pill`} data-testid="decision" title={`${r.decision} — click to apply it to the plan`} onClick={e => { e.stopPropagation(); setApplied(null); setApplying(r); }}>{decisionLabel(r.decision)}</button> <span className="hint">{open === c.campaign_id ? '▴' : '▾'}</span>
                         <AskButton testid="row-ask" about={{ section: 'channels-table', entities: [{ kind: 'campaign', id: c.campaign_id, label: c.campaign_name }], asOf: s.asOf }} /></td>
                     </tr>
                     {open === c.campaign_id && (
@@ -112,7 +120,9 @@ export function Channels({ st }: { st: AppState }) {
               })}
             </tbody>
           </table>
-          {rows.length > ROWS && <footer className="card-footer"><button className="btn" data-testid="campaigns-all" onClick={() => setAllRows(v => !v)}>{allRows ? 'Show fewer' : `Show all ${rows.length}`}</button></footer>}
+          </>}
+          {applying && <ApplyDecisionSheet st={st} actions={actions} rec={applying} flags={d.flags} onClose={() => setApplying(null)} onDone={m => { setApplying(null); setApplied(m); }} />}
+          {tableView === 'decisions' && rows.length > ROWS && <footer className="card-footer"><button className="btn" data-testid="campaigns-all" onClick={() => setAllRows(v => !v)}>{allRows ? 'Show fewer' : `Show all ${rows.length}`}</button></footer>}
         </div>
       )}
 
@@ -355,5 +365,25 @@ function Simulator({ st }: { st: AppState }) {
           <ul className="hint" style={{ paddingLeft: 18 }}>{result.explanation.map(x => <li key={x}>{x}</li>)}</ul></details>
       </>}
     </div>
+  );
+}
+
+/** Plan view: planned budget vs spend per campaign and what is left of the budget in force (never over budget). */
+function PlanTable({ st }: { st: AppState }) {
+  const p = planView(st.ws, st.s);
+  const max = Math.max(1, ...p.rows.map(r => Math.max(r.planned, r.spent)));
+  return (
+    <table className="grid plan-table" data-testid="plan-table">
+      <thead><tr><th>Campaign</th><th className="bar-col" aria-label="planned vs spent" /><th className="r">Spent</th><th className="r">Planned</th><th className="r">Plan status</th></tr></thead>
+      <tbody>
+        {p.rows.map(r => (
+          <tr key={r.id} title={st.ws.campaignMeta[r.id]?.planned_budget_inr == null ? 'No planned budget entered: the plan counts what is spent so far' : undefined}>
+            <td>{r.name}</td>
+            <td className="bar-col"><span className="plan-bar"><i className="planned" style={{ width: `${(r.planned / max) * 100}%` }} /><i className="spent" style={{ width: `${(Math.min(r.spent, max) / max) * 100}%` }} /></span></td>
+            <td className="r"><Num v={r.spent} f="inr" /></td><td className="r"><Num v={r.planned} f="inr" /></td><td className="r hint">{r.status}</td>
+          </tr>))}
+        <tr className="plan-total" data-testid="plan-unallocated"><td><b>Unallocated</b></td><td /><td /><td className="r"><b>{p.unallocated == null ? 'no budget in force' : <Num v={p.unallocated} f="inr" />}</b></td><td className="r hint">{p.budget == null ? '' : <>of <Num v={p.budget} f="inr" /></>}</td></tr>
+      </tbody>
+    </table>
   );
 }
