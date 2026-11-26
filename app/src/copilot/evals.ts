@@ -135,3 +135,10 @@ export function scoreTurn(c: EvalCase, ctx: ToolContext, turn: Turn): EvalScore 
   }
   return { id: c.id, pass: checks.every(x => x.pass), checks };
 }
+
+/** Retry delay a provider error asks for: "retryDelay": "37s" or "retry in 12.5s". null if none given. */
+export function retryDelayMs(detail: string | undefined): number | null {
+  if (!detail) return null;
+  const m = /"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/.exec(detail) ?? /retry in (\d+(?:\.\d+)?)\s*s/i.exec(detail);
+  return m ? Math.ceil(Number(m[1]) * 1000) : null;
+}

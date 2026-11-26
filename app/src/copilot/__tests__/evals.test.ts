@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { SourcePack } from '../../engine/data';
-import { evalContext, expectedValue, scoreTurn, type EvalFile } from '../evals';
+import { evalContext, expectedValue, retryDelayMs, scoreTurn, type EvalFile } from '../evals';
 import { runTurn } from '../loop';
 import { TOOL_NAMES } from '../tools';
 import { generated } from '../../engine/__tests__/helpers';
@@ -63,4 +63,13 @@ describe('docs/copilot-evals.json', () => {
     const invented = await runTurn({ question: q26.question, history: [], ctx: ctx26, transport: scripted([() => [call('get_schema')], () => [say('Students cancelled because of exams and travel costs.')]]) });
     expect(scoreTurn(q26, ctx26, invented.turn).pass).toBe(false);
   }, 30000);
+});
+
+describe('live eval pacing', () => {
+  it('reads the retry delay a rate-limit error gives (Gemini retryDelay or "retry in Ns"), else null', () => {
+    expect(retryDelayMs('{"error":{"code":429,"details":[{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"37s"}]}}')).toBe(37000);
+    expect(retryDelayMs('Quota exceeded. Please retry in 12.5s.')).toBe(12500);
+    expect(retryDelayMs('{"error":{"code":503,"status":"UNAVAILABLE"}}')).toBeNull();
+    expect(retryDelayMs(undefined)).toBeNull();
+  });
 });
