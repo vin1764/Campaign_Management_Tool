@@ -67,11 +67,12 @@ describe('server: retry with backoff, then model fallback', () => {
     expect(r.body.attempts[0]).toMatchObject({ kind: 'quota', status: 429 });
     expect(r.body.attempts[0].message).toMatch(/^quota exceeded: GenerateRequestsPerDayPerProjectPerModel-FreeTier \(limit 20\) · retry in 4\d s/);
   });
-  it('every model out of quota → busy (retryable) with the quota named in the detail', async () => {
+  it('every model out of quota → 429 "quota used up" (not retryable), the quota named in the detail', async () => {
     const h = await loadHandler([() => apiError(429, QUOTA)]);
     const r = await h.call();
-    expect(r.code).toBe(503);
-    expect(r.body.retryable).toBe(true);
+    expect(r.code).toBe(429);
+    expect(r.body.quota).toBe(true);
+    expect(r.body.retryable).toBe(false);
     expect(h.calls).toHaveLength(h.mod.modelList().length);
     expect(r.body.detail).toMatch(/quota exceeded/);
   });

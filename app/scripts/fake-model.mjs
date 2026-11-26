@@ -49,10 +49,13 @@ const PLANS = [
 export function fakeModel(body) {
   const contents = body.contents;
   const lastQ = [...contents].reverse().find(userText);
-  const q = lastQ.parts.find(p => typeof p.text === 'string').text;
+  const full = lastQ.parts.find(p => typeof p.text === 'string').text;
+  // the app may pre-fetch tool results into the question message; like the real model, use them as tool results
+  const [q, pre] = full.split('\n\nPRE-FETCHED TOOL RESULTS');
   const asOf = (/Selected as-of date: (\d{4}-\d{2}-\d{2})/.exec(body.context ?? '') ?? [])[1];
   const after = contents.slice(contents.lastIndexOf(lastQ) + 1);
   const results = {};
+  if (pre) for (const m of pre.matchAll(/^(\w+): (\{.*\})$/gm)) results[m[1]] = JSON.parse(m[2]);
   for (const c of after) for (const p of c.parts) if (p.functionResponse) results[p.functionResponse.name] = p.functionResponse.response.result;
   const plan = PLANS.find(p => p.match.test(q));
   if (!plan) return { role: 'model', parts: [{ text: 'I can only answer from the tools; please ask about this dataset.' }] };

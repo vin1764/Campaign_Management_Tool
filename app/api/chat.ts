@@ -55,7 +55,7 @@ export function modelList(): string[] {
   return [...new Set([primary, ...fallbacks])];
 }
 
-export type CallResult<T> = { ok: true; value: T; model: string; attempts: Attempt[] } | { ok: false; kind: 'busy' | 'failed'; attempts: Attempt[]; last: string };
+export type CallResult<T> = { ok: true; value: T; model: string; attempts: Attempt[] } | { ok: false; kind: 'busy' | 'quota' | 'failed'; attempts: Attempt[]; last: string };
 
 /** Try each model in order; retry retryable errors with exponential backoff + jitter, inside an overall deadline.
  * A fatal error (e.g. 400 bad request) stops at once: no retry, no fallback. A 404 model moves to the next model. */
@@ -87,6 +87,9 @@ export async function callModels<T>(models: string[], fn: (model: string, timeou
       }
     }
   }
+  // every model said its quota is used up → say so (the panel then points to the dashboard instead of "try again")
+  const tried = attempts.filter(a => !a.ok);
+  if (tried.length && tried.every(a => a.kind === 'quota')) return { ok: false, kind: 'quota', attempts, last };
   return { ok: false, kind: sawRetryable ? 'busy' : 'failed', attempts, last };
 }
 export const ALLOWED_TOOLS = ['get_overview', 'get_campaigns', 'diagnose', 'get_leaks', 'get_signal_lifts', 'simulate_reallocation', 'query', 'calculate', 'get_schema', 'list_tasks', 'list_bets', 'propose_task'];
@@ -105,7 +108,8 @@ GROUNDING RULES (strict):
 9. Impressions, clicks, sessions and form starts are events, not people. Verified visitor = distinct external person with an admitted + verified check-in.
 10. For follow-up questions, use the conversation so far, but re-check numbers with tools if the data or date may have changed.
 11. Prefer the one tool that answers the question (get_leaks for lost people and waitlists, diagnose for the bottleneck, get_overview for headline numbers). "Where do we lose the most people" = the step with the most people_lost; "what to fix first" = the step marked top (recoverable visitors, an upper bound). Never call recoverable visitors "lost".
-12. When the request says FINAL ROUND, answer now from the tool results you already have; say briefly what you could not check.`;
+12. When the request says FINAL ROUND, answer now from the tool results you already have; say briefly what you could not check.
+13. A question may arrive with "PRE-FETCHED TOOL RESULTS": the app already ran those tools on this dataset and date. They are tool results of THIS conversation; answer from them directly and call a tool only for something they do not contain (e.g. calculate, propose_task, or a tool not listed). This saves the shared free quota.`;
 
 const MAX_BODY_CHARS = 600_000;
 const MAX_CONTENTS = 80;
@@ -165,6 +169,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }));
   if (!result.ok) {
     // raw provider error goes in `detail` for "show working"; the panel shows a friendly message
+    if (result.kind === 'quota') return res.status(429).json({ error: 'free AI quota used up', quota: true, retryable: false, detail: result.last.slice(0, 500), attempts: result.attempts });
     return res.status(result.kind === 'busy' ? 503 : 502).json({ error: result.kind === 'busy' ? 'model busy' : 'model call failed', retryable: result.kind === 'busy', detail: result.last.slice(0, 500), attempts: result.attempts });
   }
   const out = result.value;

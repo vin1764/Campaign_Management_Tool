@@ -3,6 +3,8 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { httpTransport, runTurn, type Turn } from '../copilot/loop';
 import { acceptProposal, clearConversation, declineProposal, getCopilot, proposalToDraft, removeTurn, withTurn } from '../copilot/session';
 import { starterQuestions } from '../copilot/starters';
+import { browserKV, cacheClear, cacheGet, cacheKey, cachePut, fromCache, rateCheck, rateMessage, rateRecord } from '../copilot/guard';
+import { uid } from '../engine/uid';
 import type { ToolContext } from '../copilot/tools';
 import type { TaskDraft } from '../engine/workspace';
 import type { Actions, AppState } from '../state/useApp';
@@ -57,6 +59,12 @@ export function CopilotPanel({ open, onClose, st, actions }: { open: boolean; on
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
+  const [limit, setLimit] = useState<string | null>(null);
+  const kv = useMemo(() => browserKV(), []);
+  // data changed (edits added / undone) → this dataset's cached answers are dropped
+  const editsSig = st.ws.edits.map(e => e.id).join(',');
+  const lastSig = useRef(editsSig);
+  useEffect(() => { if (lastSig.current !== editsSig) { cacheClear(kv, st.active.key); lastSig.current = editsSig; } }, [editsSig, kv, st.active.key]);
   const chat = useRef<HTMLDivElement>(null);
   const { turns, history } = getCopilot(st.ws);
   const starters = useMemo(() => starterQuestions(st.ds, st.s), [st.ds, st.s]);
@@ -77,10 +85,24 @@ export function CopilotPanel({ open, onClose, st, actions }: { open: boolean; on
   const ask = async (question: string, replace?: string) => {
     const text = question.trim();
     if (!text || busy) return;
+    setLimit(null);
+    const previous = [...turns].reverse().find(t => t.id !== replace && t.answer) ?? null;
+    const key = cacheKey({ question: text, dataset: st.active.key, edits: st.ws.edits, asOf: st.asOf, assumptions: st.ws.assumptions, previous });
+    const hit = cacheGet(kv, key);
+    if (hit) { // same question, same data, edits, date and context: reuse the answer, no model call
+      const c = fromCache(hit, history, uid('Q'));
+      if (replace) actions.mutateWs(w => removeTurn(w, replace));
+      actions.mutateWs(w => withTurn(w, c.turn, c.history)); setQ('');
+      return;
+    }
+    const rc = rateCheck(kv);
+    if (!rc.ok) { setLimit(rateMessage(rc.waitS)); return; } // the question stays in the box
+    rateRecord(kv);
     setBusy(true); setQ(''); setProgress(null);
     if (replace) actions.mutateWs(w => removeTurn(w, replace));
     const { turn, history: h } = await runTurn({ question: text, history, ctx, transport: httpTransport(), onProgress: setProgress });
     actions.mutateWs(w => withTurn(w, turn, h));
+    cachePut(kv, key, st.active.key, turn);
     if (turn.errorKind === 'not-configured') setStatus({ kind: 'not-configured', reason: 'GEMINI_API_KEY is not set on the server.' });
     setBusy(false); setProgress(null);
   };
@@ -111,8 +133,8 @@ export function CopilotPanel({ open, onClose, st, actions }: { open: boolean; on
         )}
         {turns.map(t => (
           <div key={t.id} className="turn" data-testid="turn">
-            <div className="q">{t.question}<span className="hint"> · {t.dataset}, as of {t.asOf}</span></div>
-            {t.error && <div className={`msg ${t.errorKind === 'busy' ? 'info' : 'err'}`} data-testid="turn-error">{t.error}
+            <div className="q">{t.question}<span className="hint"> · {t.dataset}, as of {t.asOf}</span>{t.cached && <span className="badge" data-testid="cached" title="Same question, data, edits and date as an earlier answer in this browser: reused without calling the AI."> (cached answer)</span>}</div>
+            {t.error && <div className={`msg ${t.errorKind === 'busy' || t.errorKind === 'quota' ? 'info' : 'err'}`} data-testid="turn-error">{t.error}
               {t.errorKind && ['busy', 'failed', 'network', 'empty'].includes(t.errorKind) && <button className="btn small" style={{ marginLeft: 8 }} disabled={busy} onClick={() => ask(t.question, t.id)} data-testid="turn-retry">Retry</button>}
             </div>}
             {t.answer && <Answer text={t.answer} />}
@@ -120,7 +142,7 @@ export function CopilotPanel({ open, onClose, st, actions }: { open: boolean; on
               ? <span className="badge ok" data-testid="grounded" title={`${t.grounding.checked} number(s) checked against this turn's tool results`}>grounded ✓</span>
               : <span className="badge bad" data-testid="ungrounded" title={t.grounding.missing.join(', ')}>{t.grounding.missing.length} number{t.grounding.missing.length === 1 ? '' : 's'} not found in tool results</span>)}
             {(t.steps.length > 0 || t.errorDetail) && (
-              <details className="working"><summary>show working ({t.steps.length} tool call{t.steps.length === 1 ? '' : 's'}{t.errorDetail ? ', error details' : ''})</summary>
+              <details className="working"><summary>show working ({t.steps.length} tool call{t.steps.length === 1 ? '' : 's'}{t.prefetched?.length ? `, ${t.prefetched.length} pre-fetched by the app` : ''}{t.errorDetail ? ', error details' : ''})</summary>
                 {t.steps.map((s, i) => (
                   <div key={i} className="step"><code>{s.name}({JSON.stringify(s.args)})</code>{!s.ok && <span className="badge bad">error</span>}
                     <pre>{JSON.stringify(s.result, null, 1).slice(0, 4000)}</pre></div>))}
@@ -129,6 +151,7 @@ export function CopilotPanel({ open, onClose, st, actions }: { open: boolean; on
             {t.models && t.models.length > 0 && <div className="model-line" data-testid="model-line">replied by {[...new Set(t.models)].join(' → ')}</div>}
             {t.proposals.map(p => <ProposalCard key={p.id} turnId={t.id} p={p} st={st} actions={actions} />)}
           </div>))}
+        {limit && <div className="msg info" data-testid="copilot-limit">{limit}</div>}
         {busy && <div className={progress ? 'msg info' : 'hint'} data-testid="copilot-progress">{progress ?? 'Thinking — the copilot is calling tools on the data…'}</div>}
       </div>
       <div className="starters">

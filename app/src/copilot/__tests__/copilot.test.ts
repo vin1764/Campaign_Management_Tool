@@ -160,7 +160,7 @@ describe('conversation loop with a scripted fake model (offline)', () => {
       () => [call('get_overview')],
       req => { const o = lastResults(req).get_overview; return [say(`From the data: ${o.totals.verified_visitors.toLocaleString('en-IN')} verified visitors; show-up ${(o.totals.show_up_rate * 100).toFixed(1)}%.`)]; },
     ]);
-    const { turn, history } = await runTurn({ question: 'How many verified visitors did we get?', history: [], ctx, transport: t });
+    const { turn, history } = await runTurn({ prefetch: false, question: 'How many verified visitors did we get?', history: [], ctx, transport: t });
     expect(turn.error).toBeNull();
     expect(turn.steps.map(s => s.name)).toEqual(['get_overview']);
     expect(turn.answer).toContain(ctx.s.totals.visitors.toLocaleString('en-IN'));
@@ -173,9 +173,9 @@ describe('conversation loop with a scripted fake model (offline)', () => {
 
   it('a follow-up question sends the earlier turn as history', async () => {
     const t1 = scripted([() => [call('get_overview')], () => [say('ok')]]);
-    const first = await runTurn({ question: 'Q1', history: [], ctx, transport: t1 });
+    const first = await runTurn({ prefetch: false, question: 'Q1', history: [], ctx, transport: t1 });
     const t2 = scripted([() => [say('follow-up answer')]]);
-    await runTurn({ question: 'And by campaign?', history: first.history, ctx, transport: t2 });
+    await runTurn({ prefetch: false, question: 'And by campaign?', history: first.history, ctx, transport: t2 });
     const texts = t2.requests[0].contents.flatMap(c => c.parts.map(p => p.text)).filter(Boolean);
     expect(texts).toEqual(['Q1', 'ok', 'And by campaign?']);
   });
@@ -185,7 +185,7 @@ describe('conversation loop with a scripted fake model (offline)', () => {
       () => [call('propose_task', { title: 'Release the waitlist', owner: 'Growth lead', deadline: '2025-04-25', kpi: 'waitlisted count', kpi_target: 0, rationale: 'waitlist leak' })],
       () => [say('I proposed a task; it waits for your confirmation.')],
     ]);
-    const { turn, history } = await runTurn({ question: 'Turn that into a task', history: [], ctx, transport: t });
+    const { turn, history } = await runTurn({ prefetch: false, question: 'Turn that into a task', history: [], ctx, transport: t });
     expect(turn.proposals).toHaveLength(1);
     expect(turn.proposals[0].state).toBe('pending');
     let w = withTurn(ctx.ws, turn, history);
@@ -206,7 +206,7 @@ describe('conversation loop with a scripted fake model (offline)', () => {
       () => [call('simulate_reallocation', { from: 'C01' }), call('drop_everything')],
       req => { const r = lastResults(req); return [say(`Errors seen: ${'error' in r.simulate_reallocation && 'error' in r.drop_everything ? 'both' : 'no'}`)]; },
     ]);
-    const { turn } = await runTurn({ question: 'x', history: [], ctx, transport: t });
+    const { turn } = await runTurn({ prefetch: false, question: 'x', history: [], ctx, transport: t });
     expect(turn.steps.map(s => s.ok)).toEqual([false, false]);
     expect(turn.answer).toBe('Errors seen: both');
   });
@@ -214,19 +214,19 @@ describe('conversation loop with a scripted fake model (offline)', () => {
   it('round cap: a model that never stops calling tools is cut off, history unchanged', async () => {
     const t = scripted([() => [call('get_overview')]]);
     const start: GContent[] = [{ role: 'user', parts: [{ text: 'old' }] }, { role: 'model', parts: [{ text: 'old answer' }] }];
-    const { turn, history } = await runTurn({ question: 'loop forever', history: start, ctx, transport: t });
+    const { turn, history } = await runTurn({ prefetch: false, question: 'loop forever', history: start, ctx, transport: t });
     expect(t.requests).toHaveLength(MAX_ROUNDS);
     // only the last request asks for an answer with tools off (a model that ignores it is still cut off)
     expect(t.requests.map(r => r.final === true)).toEqual([...Array(MAX_ROUNDS - 1).fill(false), true]);
-    expect(turn.error).toMatch(/Stopped after 6 tool rounds/);
+    expect(turn.error).toMatch(new RegExp(`Stopped after ${MAX_ROUNDS} tool rounds`));
     expect(turn.answer).toBeNull();
     expect(history).toBe(start);
   });
 
   it('server not configured (501) and network failure: honest error, no answer, history unchanged', async () => {
-    const r1 = await runTurn({ question: 'x', history: [], ctx, transport: scripted([() => ({ error: 'copilot not configured', status: 501 })]) });
+    const r1 = await runTurn({ prefetch: false, question: 'x', history: [], ctx, transport: scripted([() => ({ error: 'copilot not configured', status: 501 })]) });
     expect([r1.turn.error, r1.turn.errorKind, r1.turn.answer]).toEqual(['Copilot not configured', 'not-configured', null]);
-    const r2 = await runTurn({ question: 'x', history: [], ctx, transport: async () => { throw new Error('offline'); } });
+    const r2 = await runTurn({ prefetch: false, question: 'x', history: [], ctx, transport: async () => { throw new Error('offline'); } });
     expect(r2.turn.errorKind).toBe('network');
     expect(r2.turn.error).toMatch(/Can't reach the copilot server/);
     expect(r2.turn.errorDetail).toMatch(/offline/); // raw detail kept for "show working" only
@@ -238,8 +238,8 @@ describe('conversation loop with a scripted fake model (offline)', () => {
     const once = adm.find(c => adm.filter(x => x.person_id === c.person_id).length === 1)!;
     const ds2 = buildDataset(src, [deleteCheckinEdit(ds25, once.event_id, { by: 'user', actor: 't' })]);
     const steps = () => scripted([() => [call('get_overview')], req => [say(`${lastResults(req).get_overview.totals.verified_visitors} verified visitors`)]]);
-    const a = await runTurn({ question: 'visitors?', history: [], ctx, transport: steps() });
-    const b = await runTurn({ question: 'visitors?', history: [], ctx: ctxFor(ds2, END25), transport: steps() });
+    const a = await runTurn({ prefetch: false, question: 'visitors?', history: [], ctx, transport: steps() });
+    const b = await runTurn({ prefetch: false, question: 'visitors?', history: [], ctx: ctxFor(ds2, END25), transport: steps() });
     expect(a.turn.answer).toBe(`${ctx.s.totals.visitors} verified visitors`);
     expect(b.turn.answer).toBe(`${ctx.s.totals.visitors - 1} verified visitors`);
     expect(b.turn.grounding?.grounded).toBe(true);

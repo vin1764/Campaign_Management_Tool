@@ -64,6 +64,7 @@ const openCopilot = async () => {
 };
 const copilotReady = () => page.waitForSelector('[data-testid="copilot-input"]:not([disabled])', { timeout: 15000 });
 const ask = async q => {
+  await page.evaluate(() => localStorage.removeItem('growth-center:copilot-asks')); // the long scripted flow would hit the per-browser limit
   const n = await page.locator('[data-testid="turn"]').count();
   await page.fill('[data-testid="copilot-input"]', q);
   await page.click('[data-testid="copilot-send"]');
@@ -398,6 +399,31 @@ await page.getByRole('button', { name: 'Reset to original' }).click();
 await page.waitForFunction(() => document.querySelector('[data-testid="dataset-badge"]')?.textContent?.includes('Original dataset'));
 check('Reset to original after the round trip: original numbers, no edits', (await kpi('kpi-visitors')) === 2050 && !(await badge()).includes('edit'));
 
+
+// ---- quota protection: identical question + same data → cached answer (no model call); per-browser limit
+await go('overview', '[data-testid="kpi-visitors"]');
+await openCopilot();
+let chatCalls = 0;
+const countCalls = r => { if (r.url().endsWith('/api/chat') && r.method() === 'POST') chatCalls++; };
+page.on('request', countCalls);
+const n0 = await page.locator('[data-testid="turn"]').count();
+await ask(SHOWUP_Q);
+const c1 = page.locator('[data-testid="turn"]').nth(n0); // ask() returns a live .last() locator; pin the first answer
+const callsFirst = chatCalls;
+const c2 = await ask(SHOWUP_Q);
+check('cache: the same question on the same data is answered from the cache, marked "(cached answer)", with no model call',
+  (await c2.locator('[data-testid="cached"]').count()) === 1 && chatCalls === callsFirst && (await c1.locator('[data-testid="cached"]').count()) === 0, `${callsFirst} → ${chatCalls} calls; c1 cached ${await c1.locator('[data-testid="cached"]').count()}, c2 cached ${await c2.locator('[data-testid="cached"]').count()}`);
+page.off('request', countCalls);
+await page.evaluate(() => localStorage.setItem('growth-center:copilot-asks', JSON.stringify(Array.from({ length: 6 }, () => Date.now()))));
+const turnsBefore = await page.locator('[data-testid="turn"]').count();
+await page.fill('[data-testid="copilot-input"]', 'How many walk-ins did we get?');
+await page.click('[data-testid="copilot-send"]');
+await page.waitForSelector('[data-testid="copilot-limit"]');
+check('limit: over 6 questions in 10 minutes → "To save the free AI quota for everyone, wait N s", no turn, question kept',
+  /To save the free AI quota for everyone, wait \d+ s/.test(await text('[data-testid="copilot-limit"]')) && (await page.locator('[data-testid="turn"]').count()) === turnsBefore
+  && (await page.locator('[data-testid="copilot-input"]').inputValue()) === 'How many walk-ins did we get?');
+await page.evaluate(() => localStorage.removeItem('growth-center:copilot-asks'));
+await page.fill('[data-testid="copilot-input"]', '');
 
 // ---- error boundaries: a view that cannot render shows the reason and a way out, never a white screen
 const errsBeforeCrash = errors.length;
