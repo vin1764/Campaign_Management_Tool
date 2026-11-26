@@ -1,22 +1,28 @@
-// Diagnose — growth lead + campaign owners: "where are we losing people, and what do we do about it this week?"
+// Diagnose — growth lead + campaign owners: "where do we lose people, and what do we act on?"
+// Under the clutter budget: one verdict, "Where we lose people" (4 step rows), "Problems to act on" (leaks + flags
+// merged, max 5 visible), and one collapsed line for the signals. Formulas live in the "i" tooltips.
 import { useMemo, useState } from 'react';
-import { bottleneckStrip, taskDraftFromFlag, taskDraftFromLeak } from '../engine/diagnosis';
+import { bottleneckStrip, BOTTLENECK_NOTE, type BottleneckStep } from '../engine/diagnosis';
 import { diagnose, leaks as computeLeaks, signalLifts, type Leak } from '../engine/insights';
+import { funnelSteps, type FunnelStep } from '../engine/overview';
 import { addTask, type TaskDraft } from '../engine/workspace';
 import type { Actions, AppState } from '../state/useApp';
-import { peopleNames } from '../ui/nav';
-import { Mark, Num } from '../ui/Num';
-import { FunnelTable } from '../ui/FunnelTable';
-import { FUNNEL_SUB, KIND_LABEL, TIP, VERDICT_LABEL } from '../ui/glossary';
-import { funnelSteps } from '../engine/overview';
-import { ActionList, ActionRow, Details, Verdict } from '../ui/layout';
-import { diagnoseVerdict, flagsTitle, funnelTitle, leaksTitle, signalsSummary } from '../ui/verdicts';
-import { TaskForm } from './manage/TaskForm';
 import { draftError } from '../state/taskFilters';
+import { askCopilot } from '../ui/ask';
+import { fmt } from '../ui/format';
+import { TIP, VERDICT_LABEL } from '../ui/glossary';
+import { ActionList, ActionRow, Card, RowMenu, Verdict } from '../ui/layout';
+import { peopleNames } from '../ui/nav';
+import { Num } from '../ui/Num';
+import { problems, type Problem } from '../ui/problems';
+import { diagnoseVerdict, signalsLine } from '../ui/verdicts';
+import { TaskForm } from './manage/TaskForm';
 
 const PAGE = 20;
-const FLAGS_SHOWN = 5;
-const EVIDENCE_LABEL = { measured: 'measured in this data', hypothesis: 'hypothesis — not measurable yet', structural: 'follows from the data structure' } as const;
+const SHOWN = 5;
+const EVIDENCE_LABEL = { measured: 'Measured in this data', hypothesis: 'Hypothesis — not measurable yet', structural: 'Follows from the data structure' } as const;
+const STEP_TO: Record<string, string> = { registered: 'Registered', confirmed: 'Confirmed', reachedGate: 'Came', admitted: 'Let in' };
+const STEP_NAME: Record<string, string> = { registered: 'Gave details → Registered', confirmed: 'Registered → Confirmed', reachedGate: 'Confirmed → Came', admitted: 'Came → Let in' };
 
 export function Diagnose({ st, actions }: { st: AppState; actions: Actions }) {
   const { s, ds, asOf } = st;
@@ -25,22 +31,11 @@ export function Diagnose({ st, actions }: { st: AppState; actions: Actions }) {
   const steps = useMemo(() => funnelSteps(s), [s]);
   const leaks = useMemo(() => computeLeaks(ds, asOf, s.assumptions), [ds, asOf, s.assumptions]);
   const lifts = useMemo(() => signalLifts(ds, asOf, s.assumptions), [ds, asOf, s.assumptions]);
+  const list = useMemo(() => problems(s, strip, leaks, d.flags, st.me), [s, strip, leaks, d.flags, st.me]);
   const [draft, setDraft] = useState<TaskDraft | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
-  const [allFlags, setAllFlags] = useState(false);
-  // flags grouped by campaign (or area), groups ordered by their highest severity; at most FLAGS_SHOWN rows unless "show all"
-  const flagGroups = useMemo(() => {
-    const rank = { high: 0, medium: 1, info: 2 } as const;
-    const m = new Map<string, typeof d.flags>();
-    for (const f of d.flags) { if (!m.has(f.campaign_name)) m.set(f.campaign_name, []); m.get(f.campaign_name)!.push(f); }
-    const groups = [...m.entries()].map(([g, fs]) => [g, [...fs].sort((a, b) => rank[a.severity] - rank[b.severity])] as const)
-      .sort((a, b) => rank[a[1][0].severity] - rank[b[1][0].severity] || b[1].length - a[1].length);
-    if (allFlags) return groups;
-    let left = FLAGS_SHOWN; const out: (readonly [string, typeof d.flags])[] = [];
-    for (const [g, fs] of groups) { if (left <= 0) break; out.push([g, fs.slice(0, left)]); left -= Math.min(left, fs.length); }
-    return out;
-  }, [d.flags, allFlags]);
+  const [all, setAll] = useState(false);
 
   const open = (t: TaskDraft) => { setErr(null); setDone(null); setDraft(t); };
   const save = () => {
@@ -50,11 +45,12 @@ export function Diagnose({ st, actions }: { st: AppState; actions: Actions }) {
     actions.mutateWs(w => addTask(w, { ...draft, title: draft.title.trim() }, { by: 'user' }));
     setDone(draft.title.trim()); setDraft(null);
   };
+  const shown = all ? list : list.slice(0, SHOWN);
 
   return (
     <>
-      <div className="page-head"><h2>Diagnose</h2><p>Where people are lost between stages. Every “why” is computed from this data or labelled a hypothesis.</p></div>
-      <Verdict text={diagnoseVerdict(strip)} asOf={asOf} phase={s.phase} />
+      <div className="page-head"><h2>Diagnose</h2></div>
+      <Verdict text={diagnoseVerdict(strip)} />
       {done && <div className="msg ok" data-testid="task-created">Task created: “{done}”. See Manage → Tasks.</div>}
       {draft && (
         <div className="overlay" role="dialog" aria-modal="true">
@@ -66,97 +62,125 @@ export function Diagnose({ st, actions }: { st: AppState; actions: Actions }) {
         </div>
       )}
 
-      <div className="panel" data-testid="bottleneck">
-        <header className="card-header"><div className="ch-text"><h3>{funnelTitle(strip)}</h3><div className="ch-sub">{FUNNEL_SUB} Could gain is an estimate for each step alone; the steps can't be added up.</div></div></header>
-        <FunnelTable steps={steps} strip={strip} detail minPeople={s.assumptions.bottleneckMinPeople} />
-      </div>
+      <Card testid="bottleneck" title="Where we lose people"
+        info={`Bar = % of people lost at each step. Could gain = extra visitors if the step converted as well as our best channel (at least ${s.assumptions.bottleneckMinPeople} people). ${BOTTLENECK_NOTE} Hover a row for its best channel.`}>
+        <StepLoss steps={steps} strip={strip} />
+      </Card>
 
-      <div className="panel" data-testid="flags">
-        <header><h3>{flagsTitle(d.flags)}</h3><span className="hint">Grouped by campaign, highest severity first. Thresholds are editable in Settings<Mark kind="assumption" />.</span></header>
-        <ActionList testid="flag-list">
-          {flagGroups.map(([g, fs]) => (
-            <div key={g}>
-              <div className="ar-group">{g}</div>
-              {fs.map((f, i) => (
-                <ActionRow key={i} testid="flag-row" lead={<span className={`sev ${f.severity}`}>{f.severity}</span>} title={f.message} sub={`${KIND_LABEL[f.kind] ?? f.kind} · ${f.evidence}`}
-                  actions={<button className="btn" onClick={() => open(taskDraftFromFlag(f, s, st.me))} data-testid="flag-task">Create task</button>} />))}
-            </div>))}
-          {!d.flags.length && <p className="empty">No flags at this date.</p>}
+      <Card testid="problems" title="Problems to act on"
+        info="Leaks and flags about the same problem are merged. Ranked by severity, then Could gain (this problem's share of its step's estimate), then people affected. Thresholds are editable in Settings."
+        footer={list.length > SHOWN && <button className="btn" data-testid="problems-all" onClick={() => setAll(v => !v)}>{all ? 'Show fewer' : `Show all ${list.length}`}</button>}>
+        <ActionList testid="problem-list">
+          {shown.map(p => <ProblemRow key={p.key} p={p} onTask={() => open(p.draft)} />)}
+          {!list.length && <p className="empty">No problems found at this date.</p>}
         </ActionList>
-        {d.flags.length > FLAGS_SHOWN && <footer className="card-footer"><button className="btn" data-testid="flags-all" onClick={() => setAllFlags(v => !v)}>{allFlags ? 'Show fewer' : `Show all ${d.flags.length}`}</button></footer>}
-      </div>
+      </Card>
 
-      <div className="panel" data-testid="leaks-panel">
-        <header><h3>{leaksTitle(leaks)}</h3><span className="hint">People we had already reached, lost between steps — largest first. Open a row for the full explanation and the people.</span></header>
-        <div data-testid="leaks" className="leaklist action-list">
-          {[...leaks].sort((a, b) => b.count - a.count).map(l => <LeakCard key={l.key} l={l} onTask={() => open(taskDraftFromLeak(l, s, st.me))} />)}
-        </div>
-      </div>
-
-      <div className="panel" data-testid="signals-panel">
-        <header><h3>{signalsSummary(lifts)}</h3><span className="hint">Do registrants who did X before the fest come more often? Based on check-ins up to {asOf}.</span></header>
-        <Details id="diagnose-signals" summary="Signal table">
-        <div data-testid="signals">
-        {!lifts.length ? <p className="hint">Not measurable yet: {s.totals.visitors === 0 ? `no verified admissions exist on or before ${asOf}.` : 'no pre-event engagement records in this data.'}</p> : (
-          <table className="grid">
-            <thead><tr><th>Signal (before the fest)</th><th className="r">With: people</th><th className="r" title={TIP.turnUp}>With: turn-up rate</th><th className="r">Without: people</th><th className="r" title={TIP.turnUp}>Without: turn-up rate</th><th className="r">Lift</th><th>Verdict</th></tr></thead>
-            <tbody>
-              {lifts.filter(l => l.verdict !== 'not testable').map(l => {
-                const weak = l.verdict === 'too few people to judge' || l.verdict === 'insufficient data';
-                return (
-                  <tr key={l.eventType}>
-                    <td>{l.signal}<span className="sub">{l.eventType}</span></td>
+      <details className="more signals-line panel" data-testid="signals-panel">
+        <summary data-testid="details-diagnose-signals">{signalsLine(lifts)} · Details</summary>
+        <div className="more-body" data-testid="signals">
+          {!lifts.length ? <p className="hint">Not measurable yet: {s.totals.visitors === 0 ? `no verified admissions exist on or before ${asOf}.` : 'no pre-event engagement records in this data.'}</p> : (
+            <table className="grid">
+              <thead><tr><th>Signal (before the fest)</th><th className="r">With: people</th><th className="r" title={TIP.turnUp}>With: turn-up rate</th><th className="r">Without: people</th><th className="r" title={TIP.turnUp}>Without: turn-up rate</th><th className="r">Lift</th><th>Verdict</th></tr></thead>
+              <tbody>
+                {lifts.filter(l => l.verdict !== 'not testable').map(l => (
+                  <tr key={l.eventType} title={l.verdict === 'too few people to judge' || l.verdict === 'insufficient data' ? `Weak evidence: fewer than ${s.assumptions.signalMinPeople} people on one side` : undefined}>
+                    <td>{l.signal}</td>
                     <td className="r"><Num v={l.withSignal.n} /></td><td className="r"><Num v={l.withSignal.showRate} f="pct" /></td>
                     <td className="r"><Num v={l.without.n} /></td><td className="r"><Num v={l.without.showRate} f="pct" /></td>
                     <td className="r">{l.liftPP == null ? 'n/a' : <><Num v={l.liftPP} f="dec1" /> pp</>}</td>
-                    <td>{VERDICT_LABEL[l.verdict] ?? l.verdict}{weak && <span className="badge seed" title={`fewer than ${s.assumptions.signalMinPeople} people on one side (assumption)`}>weak evidence</span>}</td>
-                  </tr>);
-              })}
-            </tbody>
-          </table>)}
-        {lifts.some(l => l.verdict === 'not testable') && <p className="hint" data-testid="untestable-signals">
-          Not testable (no comparison group): {lifts.filter(l => l.verdict === 'not testable').map(l => `${l.signal} — ${l.untestable}`).join(' · ')}.</p>}
-        <p className="hint">Verdict rules (minimum group size {s.assumptions.signalMinPeople}, noise floor {s.assumptions.signalNoiseFloorPP} pp) are assumptions<Mark kind="assumption" />. Correlation, not proof of cause.</p>
+                    <td>{VERDICT_LABEL[l.verdict] ?? l.verdict}</td>
+                  </tr>))}
+              </tbody>
+            </table>)}
+          {lifts.some(l => l.verdict === 'not testable') && <p className="hint" data-testid="untestable-signals"
+            title={`Verdict rules: minimum group size ${s.assumptions.signalMinPeople}, noise floor ${s.assumptions.signalNoiseFloorPP} pp (editable). Correlation, not proof of cause.`}>
+            Not testable (no comparison group): {lifts.filter(l => l.verdict === 'not testable').map(l => `${l.signal} — ${l.untestable}`).join(' · ')}.</p>}
         </div>
-        </Details>
-      </div>
+      </details>
     </>
   );
 }
 
-function LeakCard({ l, onTask }: { l: Leak; onTask: () => void }) {
-  const [showPeople, setShowPeople] = useState(false);
+/** "Where we lose people": one row per step — plain name, a bar of % lost with its label, Could gain right-aligned. */
+function StepLoss({ steps, strip }: { steps: FunnelStep[]; strip: BottleneckStep[] }) {
+  const people = steps.filter(x => x.unit === 'people').slice(1);
+  const top = strip.find(b => b.top) ?? null;
+  // bars are scaled to the largest loss, so the steps compare at a glance (the label gives the exact %)
+  const maxPct = Math.max(1e-9, ...strip.map(b => (b.entering > 0 ? (b.entering - b.exiting) / b.entering : 0)));
+  return (
+    <table className="steploss" data-testid="step-loss">
+      <tbody>{people.map(x => {
+        const b = strip.find(s => s.to === STEP_TO[x.key]);
+        if (!b || x.value == null) return (
+          <tr key={x.key} data-testid="step-pending"><td className="sl-name">{STEP_NAME[x.key] ?? x.label}</td>
+            <td className="sl-not" colSpan={2}>{x.note ?? 'not yet'}</td></tr>);
+        const lost = b.entering - b.exiting;
+        const pctLost = b.entering > 0 ? lost / b.entering : 0;
+        const hot = b === top;
+        const tip = `${b.from} → ${b.to}: ${fmt(lost)} of ${fmt(b.entering)} lost (${fmt(pctLost, 'pct1')}).${b.best ? ` Best channel: ${b.best.campaign_name} (${fmt(b.best.rate, 'pct')} get through).` : ' No channel has enough people to compare.'}`;
+        return (
+          <tr key={x.key} className={`step ${hot ? 'hot' : ''}`} data-testid={hot ? 'top-step' : 'bottleneck-step'} title={tip}>
+            <td className="sl-name">{b.from} → {b.to}</td>
+            <td className="sl-bar"><span className="track"><span className="box"><span className="fill" style={{ display: 'block', width: `${Math.max(1, (pctLost / maxPct) * 100)}%` }} /></span><span className="sl-pct"><Num v={pctLost} f="pct1" /> lost</span></span></td>
+            <td className="sl-gain">{b.recoverable == null ? <span className="hint">—</span> : <>Could gain +<Num v={Math.round(b.recoverable)} kind="assumption" note={TIP.couldGain} /></>}</td>
+          </tr>);
+      })}</tbody>
+    </table>
+  );
+}
+
+function ProblemRow({ p, onTask }: { p: Problem; onTask: () => void }) {
+  const [view, setView] = useState<'none' | 'details' | 'people'>('none');
+  const toggle = (v: 'details' | 'people') => setView(x => (x === v ? 'none' : v));
+  const sevTip = { high: 'High severity', medium: 'Medium severity', info: 'For information' }[p.severity];
+  const items = [
+    { label: view === 'details' ? 'Hide details' : 'Details', onClick: () => toggle('details'), testid: 'problem-details' },
+    ...(p.leak && p.leak.count > 0 ? [{ label: view === 'people' ? 'Hide people' : `Show people (${fmt(p.leak.count)})`, onClick: () => toggle('people'), testid: 'leak-people' }] : []),
+    { label: 'Ask Copilot', onClick: () => askCopilot({ about: p.title, question: `About "${p.title}" (${p.where}): what should we change, and how would we know it worked?` }), testid: 'problem-ask' },
+  ];
+  return (
+    <div className="prow" data-testid={`problem-${p.key}`}>
+      <ActionRow testid="problem-row" lead={<span className={`dot ${p.severity}`} title={`${sevTip}${p.couldGain == null ? '' : ` · could gain +${fmt(Math.round(p.couldGain))} visitors (estimate: this problem's share of the ${p.step} step)`}`} aria-label={sevTip} />}
+        title={<span title={p.title}>{p.title}</span>} sub={<span title={p.where}>{p.where}</span>}
+        actions={<>
+          <button className="btn" onClick={onTask} data-testid="problem-task">Create task</button>
+          <RowMenu items={items} testid="problem-menu" />
+        </>} />
+      {view === 'details' && <ProblemDetails p={p} />}
+      {view === 'people' && p.leak && <People l={p.leak} />}
+    </div>
+  );
+}
+
+function ProblemDetails({ p }: { p: Problem }) {
+  return (
+    <div className="prow-detail" data-testid="problem-detail">
+      {p.leak && <p>{p.leak.why}</p>}
+      {p.leak && <p><b>Suggested action:</b> {p.leak.suggestedAction} <span className="hint">({EVIDENCE_LABEL[p.leak.evidence]})</span></p>}
+      {p.flags.length > 0 && <ul className="hint" style={{ margin: '4px 0', paddingLeft: 18 }}>{p.flags.map((f, i) => <li key={i}>{f.message} {f.evidence}</li>)}</ul>}
+      {p.leak && p.leak.count > 0 && <p className="hint">By campaign: {Object.entries(p.leak.byCampaign).sort((a, b) => b[1] - a[1]).map(([g, k]) => `${g} ${fmt(k)}`).join(' · ')}</p>}
+      {p.couldGain != null && <p className="hint">Could gain <Num v={Math.round(p.couldGain)} kind="assumption" /> visitors: this problem's share of the {p.step} estimate.</p>}
+    </div>
+  );
+}
+
+function People({ l }: { l: Leak }) {
   const [page, setPage] = useState(0);
-  const groups = useMemo(() => {
-    const m = new Map<string, Leak['people']>();
-    for (const p of l.people) { const k = p.campaign_name ?? 'Unattributed'; if (!m.has(k)) m.set(k, []); m.get(k)!.push(p); }
-    return [...m.entries()].sort((a, b) => b[1].length - a[1].length);
-  }, [l]);
-  const flat = groups.flatMap(([g, ps]) => ps.map(p => ({ g, p })));
+  const flat = useMemo(() => [...l.people].sort((a, b) => (a.campaign_name ?? '~').localeCompare(b.campaign_name ?? '~')), [l]);
   const pages = Math.max(1, Math.ceil(flat.length / PAGE));
   const slice = flat.slice(page * PAGE, page * PAGE + PAGE);
   return (
-    <div className={`panel leakrow ${showPeople ? 'open' : ''}`} data-testid={`leak-${l.key}`}>
-      <ActionRow lead={<b className="cnt"><Num v={l.count} /></b>} title={<>{l.label} <span className="badge">{l.stage}</span></>}
-        sub={<span className={showPeople ? '' : 'clamp1'}>{l.why}</span>}
-        actions={<>
-          <button className="btn" onClick={onTask} data-testid="leak-task">Create task</button>
-          {l.count > 0 && <button className="btn" onClick={() => setShowPeople(v => !v)} data-testid="leak-people">{showPeople ? 'Close' : `Details & ${l.count} people`}</button>}
-        </>} />
-      {showPeople && (
-        <>
-          <p style={{ margin: '6px 0' }}><span className={`badge ${l.evidence === 'hypothesis' ? 'seed' : ''}`}>{EVIDENCE_LABEL[l.evidence]}</span> <b>Suggested action:</b> {l.suggestedAction}</p>
-          {l.count > 0 && <div className="hint">By campaign: {groups.map(([g, ps]) => `${g} ${ps.length}`).join(' · ')}</div>}
-          <table className="grid" style={{ marginTop: 8 }}>
-            <thead><tr><th>Campaign</th><th>Person</th><th>Detail</th></tr></thead>
-            <tbody>{slice.map(({ g, p }) => <tr key={p.person_id}><td>{g}</td><td>{p.person_name}<span className="sub">{p.person_id}</span></td><td>{p.detail}</td></tr>)}</tbody>
-          </table>
-          <div className="row" style={{ marginTop: 6 }}>
-            <button className="btn small" disabled={page === 0} onClick={() => setPage(p => p - 1)}>Previous</button>
-            <span className="hint">Page {page + 1} of {pages}</span>
-            <button className="btn small" disabled={page >= pages - 1} onClick={() => setPage(p => p + 1)} data-testid="leak-next">Next</button>
-          </div>
-        </>)}
+    <div className="prow-detail" data-testid="problem-people">
+      <table className="grid">
+        <thead><tr><th>Campaign</th><th>Person</th><th>Detail</th></tr></thead>
+        <tbody>{slice.map(p => <tr key={p.person_id}><td>{p.campaign_name ?? 'Unattributed'}</td><td>{p.person_name}<span className="sub">{p.person_id}</span></td><td>{p.detail}</td></tr>)}</tbody>
+      </table>
+      <div className="row" style={{ marginTop: 6 }}>
+        <button className="btn small" disabled={page === 0} onClick={() => setPage(x => x - 1)}>Previous</button>
+        <span className="hint">Page {page + 1} of {pages}</span>
+        <button className="btn small" disabled={page >= pages - 1} onClick={() => setPage(x => x + 1)} data-testid="leak-next">Next</button>
+      </div>
     </div>
   );
 }

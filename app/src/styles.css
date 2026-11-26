@@ -414,3 +414,53 @@ textarea { padding: 8px; font-size: 13px; }
 /* Manage: the current-user picker (moved out of the top bar) */
 .me-picker { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
 .me-picker select { height: 32px; }
+
+/* ---- Clutter budget: "i" tooltips, row menus, severity dots, step-loss bars, problem rows ---- */
+.info-i { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; margin-left: 8px; border: 1px solid var(--line-strong); border-radius: 50%; font-size: 11px; font-style: italic; font-weight: 600; color: var(--muted); cursor: help; vertical-align: 2px; font-family: Georgia, serif; }
+.info-i:hover, .info-i:focus { color: var(--text); border-color: var(--muted); outline: none; }
+.btn.icon { width: 32px; padding: 0; justify-content: center; font-size: 16px; line-height: 1; }
+.row-menu { position: relative; display: inline-flex; }
+.row-menu-list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 168px; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 8px; box-shadow: 0 8px 24px rgba(16, 24, 40, .12); padding: 4px; display: flex; flex-direction: column; }
+.row-menu-list button { all: unset; padding: 8px 12px; font-size: 13px; border-radius: 6px; cursor: pointer; }
+.row-menu-list button:hover, .row-menu-list button:focus { background: var(--hover, #f2f4f7); }
+.row-menu-list button.danger { color: var(--bad, #b42318); }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #98a2b3; }
+.dot.high { background: var(--bad, #c0392b); }
+.dot.medium { background: #d69e2e; }
+.dot.info { background: #98a2b3; }
+.steploss { width: 100%; border-collapse: collapse; }
+.steploss td { padding: 10px 8px; border-top: 1px solid var(--line); font-size: 14px; vertical-align: middle; }
+.steploss tr:first-child td { border-top: 0; }
+.steploss .sl-name { width: 30%; white-space: nowrap; }
+.steploss .sl-bar { width: 50%; }
+.steploss .sl-bar .track { display: flex; align-items: center; gap: 8px; }
+.steploss .sl-bar .fill { height: 10px; border-radius: 5px; background: #c4cad3; min-width: 2px; }
+.steploss tr.hot .sl-bar .fill { background: var(--bad, #c0392b); }
+.steploss tr.hot .sl-name, .steploss tr.hot .sl-gain { color: var(--bad, #c0392b); font-weight: 600; }
+.steploss .sl-pct { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.steploss .sl-gain { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.steploss .sl-not { color: var(--muted); font-size: 13px; }
+.prow .ar-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prow .ar-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prow .gain { min-width: 112px; text-align: right; font-variant-numeric: tabular-nums; font-size: 14px; }
+.prow-detail { padding: 4px 0 12px 32px; font-size: 13px; color: var(--text); }
+.prow-detail p { margin: 4px 0; }
+.signals-line > summary { font-size: 14px; }
+.action-row .ar-lead:has(.dot) { width: 16px; justify-content: center; }
+.funnel-table tr.hot td { color: var(--bad); font-weight: 600; }
+.funnel-table tr.hot .bar i { background: var(--bad); }
+.phase-text { font-size: 13px; color: var(--muted); padding-left: 4px; white-space: nowrap; }
+.steploss .sl-bar .box { flex: none; width: 240px; }
+.more-line > summary { font-size: 14px; }
+.pill.upload { display: inline-flex; align-items: center; }
+.grid2e > .card { align-self: start; }
+.legend-chips { display: inline-flex; gap: 12px; align-items: center; font-size: 12px; color: var(--muted); }
+.legend-chips .lchip { display: inline-flex; align-items: center; gap: 6px; }
+.legend-chips .lchip i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; opacity: .8; }
+.steploss .sl-name { width: 28%; }
+.steploss .sl-bar { width: auto; }
+.steploss .sl-bar .box { width: 200px; }
+.steploss .sl-gain { width: 180px; }
+details.more-line, details.signals-line { background: transparent; border: 0; box-shadow: none; padding: 4px 0; }
+.phase-text::before { content: '·'; margin-right: 8px; color: var(--line-strong); }
+.recharts-reference-area, .recharts-reference-line, .recharts-label-list { pointer-events: none; }

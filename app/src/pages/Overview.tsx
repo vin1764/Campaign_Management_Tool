@@ -10,10 +10,11 @@ import { addTask, type TaskDraft } from '../engine/workspace';
 import { draftError } from '../state/taskFilters';
 import type { Actions, AppState } from '../state/useApp';
 import { fmt } from '../ui/format';
-import { ActionList, ActionRow, Card, Details, Tile, Verdict, type Tone } from '../ui/layout';
+import { costAxis } from '../ui/chartAxes';
+import { ActionList, ActionRow, Card, Details, Info, Tile, Verdict, type Tone } from '../ui/layout';
 import { peopleNames } from '../ui/nav';
 import { Mark, Num } from '../ui/Num';
-import { actionsTitle, costRatios, funnelTitle, moneyTitle, overviewVerdict } from '../ui/verdicts';
+import { actionsTitle, costRatios, overviewVerdict } from '../ui/verdicts';
 import { TaskForm } from './manage/TaskForm';
 import { FunnelTable } from '../ui/FunnelTable';
 import { decisionLabel, FUNNEL_SUB, TIP } from '../ui/glossary';
@@ -22,13 +23,15 @@ import { weekActions } from '../ui/actions';
 const axisNum = (v: number) => (Math.abs(v) >= 1e5 ? `${(v / 1e5).toFixed(1)}L` : Math.abs(v) >= 1e3 ? `${(v / 1e3).toFixed(0)}k` : String(v));
 
 /** status line + tone for a target-progress row (grey when there is no goal) */
-function goalStatus(p: TargetProgress | undefined, pre: boolean): { text: React.ReactNode; tone: Tone } {
+/** `brief`: the verdict already states the conclusion, so the tile shows only the goal (no fact twice on a screen). */
+function goalStatus(p: TargetProgress | undefined, pre: boolean, brief = false): { text: React.ReactNode; tone: Tone } {
   if (!p || p.target == null) return { text: 'No goal in force on this date', tone: 'neutral' };
   if (p.projected != null) {
     const ok = p.projected >= p.target;
-    return { text: <span data-testid="visitors-projected">Projected <Num v={p.projected} kind="assumption" note="projection before the fest (registration pace × expected turn-up + walk-ins)" /> of <Num v={p.target} /> goal — {ok ? 'on track' : 'behind'} (event not started yet)</span>, tone: ok ? 'good' : 'bad' };
+    return { text: <span data-testid="visitors-projected" title="The fest has not started: visitors are projected from the registration pace, the expected turn-up and walk-ins">Projected <Num v={p.projected} kind="assumption" note="projection before the fest (registration pace × expected turn-up + walk-ins)" /> · goal <Num v={p.target} /></span>, tone: ok ? 'good' : 'bad' };
   }
   const tone: Tone = p.status === 'met' || p.status === 'on track' ? 'good' : 'bad';
+  if (brief) return { text: <>Goal <Num v={p.target} /></>, tone };
   const gap = p.gap ?? 0;
   const text = p.status === 'met' ? <>Met · goal <Num v={p.target} />{gap < 0 ? <> (+<Num v={-gap} />)</> : null}</>
     : p.status === 'missed' ? <>Missed by <Num v={gap} /> · goal <Num v={p.target} /></>
@@ -52,7 +55,7 @@ export function Overview({ st, actions }: { st: AppState; actions: Actions }) {
   const [done, setDone] = useState<string | null>(null);
 
   // ---- tiles
-  const vis = goalStatus(prog('visitors'), pre), reg = goalStatus(prog('registered'), pre);
+  const vis = goalStatus(prog('visitors'), pre, true), reg = goalStatus(prog('registered'), pre, true);
   const budget = T.budget;
   const used = budget != null && budget > 0 ? T.spend / budget : null;
   const spendTone: Tone = budget == null ? 'neutral' : budget === 0 ? (T.spend > 0 ? 'bad' : 'neutral') : T.spend > budget ? 'bad' : 'good';
@@ -64,10 +67,11 @@ export function Overview({ st, actions }: { st: AppState; actions: Actions }) {
   // ---- money + actions
   const ratio = new Map(costRatios(s).map(r => [r.c.campaign_id, r.ratio]));
   const dec = new Map(d.recommendations.map(r => [r.campaign_id, r.decision]));
-  const topSpend = [...s.campaigns].sort((a, b) => b.spend - a.spend).slice(0, 5);
+  // the 5 biggest spenders, most expensive (vs the average) first
+  const topSpend = [...s.campaigns].sort((a, b) => b.spend - a.spend).slice(0, 5).sort((a, b) => (ratio.get(b.campaign_id) ?? -1) - (ratio.get(a.campaign_id) ?? -1));
   const lk = useMemo(() => computeLeaks(st.ds, s.asOf, s.assumptions), [st.ds, s.asOf, s.assumptions]);
   // only actionable items: top recoverable step (merged across campaigns), largest other leak, worst-cost campaign
-  const actionsList = useMemo(() => weekActions(s, strip, lk, d.flags, d.recommendations, st.me), [s, strip, lk, d, st.me]);
+  const actionsList = useMemo(() => weekActions(s, strip, lk, d.flags, d.recommendations, st.me, { cost: false }), [s, strip, lk, d, st.me]);
   const names = peopleNames(st);
   const saveOne = () => {
     if (!draft) return;
@@ -83,36 +87,25 @@ export function Overview({ st, actions }: { st: AppState; actions: Actions }) {
   return (
     <>
       <div className="page-head"><h2>Overview</h2></div>
-      <Verdict text={overviewVerdict(s, progress, strip)} asOf={s.asOf} phase={s.phase} />
+      <Verdict text={overviewVerdict(s, progress, strip)} />
       {done && <div className="msg ok" data-testid="task-created">{done}</div>}
 
       <div className="tiles">
-        <Tile testid="kpi-visitors" label="Visitors" value={<Num v={T.visitors} />} status={vis.text} tone={vis.tone} />
+        <Tile testid="kpi-visitors" label={<>Visitors<Info text={`People let in with a verified ticket. Besides the funnel's "Let in" (${fmt(T.funnel.admitted)}), this includes walk-ins and other visitors who came without registering or confirming (${fmt(T.visitors - T.funnel.admitted)}).`} /></>} value={<Num v={T.visitors} />} status={vis.text} tone={vis.tone} />
         <Tile testid="kpi-registered" label="Registrations" value={<Num v={T.registered} />} status={reg.text} tone={reg.tone} />
         <Tile testid="kpi-spend" label="Net marketing spend" value={<Num v={T.spend} f="inr" />} tone={spendTone}
           status={budget == null ? 'No budget in force' : budget === 0 ? 'Budget in force is zero' : <><Num v={used} f="pct" /> of the <Num v={budget} f="inr" /> budget{T.spend > budget ? ' — over' : ''}</>} />
-        <Tile testid="kpi-cost" label={pre ? 'Cost per registration' : 'Cost per visitor'} value={<Num v={cost} f="inr" note={COST_LABELS.overall} />} tone="neutral"
-          status={<span data-testid="cost-benchmark">Average across paid campaigns <Num v={bench} f="inr" /> <span className="info" title={COST_LABELS.explain}>ⓘ</span></span>} />
+        <Tile testid="kpi-cost" label={pre ? 'Average cost per registration' : 'Average cost per visitor'} value={<span data-testid="cost-benchmark"><Num v={bench} f="inr" note={COST_LABELS.benchmark} /></span>} tone="neutral"
+          status={<span data-testid="cost-overall-tip">Across paid campaigns<Info text={`${COST_LABELS.explain} Overall (${COST_LABELS.overall}): ${fmt(cost, 'inr')}.`} /></span>} />
       </div>
 
-      <Card testid="funnel" title={funnelTitle(strip)} sub={FUNNEL_SUB}
+      <Card testid="funnel" title="Where we lose people" info={`${FUNNEL_SUB} ${TIP.couldGain}`}
         actions={<a className="btn" href="#/diagnose" data-testid="to-diagnose">Open Diagnose</a>}>
         <FunnelTable steps={steps} strip={strip} />
-        <Details id="overview-events" summary="Event stages (ads → form starts) and drop %">
-          <table className="grid">
-            <thead><tr><th>Step</th><th className="r">Count</th><th className="r">Drop from previous</th></tr></thead>
-            <tbody>{events.map(x => (
-              <tr key={x.key}>
-                <td>{x.label}{x.unit === 'events' && <span className="unit-tag">events, not people</span>}{x.note && x.value != null && <span className="sub">{x.note}</span>}</td>
-                <td className="r">{x.value == null ? <span className="hint">{x.note}</span> : <Num v={x.value} />}</td>
-                <td className="r">{x.dropPct == null ? <span className="hint">—</span> : <Num v={x.dropPct} f="pct" />}</td>
-              </tr>))}</tbody>
-          </table>
-        </Details>
       </Card>
 
       <div className="grid2e">
-        <Card testid="money-card" title={moneyTitle(s)} sub={`Top ${topSpend.length} by spend · ${pre ? 'cost per registration' : 'cost per visitor'}`}
+        <Card testid="money-card" title={pre ? 'Cost per registration, top paid campaigns' : 'Cost per visitor, top paid campaigns'} info={`Top ${topSpend.length} campaigns by spend. ${pre ? 'Cost per registration' : 'Cost per visitor'} compared with the ${pre ? 'average cost per registration' : 'average cost per visitor'} across paid campaigns. ${TIP.benchmark}`}
           footer={<a className="btn" href="#/channels" data-testid="to-channels">Open Channels</a>}>
           <table className="grid money">
             <thead><tr><th>Campaign</th><th className="r">{pre ? 'Cost / reg.' : 'Cost / visitor'}</th><th className="r">vs average</th><th className="r actions">Decision</th></tr></thead>
@@ -128,7 +121,7 @@ export function Overview({ st, actions }: { st: AppState; actions: Actions }) {
             })}</tbody>
           </table>
         </Card>
-        <Card testid="actions-card" title={actionsTitle(s.phase, actionsList.length)} sub="Computed from the diagnosis: the biggest win, where we lose the most other people, the most expensive campaign"
+        <Card testid="actions-card" title={actionsTitle(s.phase, actionsList.length)} info="Computed from the diagnosis: the step with the biggest win, where we lose the most other people, and the campaign that costs the most per visitor. Create a task from any row."
           footer={actionsList.length > 0 && <button className="btn primary" data-testid="actions-bulk" onClick={() => setBulk(actionsList.map(a => a.draft))}>Create tasks ({actionsList.length})</button>}>
           <ActionList testid="week-actions">{actionsList.map((a, i) => (
             <ActionRow key={a.key} testid="week-action" lead={<span className="rank">{i + 1}</span>} title={a.text} sub={a.detail}
@@ -137,8 +130,20 @@ export function Overview({ st, actions }: { st: AppState; actions: Actions }) {
         </Card>
       </div>
 
-      <div className="panel">
-        <header><h3>Details</h3><span className="hint">Targets, projection, visitor breakdown, trends and target history</span></header>
+      <details className="more panel more-line" data-testid="overview-details">
+        <summary data-testid="details-overview-more">More detail: targets, projection, visitors, trends, history</summary>
+        <div className="more-body">
+        <Details id="overview-events" summary="Event stages (ads → form starts) and drop %">
+          <table className="grid">
+            <thead><tr><th>Step</th><th className="r">Count</th><th className="r">Drop from previous</th></tr></thead>
+            <tbody>{events.map(x => (
+              <tr key={x.key}>
+                <td>{x.label}{x.unit === 'events' && <span className="unit-tag">events, not people</span>}{x.note && x.value != null && <span className="sub">{x.note}</span>}</td>
+                <td className="r">{x.value == null ? <span className="hint">{x.note}</span> : <Num v={x.value} />}</td>
+                <td className="r">{x.dropPct == null ? <span className="hint">—</span> : <Num v={x.dropPct} f="pct" />}</td>
+              </tr>))}</tbody>
+          </table>
+        </Details>
         <Details id="overview-targets" summary="All targets: deadline split, pace and recent pace">
           <table className="grid">
             <thead><tr><th>Goal</th><th className="r">Actual</th><th className="r">Target</th><th>Status</th><th>Detail</th></tr></thead>
@@ -180,14 +185,14 @@ export function Overview({ st, actions }: { st: AppState; actions: Actions }) {
         </Details>
         <Details id="overview-trends" summary="Trends: registrations vs goal, spend vs budget">
           <div className="grid2e">
-            <div data-testid="trend-regs"><h4>Cumulative registrations vs goal</h4><div className="chart"><ResponsiveContainer>
-              <LineChart data={series}><CartesianGrid stroke="#eef0f3" /><XAxis dataKey="date" fontSize={11} minTickGap={24} /><YAxis fontSize={11} tickFormatter={axisNum} />
+            <div data-testid="trend-regs"><h4>Cumulative registrations vs goal</h4><div className="chart" style={{ height: 220 }}><ResponsiveContainer>
+              <LineChart data={series}><CartesianGrid stroke="#eef0f3" /><XAxis dataKey="date" fontSize={11} minTickGap={24} /><YAxis fontSize={11} tickFormatter={axisNum} domain={[0, (max: number) => costAxis([max]).domain[1]]} />
                 <Tooltip /><Legend />
                 <Line dataKey="regs" name="Registrations" stroke="#1f4e79" dot={false} isAnimationActive={false} />
                 <Line dataKey="regGoal" name="Registration goal" stroke="#8a94a3" strokeDasharray="5 4" dot={false} type="stepAfter" isAnimationActive={false} />
               </LineChart></ResponsiveContainer></div></div>
-            <div data-testid="trend-spend"><h4>Cumulative spend vs budget (net of credits)</h4><div className="chart"><ResponsiveContainer>
-              <LineChart data={series}><CartesianGrid stroke="#eef0f3" /><XAxis dataKey="date" fontSize={11} minTickGap={24} /><YAxis fontSize={11} tickFormatter={axisNum} />
+            <div data-testid="trend-spend"><h4>Cumulative spend vs budget (net of credits)</h4><div className="chart" style={{ height: 220 }}><ResponsiveContainer>
+              <LineChart data={series}><CartesianGrid stroke="#eef0f3" /><XAxis dataKey="date" fontSize={11} minTickGap={24} /><YAxis fontSize={11} tickFormatter={axisNum} domain={[0, (max: number) => costAxis([max]).domain[1]]} />
                 <Tooltip formatter={(v: unknown) => fmt(Number(v), 'inr')} /><Legend />
                 <Line dataKey="spend" name="Spend" stroke="#1f4e79" dot={false} isAnimationActive={false} />
                 <Line dataKey="budget" name="Budget" stroke="#8a94a3" strokeDasharray="5 4" dot={false} type="stepAfter" isAnimationActive={false} />
@@ -209,7 +214,8 @@ export function Overview({ st, actions }: { st: AppState; actions: Actions }) {
             </tbody>
           </table>
         </Details>
-      </div>
+        </div>
+      </details>
 
       {draft && (
         <div className="overlay" role="dialog" aria-modal="true"><div className="dialog" style={{ width: 'min(860px, 96vw)' }}><div className="content">

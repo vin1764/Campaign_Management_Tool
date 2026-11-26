@@ -11,7 +11,7 @@ const n = (v: number) => fmt(v);
 /** Plain-language name of a funnel step, by the stage it leads to. */
 export const STEP_NAME: Record<string, string> = { Registered: 'registration', Confirmed: 'confirmation', Came: 'turn-up', 'Let in': 'entry at the gate' };
 /** "get more confirmed people to actually come" — what winning a step means, in plain words */
-export const STEP_WIN: Record<string, string> = { Registered: 'get more people who gave details to register', Confirmed: 'get more registrants to confirm their spot', Came: 'get more confirmed people to actually come', 'Let in': 'let more people in at the gate' };
+export const STEP_WIN: Record<string, string> = { Registered: 'get more people who gave details to register', Confirmed: 'get more registrants to confirm their spot', Came: 'get confirmed people to actually come', 'Let in': 'let more people in at the gate' };
 /** "515 confirmed people didn't come" */
 export const STEP_LOSS: Record<string, (n: string) => string> = {
   Registered: n => `${n} people who gave details didn't register`, Confirmed: n => `${n} registrants didn't confirm`,
@@ -27,18 +27,15 @@ export const topStep = (strip: BottleneckStep[]) => strip.find(b => b.top) ?? nu
 /** "Missed the visitor goal by 150 (2,050 of 2,200)." — and pre-event, the projection (an assumption). */
 export function goalClause(s: Snapshot, visitors: TargetProgress | undefined): string {
   const p = s.projection;
-  if (!visitors || visitors.target == null) return `${n(s.phase === 'pre-event' ? p.projectedVisitors : s.totals.visitors)} ${s.phase === 'pre-event' ? 'visitors projected (est.)' : 'visitors'}; no visitor goal in force.`;
-  const goal = n(visitors.target);
-  if (s.phase === 'pre-event') {
-    const ok = p.projectedVisitors >= visitors.target;
-    return `${ok ? 'On track for' : 'Behind'} the visitor goal on projection (est.): ${n(p.projectedVisitors)} of ${goal}.`;
-  }
+  // the tiles show actual vs goal; the verdict states only the conclusion (no fact repeated on the screen)
+  if (!visitors || visitors.target == null) return 'No visitor goal in force.';
+  if (s.phase === 'pre-event') return `${p.projectedVisitors >= visitors.target ? 'On track for' : 'Behind'} the visitor goal on projection.`;
   const gap = visitors.gap ?? 0;
   switch (visitors.status) {
-    case 'met': return `Hit the visitor goal: ${n(visitors.actual)} of ${goal}${gap < 0 ? ` (+${n(-gap)})` : ''}.`;
-    case 'missed': return `Missed the visitor goal by ${n(gap)} (${n(visitors.actual)} of ${goal}).`;
-    case 'on track': return `On track for the visitor goal: ${n(visitors.actual)} of ${goal} so far.`;
-    default: return `Behind the visitor goal: ${n(visitors.actual)} of ${goal} so far.`;
+    case 'met': return 'Hit the visitor goal.';
+    case 'missed': return `Missed the visitor goal by ${n(gap)}.`;
+    case 'on track': return 'On track for the visitor goal.';
+    default: return `Behind the visitor goal by ${n(gap)} so far.`;
   }
 }
 
@@ -46,8 +43,7 @@ export function overviewVerdict(s: Snapshot, progress: TargetProgress[], strip: 
   const goal = goalClause(s, progress.find(p => p.key === 'visitors'));
   const t = topStep(strip);
   if (!t) return goal;
-  const lost = n(t.entering - t.exiting);
-  return `${goal} Biggest win: ${STEP_LOSS[t.to] ? STEP_LOSS[t.to](lost) : `${lost} people lost at ${stepName(t)}`}.`;
+  return `${goal} Biggest win: ${STEP_WIN[t.to] ?? stepName(t)}.`;
 }
 
 /** Funnel card title: which step to fix first (largest recoverable +N). */
@@ -68,23 +64,23 @@ export function costRatios(s: Snapshot): { c: CampaignMetrics; cost: number; rat
 export function moneyTitle(s: Snapshot): string {
   const r = costRatios(s).sort((a, b) => b.ratio - a.ratio);
   if (r.length < 2) return 'Spend by campaign (no average cost yet)';
-  const hi = r[0], lo = r[r.length - 1];
-  return `${hi.c.campaign_name} costs ${hi.ratio.toFixed(1)}× the average; ${lo.c.campaign_name} ${lo.ratio.toFixed(1)}×`;
+  const hi = r[0];
+  return `${hi.c.campaign_name} costs ${hi.ratio.toFixed(1)}× the average`;
 }
 
 export function channelsVerdict(s: Snapshot, recs: Recommendation[]): string {
   const count = (d: string) => recs.filter(r => r.decision === d).length;
   const parts = [`${count('SCALE')} to invest more in`, `${count('FIX')} to fix`, `${count('STOP')} to stop`];
   const k = count('KEEP');
-  const head = `Campaigns: ${parts.join(', ')}${k ? `, ${k} to keep` : ''}.`;
-  const hi = costRatios(s).sort((a, b) => b.ratio - a.ratio)[0];
-  return hi ? `${head} ${hi.c.campaign_name} costs ${hi.ratio.toFixed(1)}× the average.` : head;
+  // the most expensive campaign is the chart's title on the same screen, so the verdict gives the decisions only
+  void s;
+  return `Campaigns: ${parts.join(', ')}${k ? `, ${k} to keep` : ''}.`;
 }
 
 export function diagnoseVerdict(strip: BottleneckStep[]): string {
   const t = topStep(strip);
   if (!t || t.recoverable == null) return 'No funnel step can be compared with a best channel yet.';
-  return `Biggest win: ${STEP_WIN[t.to] ?? stepName(t)}. Could gain +${n(Math.round(t.recoverable))} visitors by matching ${t.best?.campaign_name ?? 'the best channel'} (est.).`;
+  return `Biggest win: ${STEP_WIN[t.to] ?? stepName(t)} (+${n(Math.round(t.recoverable))} visitors).`;
 }
 
 export const leaksTitle = (leaks: Leak[]) => {
@@ -117,4 +113,13 @@ export function actionsTitle(phase: Snapshot['phase'], n: number): string {
   const post = phase === 'post-event';
   if (!n) return post ? 'Nothing to fix for next edition' : 'Nothing to act on this week';
   return post ? `Fix for next edition: ${n} change${n === 1 ? '' : 's'}` : `Do this week: ${n} action${n === 1 ? '' : 's'}`;
+}
+
+/** The one collapsed line at the bottom of Diagnose: "What predicts turning up: brochure downloads, questions". */
+export function signalsLine(lifts: SignalLift[]): string {
+  const testable = lifts.filter(l => l.verdict !== 'not testable');
+  if (!testable.length) return 'What predicts turning up can\'t be measured yet';
+  const yes = testable.filter(l => l.verdict === 'predicts show-up').map(l => l.signal.toLowerCase());
+  if (!yes.length) return 'No signal predicts turning up in this data';
+  return `What predicts turning up: ${yes.length <= 3 ? yes.join(', ') : `${yes.slice(0, 3).join(', ')} and ${yes.length - 3} more`}`;
 }

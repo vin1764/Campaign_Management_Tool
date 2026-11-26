@@ -56,8 +56,8 @@ const shot = async (name, full = false) => { if (full) await page.evaluate(() =>
 const go = async (hash, sel) => { await page.goto(`${BASE}/#/${hash}`); await page.waitForSelector(sel); };
 /** numbers in the side-bucket panel: admitted, 3 buckets, total */
 // collapsed "Details" sections render their content only when opened; the Data menu groups Upload / Download / Reset
-const openDetails = async () => { for (let i = 0; i < 60 && (await page.locator('details.more:not([open]) > summary').count()); i++) { const sm = page.locator('details.more:not([open]) > summary').first(); await sm.scrollIntoViewIfNeeded(); await sm.click(); await page.waitForTimeout(30); } };
-const closeDetails = async () => { for (let i = 0; i < 20 && (await page.locator('details.more[open] > summary').count()); i++) await page.locator('details.more[open] > summary').first().click(); await page.evaluate(() => { const m = document.querySelector('main'); if (m) m.scrollTop = 0; }); };
+const openDetails = async () => { for (let i = 0; i < 60 && (await page.locator('details.more:not([open]) > summary:visible').count()); i++) { const sm = page.locator('details.more:not([open]) > summary:visible').first(); await sm.scrollIntoViewIfNeeded(); await sm.click(); await page.waitForTimeout(30); } };
+const closeDetails = async () => { for (let i = 0; i < 60 && (await page.locator('details.more[open] > summary:visible').count()); i++) await page.locator('details.more[open] > summary:visible').last().click(); await page.evaluate(() => { const m = document.querySelector('main'); if (m) m.scrollTop = 0; }); };
 const dataMenu = async () => { if (!(await page.locator('[data-testid="data-menu-list"]').count())) await page.click('[data-testid="data-menu"]'); };
 const resetOriginal = async () => { await dataMenu(); await page.click('[data-testid="reset-original"]'); };
 const sideNumbers = async () => (await openDetails(), await page.locator('[data-testid="side-buckets"] td.r').allInnerTexts()).map(t => num(t.replace(/[DA]\s*$/, '')));
@@ -123,34 +123,46 @@ async function alignAudit(label) {
   check(`[${label}] layout: action buttons line up on the right (±1px) and sit centred in their rows (±2px) at 1280/1440/1920 (${rowsSeen} rows)`, bad.length === 0 && rowsSeen > 0, bad.slice(0, 3).join(' | '));
 }
 
+/** Diagnose: the text of one problem's ⋯ → Details (opening "Show all" if it is not among the first 5) */
+const problemDetail = async key => {
+  await go('diagnose', '[data-testid="problem-list"]');
+  if (!(await page.locator(`[data-testid="problem-${key}"]`).count()) && (await page.locator('[data-testid="problems-all"]').count())) await page.click('[data-testid="problems-all"]');
+  const row = page.locator(`[data-testid="problem-${key}"]`);
+  await row.locator('[data-testid="problem-menu"]').click(); await row.locator('[data-testid="problem-details"]').click();
+  return row.locator('[data-testid="problem-detail"]').innerText();
+};
 /** Overview + Channels checks, shared by both datasets */
 async function checkScreens(label, exp) {
   await go('overview', '[data-testid="kpi-visitors"]');
   check(`[${label}] overview: verified visitors`, (await kpi('kpi-visitors')) === exp.visitors, String(await kpi('kpi-visitors')));
   check(`[${label}] overview: registrations`, (await kpi('kpi-registered')) === exp.registrations);
   check(`[${label}] overview: one computed verdict line and at most 4 tiles`, (await page.locator('[data-testid="verdict"]').count()) === 1 && (await page.locator('.tiles > .tile').count()) <= 4 && !/NaN|undefined/.test(await text('[data-testid="verdict"]')), await text('[data-testid="verdict"]'));
-  check(`[${label}] overview: the funnel highlights exactly one step (the biggest fixable leak) in red`, (await page.locator('[data-testid="funnel"] tr.hot').count()) === 1 && (await text('[data-testid="funnel"]')).includes('Highlighted = the step where matching our best channel would add the most visitors'));
+  check(`[${label}] overview: the funnel highlights exactly one step (the biggest win) in red; its explanation is in the "i" tooltip, not page text`, (await page.locator('[data-testid="funnel"] tr.hot').count()) === 1 && !(await text('[data-testid="funnel"]')).includes('Highlighted =') && ((await page.locator('[data-testid="funnel"] .card-header .info-i').getAttribute('title')) ?? '').includes('Highlighted = the step where matching our best channel would add the most visitors'));
+  check(`[${label}] overview: clutter budget — 1 verdict, no subtitles, card titles ≤ 8 words, no verdict date/phase pill`, (await page.locator('.ch-sub, .page-head p, .verdict .when').count()) === 0
+    && (await page.locator('main .card-header h3').allInnerTexts()).every(t => t.trim().split(/\s+/).length <= 8), (await page.locator('main .card-header h3').allInnerTexts()).join(' | '));
   check(`[${label}] overview: no "D" badges; "A" only on assumptions`, (await page.locator('main .mk-data').count()) === 0);
   await openDetails();
   const acts = await page.locator('[data-testid="week-action"] .ar-title').allInnerTexts();
   check(`[${label}] overview: "Do this week" = up to 3 computed actions, no goal-gap / status item`, acts.length > 0 && acts.length <= 3 && !acts.some(a => /goal/i.test(a)), acts.map(a => a.split('\n')[0]).join(' | '));
   check(`[${label}] overview: after the fest the actions card is "Fix for next edition"`, (await text('[data-testid="actions-card"] h3')).startsWith('Fix for next edition:'), await text('[data-testid="actions-card"] h3'));
   check(`[${label}] overview: no "Targets in force" line and no You picker in the top bar`, !(await text('.page-head')).includes('Targets in force') && (await page.locator('.topbar select').count()) === 0);
-  if (label === '2025') check('[2025] overview: the first action merges show-up across the flagged campaigns', /^Fix turn-up on .+ and .+: \d+% of registrants came/.test(acts[0] ?? ''), acts[0]);
+  if (label === '2025') check('[2025] overview: the first action is a plain action merged across the flagged campaigns; no cost action (the money card shows the decision)', acts[0] === 'Send turn-up reminders to confirmed people'
+    && (await page.locator('[data-testid="week-action"] .ar-sub').first().innerText()) === 'Most in Paid Social (240) and Creator Partners (115)' && !acts.some(a => /^Stop or cut|^Cut the cost/.test(a)), acts.join(' | '));
+  check(`[${label}] overview: action rows ≤ 60 characters`, acts.every(a => a.length <= 60), acts.join(' | '));
   check(`[${label}] overview: identified counts only people identified by the deadline`, (await kpi('target-identified')) === exp.identified, String(await kpi('target-identified')));
   if (exp.identifiedAfter) check(`[${label}] overview: identified card shows the deadline split with walk-ins`, (await text('[data-testid="split-identified"]')).replace(/[DA]/g, '').includes(`+${exp.identifiedAfter.toLocaleString('en-IN')} walk-ins at the gate`), await text('[data-testid="split-identified"]'));
-  check(`[${label}] overview: funnel uses the plain step names, no jargon`, (await text('[data-testid="funnel"]')).includes('Gave contact details') && (await text('[data-testid="funnel"]')).includes('Confirmed → Came') && !/strictly nested|recoverable|upper bound/i.test(await text('main')));
-  check(`[${label}] overview: phase badge`, (await page.locator('[data-testid="phase"]').textContent()) === exp.phase);
+  check(`[${label}] overview: funnel uses the plain step names, no jargon, no People column (the tiles show the totals)`, (await text('[data-testid="funnel"]')).includes('Confirmed → Came') && !(await text('[data-testid="funnel"] thead')).includes('People') && !/strictly nested|recoverable|upper bound/i.test(await text('main')));
+  check(`[${label}] overview: phase shown once, as plain text in the top bar`, (await page.locator('[data-testid="phase"]').textContent()) === exp.phase && (await page.locator('.topbar [data-testid="phase"]').count()) === 1);
   check(`[${label}] overview: target version in force`, (await text('[data-testid="target-version"]')) === exp.targetVersion);
   const side = await sideNumbers();
   check(`[${label}] overview: admitted + side buckets = verified visitors`, side.length === 5 && side[0] + side[1] + side[2] + side[3] === side[4] && side[4] === exp.visitors, side.join(','));
   check(`[${label}] overview: nested admitted / side buckets match the reference`, side[0] === exp.admitted && side[1] === exp.awc && side[2] === exp.awr && side[3] === exp.walkIns, side.join(','));
-  check(`[${label}] overview: funnel labels events vs people`, (await text('[data-testid="funnel"]')).includes('events, not people'));
+  check(`[${label}] overview: event stages (in More detail) are labelled events vs people`, (await text('[data-testid="overview-details"]')).includes('events, not people'));
   check(`[${label}] overview: trend charts render`, (await page.locator('[data-testid="trend-regs"] svg .recharts-line').count()) >= 2 && (await page.locator('[data-testid="trend-spend"] svg .recharts-line').count()) >= 2);
   check(`[${label}] overview: target versions listed`, (await page.locator('[data-testid="target-versions"] tbody tr').count()) === exp.versions);
 
   await go('channels', '[data-testid="channels-table"]');
-  check(`[${label}] channels: default order is decision severity, then cost`, (await text('[data-testid="default-sort"]')).includes('decision severity'));
+  check(`[${label}] channels: default order is decision severity, then cost (said in the "i" tooltip)`, ((await page.locator('[data-testid="default-sort"]').getAttribute('title')) ?? '').includes('decision severity'));
   const decs = await page.locator('[data-testid="decision"]').allInnerTexts();
   const sev = decs.map(d => ['Stop', 'Fix', 'Keep', 'Invest more'].indexOf(d.trim()));
   check(`[${label}] channels: rows go Stop → Fix → Keep → Invest more (plain labels)`, sev.every(v => v >= 0) && sev.every((v, i) => i === 0 || v >= sev[i - 1]), decs.join(','));
@@ -165,7 +177,13 @@ async function checkScreens(label, exp) {
   const bubbles = await page.locator('[data-testid="cost-scatter"] .recharts-scatter-symbol').count();
   const labels = await page.locator('[data-testid="cost-scatter"] .recharts-label-list text').count();
   await page.locator('[data-testid="cost-scatter"] .recharts-scatter-symbol').first().hover();
-  check(`[${label}] channels: scatter labels only outliers; every bubble has a tooltip`, labels > 0 && labels <= bubbles && (await page.locator('[data-testid="scatter-tip"]').count()) === 1, `${labels} labels / ${bubbles} bubbles`);
+  check(`[${label}] channels: every bubble is labelled and has a tooltip`, labels === bubbles && (await page.locator('[data-testid="scatter-tip"]').count()) === 1, `${labels} labels / ${bubbles} bubbles`);
+  const sc = await page.locator('[data-testid="cost-scatter"] .chart').boundingBox();
+  const yTicks = (await page.locator('[data-testid="cost-scatter"] .recharts-cartesian-axis-tick-label text').evaluateAll(es => es.map(e => e.textContent ?? ''))).filter(t => t.endsWith('%')).map(t => parseFloat(t));
+  check(`[${label}] channels: chart ≤ 260px tall, fitted axes (y ends at 100%, starts within 10 points below the lowest rate), two decision zones, average labelled inline, legend chips`, sc.height <= 260 && yTicks.at(-1) === 100 && yTicks[0] > 0
+    && (await page.locator('[data-testid="cost-scatter"] .recharts-reference-area').count()) === 2 && (await page.locator('[data-testid="cost-scatter"] svg text').evaluateAll(es => es.some(e => /^Average ₹/.test(e.textContent ?? ''))))
+    && (await page.locator('[data-testid="scatter-legend"] .lchip').count()) >= 2 && (await page.locator('[data-testid="cost-scatter"] .ch-sub, [data-testid="cost-scatter"] p.hint').count()) === 0, `${sc.height}px · y ${yTicks.join(',')}`);
+  check(`[${label}] channels: the verdict gives the decisions only (the chart title has the cost fact)`, /^Campaigns: \d+ to invest more in, \d+ to fix, \d+ to stop(, \d+ to keep)?\.$/.test(await text('[data-testid="verdict"] p')) && /costs [\d.]+× the average/.test(await text('[data-testid="cost-scatter"] h3')), await text('[data-testid="verdict"] p'));
   check(`[${label}] channels: table reduced to 6 columns`, (await page.locator('[data-testid="channels-table"] thead th').count()) === 6);
   check(`[${label}] channels: share chart renders`, (await page.locator('[data-testid="share-chart"] .recharts-bar-rectangle').count()) > 0);
   check(`[${label}] channels: simulator shows a net estimate marked as assumption`, (await text('[data-testid="sim-result"]')).includes('Net') && (await page.locator('[data-testid="sim-result"] .mk-assumption').count()) > 0);
@@ -177,25 +195,33 @@ async function checkScreens(label, exp) {
 
   // ---- Diagnose
   await go('diagnose', '[data-testid="bottleneck"]');
-  check(`[${label}] diagnose: verdict names the top recoverable step and its +N`, /^Biggest win: .+\. Could gain \+[\d,]+ visitors/.test(await text('[data-testid="verdict"] p')), await text('[data-testid="verdict"] p'));
-  if (label === '2025') check('[2025] diagnose: the Leaks title names the no-show leak (consistent with the bottleneck)', (await text('[data-testid="leaks-panel"] h3')).startsWith('Where we lose people: most at "Confirmed but never came (no-show)" (515)'), await text('[data-testid="leaks-panel"] h3'));
-  check(`[${label}] diagnose: leaks ranked largest first`, await page.locator('[data-testid="leaks"] .leakrow .cnt').allInnerTexts().then(v => v.map(x => num(x)).every((x, i, a) => i === 0 || x <= a[i - 1])));
-  check(`[${label}] diagnose: at most 5 flags visible until "show all"`, (await page.locator('[data-testid="flag-row"]').count()) <= 5);
-  check(`[${label}] diagnose: signals collapsed by default with a computed one-line summary`, (await page.locator('[data-testid="signals"]').count()) === 0 && /predict|signal|measurable|judge/i.test(await text('[data-testid="signals-panel"] h3')));
+  check(`[${label}] diagnose: verdict names the biggest-win step and its +N visitors`, /^Biggest win: .+ \(\+[\d,]+ visitors\)\.$/.test(await text('[data-testid="verdict"] p')), await text('[data-testid="verdict"] p'));
+  check(`[${label}] diagnose: "Where we lose people" = one row per step, the top Could gain in red`, (await page.locator('[data-testid="step-loss"] tr').count()) === 4 && (await page.locator('[data-testid="top-step"]').count()) === 1
+    && /Could gain \+[\d,]+/.test(await text('[data-testid="top-step"]')), await text('[data-testid="top-step"]'));
+  check(`[${label}] diagnose: the formula is in the "i" tooltip, not page text`, /can.t be added up/i.test((await page.locator('[data-testid="bottleneck"] .info-i').getAttribute('title')) ?? '') && !/can.t be added up/i.test(await text('[data-testid="bottleneck"]')));
+  const probs = await page.locator('[data-testid="problem-row"] .ar-title').allInnerTexts();
+  check(`[${label}] diagnose: ONE problems list, max 5 visible, titles ≤ 60 chars, a severity dot each, 1 button + ⋯ each`, probs.length > 0 && probs.length <= 5 && probs.every(t => t.length <= 60)
+    && (await page.locator('[data-testid="problem-row"] .dot').count()) === probs.length && (await page.locator('[data-testid="problem-row"] .ar-actions > .btn').count()) === probs.length
+    && (await page.locator('[data-testid="problem-menu"]').count()) === probs.length && (await page.locator('main .sev, main [data-testid="flag-row"], main [data-testid="leaks"]').count()) === 0, probs.join(' | '));
+  if (label === '2025') check('[2025] diagnose: the turn-up flags and the no-show leak are one problem, ranked first', probs[0] === '515 confirmed people didn\'t come' && probs.filter(t => /didn.t come|never came|turn-up/i.test(t)).length === 1, probs.join(' | '));
+  const topStepName = (await page.locator('[data-testid="top-step"] .sl-name').innerText()).trim();
+  check(`[${label}] diagnose: the first problem is at the biggest-win step (list follows the verdict)`, (await page.locator('[data-testid="problem-row"] .dot').first().getAttribute('class')).includes('high'), topStepName);
+  check(`[${label}] diagnose: signals = one collapsed line at the bottom`, !(await page.locator('[data-testid="signals"]').isVisible()) && /^(What predicts turning up|No signal predicts|What predicts turning up can)/.test(await text('[data-testid="signals-panel"] > summary')));
+  if ((await page.locator('[data-testid="problems-all"]').count())) { await page.click('[data-testid="problems-all"]'); check(`[${label}] diagnose: "Show all N" reveals every problem`, (await page.locator('[data-testid="problem-row"]').count()) > 5); await page.click('[data-testid="problems-all"]'); }
   await openDetails();
-  check(`[${label}] diagnose: bottleneck step with the most recoverable visitors highlighted`, (await page.locator('[data-testid="top-step"]').count()) === 1 && /\+[\d,]+\s*(est\.)?/.test(await text('[data-testid="top-step"]')), await text('[data-testid="top-step"]'));
-  check(`[${label}] diagnose: Could gain values labelled estimates that can't be added up`, /estimate/i.test(await text('[data-testid="bottleneck"]')) && /can.t be added up/i.test(await text('[data-testid="bottleneck"]')));
   if (exp.untestable) check(`[${label}] diagnose: untestable signals listed in one line`, /not testable/i.test(await text('[data-testid="untestable-signals"]')));
-  check(`[${label}] diagnose: flags listed with evidence`, (await page.locator('[data-testid="flag-row"]').count()) > 0);
-  check(`[${label}] diagnose: leak cards`, (await page.locator('[data-testid="leaks"] > .panel').count()) >= 5);
   check(`[${label}] diagnose: signal lifts table`, (await page.locator('[data-testid="signals"] tbody tr').count()) > 0, (await text('[data-testid="signals-panel"]')).slice(0, 300));
-  const leakWithPeople = page.locator('[data-testid="leaks"] > .panel').filter({ has: page.locator('[data-testid="leak-people"]') }).first();
+  const leakWithPeople = page.locator('[data-testid="problem-list"] .prow').filter({ has: page.locator('[data-testid="problem-menu"]') }).first();
+  await leakWithPeople.locator('[data-testid="problem-menu"]').click();
   await leakWithPeople.locator('[data-testid="leak-people"]').click();
-  const shown = await leakWithPeople.locator('tbody tr').count();
-  check(`[${label}] diagnose: affected people listed, paged (≤ 20 per page)`, shown > 0 && shown <= 20, String(shown));
+  const shown = await leakWithPeople.locator('[data-testid="problem-people"] tbody tr').count();
+  check(`[${label}] diagnose: ⋯ → Show people lists the affected people, paged (≤ 20 per page)`, shown > 0 && shown <= 20, String(shown));
+  await leakWithPeople.locator('[data-testid="problem-menu"]').click();
+  await leakWithPeople.locator('[data-testid="problem-details"]').click();
+  check(`[${label}] diagnose: ⋯ → Details shows the why and the suggested action`, /Suggested action/.test(await leakWithPeople.locator('[data-testid="problem-detail"]').innerText()));
   const asOf = await page.locator('[data-testid="asof"]').inputValue();
   const plus7 = new Date(Date.parse(asOf + 'T00:00:00Z') + 7 * 86400000).toISOString().slice(0, 10);
-  await leakWithPeople.locator('[data-testid="leak-task"]').click();
+  await leakWithPeople.locator('[data-testid="problem-task"]').click();
   await page.waitForSelector('[data-testid="task-form"]');
   const title = await page.locator('[data-testid="task-title"]').inputValue();
   check(`[${label}] diagnose: Create task pre-fills owner, campaign, KPI and deadline = as-of + 7`,
@@ -250,10 +276,10 @@ await page.getByRole('button', { name: 'Before the fest' }).click();
 await page.waitForFunction(() => document.querySelector('[data-testid="phase"]')?.textContent === 'Before the fest');
 await openDetails();
 check('as-of replay: pre-event shows 0 visitors and a projected basis', (await kpi('kpi-visitors')) === 0 && (await text('[data-testid="projection"]')).includes('projected'));
-check('as-of replay: pre-event visitors card shows projected vs goal (assumption)', (await text('[data-testid="visitors-projected"]')).includes('event not started yet') && (await page.locator('[data-testid="visitors-projected"] .mk-assumption').count()) === 1);
+check('as-of replay: pre-event visitors card shows projected vs goal (assumption)', /^Projected [\d,]+.* · goal [\d,]+/.test(await text('[data-testid="visitors-projected"]')) && (await page.locator('[data-testid="visitors-projected"] .mk-assumption').count()) === 1);
 check('as-of replay: stages after confirmed say "not yet — event starts"', ((await text('[data-testid="funnel"]')).match(/not yet — event starts/g) ?? []).length === 2);
 await go('diagnose', '[data-testid="bottleneck"]');
-check('as-of replay: pre-event bottleneck excludes post-event steps', (await page.locator('[data-testid="bottleneck"] .step').count()) === 2 && !/→ Came|→ Let in/.test(await text('[data-testid="bottleneck"] tbody')) && ((await text('[data-testid="bottleneck"] tbody')).match(/not yet/g) ?? []).length === 2, await text('[data-testid="bottleneck"]'));
+check('as-of replay: before the fest only the 2 pre-fest steps are ranked; the others say "not yet"', (await page.locator('[data-testid="bottleneck"] .step').count()) === 2 && (await page.locator('[data-testid="step-pending"]').count()) === 2 && ((await text('[data-testid="bottleneck"] tbody')).match(/not yet/g) ?? []).length === 2, await text('[data-testid="bottleneck"]'));
 await go('overview', '[data-testid="kpi-visitors"]');
 check('as-of replay: before the fest the actions card is "Do this week"', /^(Do this week|Nothing to act on this week)/.test(await text('[data-testid="actions-card"] h3')), await text('[data-testid="actions-card"] h3'));
 await closeDetails();
@@ -374,8 +400,7 @@ await page.click('[data-testid="settings-reset"]');
 check('settings: Reset to defaults restores the decisions', (await stops()) === stopsBefore);
 
 // ---- venue capacity (assumption, empty by default): set it → projection and waitlist leak use it; clear → gone
-await go('diagnose', '[data-testid="leaks"]');
-check('capacity not set: the waitlist leak says capacity is not in the data', (await text('[data-testid="leaks"]')).includes('not in the source data'));
+check('capacity not set: the waitlist problem says capacity is not in the data', (await problemDetail('leak:waitlist_stuck')).includes('not in the source data'));
 await go('settings', '[data-testid="settings-save"]');
 await page.fill('[data-testid="set-venueCapacityPerDay"]', '400');
 await page.click('[data-testid="settings-save"]');
@@ -383,8 +408,7 @@ await page.waitForSelector('[data-testid="settings-msg"]');
 await go('overview', '[data-testid="kpi-visitors"]');
 await openDetails();
 check('capacity set: the projection panel states the capacity check (assumption)', (await text('[data-testid="projection"]')).includes('Venue capacity 400/day'));
-await go('diagnose', '[data-testid="leaks"]');
-check('capacity set: the waitlist leak says whether it binds on the peak day', /capacity (binds|does not bind) on the actual peak day/.test(await text('[data-testid="leaks"]')));
+check('capacity set: the waitlist problem says whether it binds on the peak day', /capacity (binds|does not bind) on the actual peak day/.test(await problemDetail('leak:waitlist_stuck')));
 await go('settings', '[data-testid="settings-reset"]');
 await page.click('[data-testid="settings-reset"]');
 

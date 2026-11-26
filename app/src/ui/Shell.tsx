@@ -6,6 +6,7 @@ import type { Issue } from '../engine/validate';
 import type { Actions, AppState, PendingUpload } from '../state/useApp';
 import { Mark } from './Num';
 import { PAGES, type Page } from './nav';
+import { PHASE_LABEL } from './glossary';
 
 export function TopBar({ st, actions, onCopilot, copilotOpen }: { st: AppState; actions: Actions; onCopilot: () => void; copilotOpen: boolean }) {
   const file = useRef<HTMLInputElement>(null);
@@ -36,14 +37,15 @@ export function TopBar({ st, actions, onCopilot, copilotOpen }: { st: AppState; 
         <input type="date" value={asOf} min={range.min} max={range.max} onChange={e => e.target.value && actions.setAsOf(e.target.value)} data-testid="asof"
           title={`Data covers ${range.min} to ${range.max}`} />
         <button className="btn small" onClick={() => step(1)} disabled={asOf >= range.max} aria-label="next day">▶</button>
+        <span className="phase-text" data-testid="phase" title="Where this date falls relative to the fest">{PHASE_LABEL[st.s.phase]}</span>
         {evStart && evStart >= range.min && evStart <= range.max && <button className="btn small" onClick={() => actions.setAsOf(addDays(evStart, -1))} title="The day before the fest starts">Before the fest</button>}
         <button className="btn small" onClick={() => actions.setAsOf(range.max)} title="Last day covered by the data">Latest</button>
       </div>
 
       <div className="group">
         <span className={`pill ${active.kind === 'upload' ? 'upload' : ''}`} data-testid="dataset-badge"
-          title={active.kind === 'upload' ? `${active.fileName} — stored in this browser (IndexedDB). Other browsers still see their own dataset.` : 'The dataset shipped with the app.'}>
-          {active.kind === 'original' ? 'Original dataset' : `Uploaded: ${active.fileName}, ${new Date(active.uploadedAt!).toLocaleDateString('en-IN')}`}
+          title={active.kind === 'upload' ? `Uploaded: ${active.fileName}, ${new Date(active.uploadedAt!).toLocaleDateString('en-IN')} — stored in this browser (IndexedDB). Other browsers still see their own dataset.` : 'The dataset shipped with the app.'}>
+          {active.kind === 'original' ? 'Original dataset' : 'Uploaded data'}
           {st.ws.edits.length > 0 && <b>· {st.ws.edits.length} edit{st.ws.edits.length === 1 ? '' : 's'}</b>}
         </span>
         <input ref={file} type="file" accept=".xlsx" hidden onChange={e => onFile(e.target.files?.[0])} data-testid="upload-input" />

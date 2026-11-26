@@ -1,14 +1,11 @@
 // Building blocks of the clarity-first layout: one verdict line per screen, at most four tiles, and collapsed
 // "Details" for secondary content (open/closed remembered per browser).
 import { useState, type ReactNode } from 'react';
-import { PHASE_LABEL } from './glossary';
-
-
-export function Verdict({ text, asOf, phase, testid = 'verdict' }: { text: ReactNode; asOf: string; phase: keyof typeof PHASE_LABEL; testid?: string }) {
+/** The one verdict line of a screen. The date and the phase are in the top bar only (no fact twice on a screen). */
+export function Verdict({ text, testid = 'verdict' }: { text: ReactNode; testid?: string }) {
   return (
     <div className="verdict" data-testid={testid}>
       <p>{text}</p>
-      <span className="when">Data up to {asOf} · <span className={`phase ${phase}`} data-testid="phase">{PHASE_LABEL[phase]}</span></span>
     </div>
   );
 }
@@ -16,7 +13,7 @@ export function Verdict({ text, asOf, phase, testid = 'verdict' }: { text: React
 export type Tone = 'good' | 'bad' | 'warn' | 'neutral';
 
 /** One KPI: a big number and ONE status line, coloured against the goal (grey when there is no goal). */
-export function Tile({ testid, label, value, status, tone, statusTestid }: { testid: string; label: string; value: ReactNode; status: ReactNode; tone: Tone; statusTestid?: string }) {
+export function Tile({ testid, label, value, status, tone, statusTestid }: { testid: string; label: ReactNode; value: ReactNode; status: ReactNode; tone: Tone; statusTestid?: string }) {
   return (
     <div className={`tile ${tone}`} data-testid={testid}>
       <div className="k">{label}</div>
@@ -41,12 +38,17 @@ export function Details({ id, summary, children }: { id: string; summary: ReactN
   );
 }
 
-/** A card whose title is a computed finding. */
-export function Card({ title, sub, testid, children, className = '', actions, footer }: { title: ReactNode; sub?: ReactNode; testid?: string; children: ReactNode; className?: string; actions?: ReactNode; footer?: ReactNode }) {
+/** The "i" next to a card title: explanations, formulas and definitions live here, never as page text. */
+export function Info({ text, testid }: { text: string; testid?: string }) {
+  return <span className="info-i" tabIndex={0} role="img" aria-label={text} title={text} data-testid={testid}>i</span>;
+}
+
+/** A card whose title is a computed finding (≤ 8 words). No subtitle: `info` becomes the "i" tooltip next to the title. */
+export function Card({ title, info, testid, children, className = '', actions, footer }: { title: ReactNode; info?: string; testid?: string; children: ReactNode; className?: string; actions?: ReactNode; footer?: ReactNode }) {
   return (
     <div className={`panel card ${className}`} data-testid={testid}>
       <header className="card-header">
-        <div className="ch-text"><h3>{title}</h3>{sub && <div className="ch-sub">{sub}</div>}</div>
+        <div className="ch-text"><h3>{title}{info && <Info text={info} />}</h3></div>
         {actions && <div className="ch-actions">{actions}</div>}
       </header>
       {children}

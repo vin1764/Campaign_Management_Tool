@@ -17,7 +17,11 @@ const shoot = async label => {
   for (const s of SCREENS) {
     await page.goto(`${BASE}/#/${s}`); await page.waitForSelector('main'); await page.waitForTimeout(600);
     await page.screenshot({ path: path.join(OUT, `${s}-${label}.png`) });
-    await page.screenshot({ path: path.join(OUT, `${s}-${label}-full.png`), fullPage: true });
+    // <main> scrolls inside the window: grow the viewport to its full height for the whole-page shot
+    const h = await page.evaluate(() => { const m = document.querySelector('main'); return m ? m.scrollHeight + m.getBoundingClientRect().top + 16 : 900; });
+    await page.setViewportSize({ width: 1440, height: Math.max(900, Math.ceil(h)) }); await page.waitForTimeout(300);
+    await page.screenshot({ path: path.join(OUT, `${s}-${label}-full.png`) });
+    await page.setViewportSize({ width: 1440, height: 900 });
   }
 };
 await page.goto(BASE); await page.evaluate(() => localStorage.clear()); await page.reload(); await page.waitForSelector('main');

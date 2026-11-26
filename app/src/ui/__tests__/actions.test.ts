@@ -14,13 +14,11 @@ const run = (ds: ReturnType<typeof buildDataset>, d: string) => { const s = snap
 describe('2025 (latest)', () => {
   it('show-up merged across the flagged campaigns, the largest other leak, the worst-cost campaign; no goal-gap item', () => {
     const a = run(ds25, '2025-04-20');
-    expect(a.map(x => x.text)).toEqual([
-      'Fix turn-up on Paid Social and Creator Partners: 50% of registrants came',
-      'Started registration, never finished: 275 people',
-      'Stop or cut Creator Partners: cost per visitor ₹337, 2.4× the average',
-    ]);
+    expect(a.map(x => x.text)).toEqual(['Send turn-up reminders to confirmed people', 'Chase people who never finished registering', 'Stop or cut Creator Partners']);
+    expect(a.map(x => x.detail)).toEqual(['Most in Paid Social (240) and Creator Partners (115)', 'Most in Paid Social (100) and Creator Partners (70)', '₹59,000 spent so far · owner Nisha Rao']);
     expect(a[0].draft.description).toMatch(/Campaigns: Paid Social, Creator Partners/);
-    expect(a[0].detail).toMatch(/could gain \+348 visitors/);
+    expect(a[0].draft.description).toMatch(/could gain \+348 visitors/);
+    expect(a.map(x => x.draft.title)).toEqual(a.map(x => x.text));
   });
 });
 
@@ -32,9 +30,20 @@ describe.each([['2025', () => ds25], ['2026 generated', () => buildDataset(gener
     expect(new Set(a.map(x => x.key)).size).toBe(a.length);
     for (const x of a) {
       expect(x.text).not.toMatch(/goal|NaN|undefined|null/i);
+      expect(x.text.length, x.text).toBeLessThanOrEqual(60);
+      expect(x.detail).not.toMatch(/NaN|undefined|null/);
       expect(x.draft.title.length).toBeGreaterThan(0);
       expect(x.draft.owner.length).toBeGreaterThan(0);
       expect(x.draft.due).toMatch(/^\d{4}-\d\d-\d\d$/);
     }
+  });
+});
+
+describe('Overview: the cost decision is not repeated as an action (the money card shows it)', () => {
+  it('cost: false → no cost action, filled with the next leaks', () => {
+    const s = snapshot(ds25, '2025-04-20'), dg = diagnose(s);
+    const a = weekActions(s, bottleneckStrip(s), leaks(ds25, '2025-04-20'), dg.flags, dg.recommendations, 'Growth lead', { cost: false });
+    expect(a.some(x => x.key.startsWith('cost:'))).toBe(false);
+    expect(a).toHaveLength(3);
   });
 });

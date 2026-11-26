@@ -10,6 +10,7 @@ import { uid } from '../engine/uid';
 import type { ToolContext } from '../copilot/tools';
 import type { TaskDraft } from '../engine/workspace';
 import type { Actions, AppState } from '../state/useApp';
+import { ASK_EVENT, type AskDetail } from './ask';
 
 type Status = { kind: 'checking' } | { kind: 'ready'; model: string } | { kind: 'not-configured'; reason: string };
 
@@ -145,6 +146,12 @@ export function CopilotPanel({ open, onClose, st, actions }: { open: boolean; on
   const lastSig = useRef(editsSig);
   useEffect(() => { if (lastSig.current !== editsSig) { cacheClear(kv, st.active.key); lastSig.current = editsSig; } }, [editsSig, kv, st.active.key]);
   const chat = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  // "Ask Copilot" from a row: draft the question in the box and focus it — nothing is sent until Send
+  useEffect(() => {
+    const f = (e: Event) => { const d = (e as CustomEvent<AskDetail>).detail; if (!d) return; setQ(d.question); setTimeout(() => input.current?.focus(), 50); };
+    addEventListener(ASK_EVENT, f); return () => removeEventListener(ASK_EVENT, f);
+  }, []);
   // the conversation lives in THIS browser (per dataset), never in the shared workspace
   const [conversation, setConv] = useState<CopilotState>(() => loadConversation(kv, st.active.key));
   const convRef = useRef(conversation);
@@ -234,7 +241,7 @@ export function CopilotPanel({ open, onClose, st, actions }: { open: boolean; on
         <div className="starters">{starters.map(s => <button key={s} className="chip" disabled={busy} onClick={() => ask(s)} data-testid="starter">{s}</button>)}</div>)}
       {ready && turns.length > 0 && !showStarters && starters.length > 0 && <button className="btn link small suggest" data-testid="show-starters" onClick={() => setShowStarters(true)}>Suggested questions</button>}
       <form className="ask" onSubmit={e => { e.preventDefault(); ask(q); }}>
-        <textarea value={q} onChange={e => setQ(e.target.value)} placeholder={ready ? 'Ask about this data… (Enter to send, Shift+Enter for a new line)' : 'Copilot not configured'} rows={2} disabled={!ready || busy}
+        <textarea ref={input} value={q} onChange={e => setQ(e.target.value)} placeholder={ready ? 'Ask about this data… (Enter to send, Shift+Enter for a new line)' : 'Copilot not configured'} rows={2} disabled={!ready || busy}
           onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(q); } }} data-testid="copilot-input" />
         <button className="btn primary" disabled={!ready || busy || !q.trim()} data-testid="copilot-send">Ask</button>
       </form>
