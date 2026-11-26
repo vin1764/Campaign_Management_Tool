@@ -1,0 +1,596 @@
+{
+  "as_of": {
+    "2026-01-20": {
+      "by_deadline": {
+        "identified_after": 0,
+        "identified_after_walk_ins": 0,
+        "identified_before": 458,
+        "registrations_before": 177
+      },
+      "confirmed_no_show": null,
+      "confirmed_no_show_by_campaign": null,
+      "event_days": [
+        "2026-02-27",
+        "2026-02-28",
+        "2026-03-01"
+      ],
+      "funnel": {
+        "admitted": 0,
+        "confirmed": 112,
+        "identified": 458,
+        "reached_gate": 0,
+        "registered": 177
+      },
+      "identified_external": 458,
+      "net_spend": 21600.0,
+      "per_campaign": {
+        "K-101": {
+          "admitted": 0,
+          "attended_without_confirming": 0,
+          "attended_without_registering": 0,
+          "confirmed": 52,
+          "cost_per_visitor": null,
+          "identified": 142,
+          "reached_gate": 0,
+          "registered": 75,
+          "registered_visitors": 0,
+          "spend": 4500.0,
+          "visitors": 0
+        },
+        "K-102": {
+          "admitted": 0,
+          "attended_without_confirming": 0,
+          "attended_without_registering": 0,
+          "confirmed": 30,
+          "cost_per_visitor": null,
+          "identified": 155,
+          "reached_gate": 0,
+          "registered": 51,
+          "registered_visitors": 0,
+          "spend": 15100.0,
+          "visitors": 0
+        },
+        "K-103": {
+          "admitted": 0,
+          "attended_without_confirming": 0,
+          "attended_without_registering": 0,
+          "confirmed": 5,
+          "cost_per_visitor": null,
+          "identified": 46,
+          "reached_gate": 0,
+          "registered": 8,
+          "registered_visitors": 0,
+          "spend": 0.0,
+          "visitors": 0
+        },
+        "K-104": {
+          "admitted": 0,
+          "attended_without_confirming": 0,
+          "attended_without_registering": 0,
+          "confirmed": 1,
+          "cost_per_visitor": null,
+          "identified": 8,
+          "reached_gate": 0,
+          "registered": 4,
+          "registered_visitors": 0,
+          "spend": 0.0,
+          "visitors": 0
+        },
+        "K-105": {
+          "admitted": 0,
+          "attended_without_confirming": 0,
+          "attended_without_registering": 0,
+          "confirmed": 21,
+          "cost_per_visitor": null,
+          "identified": 80,
+          "reached_gate": 0,
+          "registered": 32,
+          "registered_visitors": 0,
+          "spend": 2000.0,
+          "visitors": 0
+        },
+        "K-106": {
+          "admitted": 0,
+          "attended_without_confirming": 0,
+          "attended_without_registering": 0,
+          "confirmed": 3,
+          "cost_per_visitor": null,
+          "identified": 27,
+          "reached_gate": 0,
+          "registered": 7,
+          "registered_visitors": 0,
+          "spend": 0.0,
+          "visitors": 0
+        },
+        "K-107": {
+          "admitted": 0,
+          "attended_without_confirming": 0,
+          "attended_without_registering": 0,
+          "confirmed": 0,
+          "cost_per_visitor": null,
+          "identified": 0,
+          "reached_gate": 0,
+          "registered": 0,
+          "registered_visitors": 0,
+          "spend": 0.0,
+          "visitors": 0
+        }
+      },
+      "phase": "pre-event",
+      "registered_visitors": 0,
+      "registrations": 177,
+      "show_up_rate": null,
+      "side": {
+        "attended_without_confirming": 0,
+        "attended_without_registering": 0,
+        "walk_ins": 0
+      },
+      "status_counts": {
+        "cancelled": 11,
+        "confirmed": 112,
+        "interested": 41,
+        "waitlisted": 13
+      },
+      "target_version": "Launch v1",
+      "visitors": 0,
+      "visitors_by_event_day": {
+        "2026-02-27": 0,
+        "2026-02-28": 0,
+        "2026-03-01": 0
+      },
+      "visitors_multi_day": 0,
+      "walkin_visitors": 0
+    },
+    "2026-02-20": {
+      "by_deadline": {
+        "identified_after": 0,
+        "identified_after_walk_ins": 0,
+        "identified_before": 2179,
+        "registrations_before": 1387
+      },
+      "confirmed_no_show": null,
+      "confirmed_no_show_by_campaign": null,
+      "event_days": [
+        "2026-02-27",
+        "2026-02-28",
+        "2026-03-01"
+      ],
+      "funnel": {
+        "admitted": 0,
+        "confirmed": 1008,
+        "identified": 2179,
+        "reached_gate": 0,
+        "registered": 1387
+      },
+      "identified_external": 2179,
+      "net_spend": 204100.0,
+      "per_campaign": {
+        "K-101": {
+          "admitted": 0,
+          "attended_without_confirming": 0,
+          "attended_without_registering": 0,
+          "confirmed": 250,
+          "cost_per_visitor": null,
+          "identified": 454,
+          "reached_gate": 0,
+          "registered": 346,
+          "registered_visitors": 0,
+          "spend": 30200.0,
+          "visitors": 0
+        },
+        "K-102": {
+          "admitted": 0,
+          "attended_without_confirming": 0,
+          "attended_without_registering": 0,
+          "confirmed": 227,
+          "cost_per_visitor": null,
+          "identified": 542,
+          "reached_gate": 0,
+          "registered": 302,
+          "registered_visitors": 0,
+          "spend": 75500.0,
+          "visitors": 0
+        },
+        "K-103": {
+          "admitted": 0,
+          "attended_without_confirming": 0,
+          "attended_without_registering": 0,
+          "confirmed": 162,
+          "cost_per_visitor": null,
+          "identified": 325,
+          "reached_gate": 0,
+          "registered": 234,
+          "registered_visitors": 0,
+          "spend": 22000.0,
+          "visitors": 0
+        },
+        "K-104": {
+          "admitted": 0,
+          "attended_without_confirming": 0,
+          "attended_without_registering": 0,
+          "confirmed": 176,
+          "cost_per_visitor": null,
+          "identified": 302,
+          "reached_gate": 0,
+          "registered": 232,
+          "registered_visitors": 0,
+          "spend": 3300.0,
+          "visitors": 0
+        },
+        "K-105": {
+          "admitted": 0,
+          "attended_without_confirming": 0,
+          "attended_without_registering": 0,
+          "confirmed": 78,
+          "cost_per_visitor": null,
+          "identified": 231,
+          "reached_gate": 0,
+          "registered": 112,
+          "registered_visitors": 0,
+          "spend": 3600.0,
+          "visitors": 0
+        },
+        "K-106": {
+          "admitted": 0,
+          "attended_without_confirming": 0,
+          "attended_without_registering": 0,
+          "confirmed": 66,
+          "cost_per_visitor": null,
+          "identified": 145,
+          "reached_gate": 0,
+          "registered": 89,
+          "registered_visitors": 0,
+          "spend": 0.0,
+          "visitors": 0
+        },
+        "K-107": {
+          "admitted": 0,
+          "attended_without_confirming": 0,
+          "attended_without_registering": 0,
+          "confirmed": 49,
+          "cost_per_visitor": null,
+          "identified": 180,
+          "reached_gate": 0,
+          "registered": 72,
+          "registered_visitors": 0,
+          "spend": 69500.0,
+          "visitors": 0
+        }
+      },
+      "phase": "pre-event",
+      "registered_visitors": 0,
+      "registrations": 1387,
+      "show_up_rate": null,
+      "side": {
+        "attended_without_confirming": 0,
+        "attended_without_registering": 0,
+        "walk_ins": 0
+      },
+      "status_counts": {
+        "cancelled": 131,
+        "confirmed": 1008,
+        "interested": 170,
+        "waitlisted": 78
+      },
+      "target_version": "Final push v3",
+      "visitors": 0,
+      "visitors_by_event_day": {
+        "2026-02-27": 0,
+        "2026-02-28": 0,
+        "2026-03-01": 0
+      },
+      "visitors_multi_day": 0,
+      "walkin_visitors": 0
+    },
+    "2026-02-28": {
+      "by_deadline": {
+        "identified_after": 63,
+        "identified_after_walk_ins": 63,
+        "identified_before": 2470,
+        "registrations_before": 1780
+      },
+      "confirmed_no_show": 555,
+      "confirmed_no_show_by_campaign": {
+        "K-101": 104,
+        "K-102": 164,
+        "K-103": 78,
+        "K-104": 83,
+        "K-105": 38,
+        "K-106": 44,
+        "K-107": 44
+      },
+      "event_days": [
+        "2026-02-27",
+        "2026-02-28",
+        "2026-03-01"
+      ],
+      "funnel": {
+        "admitted": 740,
+        "confirmed": 1313,
+        "identified": 2470,
+        "reached_gate": 758,
+        "registered": 1780
+      },
+      "identified_external": 2533,
+      "net_spend": 239000.0,
+      "per_campaign": {
+        "K-101": {
+          "admitted": 201,
+          "attended_without_confirming": 7,
+          "attended_without_registering": 1,
+          "confirmed": 307,
+          "cost_per_visitor": 160.76555023923444,
+          "identified": 506,
+          "reached_gate": 203,
+          "registered": 423,
+          "registered_visitors": 208,
+          "spend": 33600.0,
+          "visitors": 209
+        },
+        "K-102": {
+          "admitted": 103,
+          "attended_without_confirming": 4,
+          "attended_without_registering": 8,
+          "confirmed": 274,
+          "cost_per_visitor": 813.9130434782609,
+          "identified": 609,
+          "reached_gate": 110,
+          "registered": 367,
+          "registered_visitors": 107,
+          "spend": 93600.0,
+          "visitors": 115
+        },
+        "K-103": {
+          "admitted": 152,
+          "attended_without_confirming": 4,
+          "attended_without_registering": 0,
+          "confirmed": 234,
+          "cost_per_visitor": 160.89743589743588,
+          "identified": 368,
+          "reached_gate": 156,
+          "registered": 316,
+          "registered_visitors": 156,
+          "spend": 25100.0,
+          "visitors": 156
+        },
+        "K-104": {
+          "admitted": 162,
+          "attended_without_confirming": 5,
+          "attended_without_registering": 0,
+          "confirmed": 245,
+          "cost_per_visitor": 21.55688622754491,
+          "identified": 347,
+          "reached_gate": 162,
+          "registered": 317,
+          "registered_visitors": 167,
+          "spend": 3600.0,
+          "visitors": 167
+        },
+        "K-105": {
+          "admitted": 53,
+          "attended_without_confirming": 2,
+          "attended_without_registering": 4,
+          "confirmed": 94,
+          "cost_per_visitor": 71.1864406779661,
+          "identified": 259,
+          "reached_gate": 56,
+          "registered": 138,
+          "registered_visitors": 55,
+          "spend": 4200.0,
+          "visitors": 59
+        },
+        "K-106": {
+          "admitted": 46,
+          "attended_without_confirming": 3,
+          "attended_without_registering": 4,
+          "confirmed": 91,
+          "cost_per_visitor": null,
+          "identified": 176,
+          "reached_gate": 47,
+          "registered": 121,
+          "registered_visitors": 49,
+          "spend": 0.0,
+          "visitors": 53
+        },
+        "K-107": {
+          "admitted": 23,
+          "attended_without_confirming": 1,
+          "attended_without_registering": 3,
+          "confirmed": 68,
+          "cost_per_visitor": 2922.222222222222,
+          "identified": 205,
+          "reached_gate": 24,
+          "registered": 98,
+          "registered_visitors": 24,
+          "spend": 78900.0,
+          "visitors": 27
+        }
+      },
+      "phase": "event-days",
+      "registered_visitors": 766,
+      "registrations": 1780,
+      "show_up_rate": 0.4303370786516854,
+      "side": {
+        "attended_without_confirming": 26,
+        "attended_without_registering": 20,
+        "walk_ins": 63
+      },
+      "status_counts": {
+        "cancelled": 162,
+        "confirmed": 1313,
+        "interested": 205,
+        "waitlisted": 100
+      },
+      "target_version": "Final push v3",
+      "visitors": 849,
+      "visitors_by_event_day": {
+        "2026-02-27": 545,
+        "2026-02-28": 509,
+        "2026-03-01": 0
+      },
+      "visitors_multi_day": 205,
+      "walkin_visitors": 63
+    },
+    "2026-03-10": {
+      "by_deadline": {
+        "identified_after": 95,
+        "identified_after_walk_ins": 95,
+        "identified_before": 2470,
+        "registrations_before": 1780
+      },
+      "confirmed_no_show": 351,
+      "confirmed_no_show_by_campaign": {
+        "K-101": 57,
+        "K-102": 134,
+        "K-103": 27,
+        "K-104": 47,
+        "K-105": 23,
+        "K-106": 28,
+        "K-107": 35
+      },
+      "event_days": [
+        "2026-02-27",
+        "2026-02-28",
+        "2026-03-01"
+      ],
+      "funnel": {
+        "admitted": 930,
+        "confirmed": 1313,
+        "identified": 2470,
+        "reached_gate": 962,
+        "registered": 1780
+      },
+      "identified_external": 2565,
+      "net_spend": 244400.0,
+      "per_campaign": {
+        "K-101": {
+          "admitted": 246,
+          "attended_without_confirming": 8,
+          "attended_without_registering": 2,
+          "confirmed": 307,
+          "cost_per_visitor": 131.25,
+          "identified": 506,
+          "reached_gate": 250,
+          "registered": 423,
+          "registered_visitors": 254,
+          "spend": 33600.0,
+          "visitors": 256
+        },
+        "K-102": {
+          "admitted": 126,
+          "attended_without_confirming": 4,
+          "attended_without_registering": 12,
+          "confirmed": 274,
+          "cost_per_visitor": 672.5352112676056,
+          "identified": 609,
+          "reached_gate": 140,
+          "registered": 367,
+          "registered_visitors": 130,
+          "spend": 95500.0,
+          "visitors": 142
+        },
+        "K-103": {
+          "admitted": 201,
+          "attended_without_confirming": 6,
+          "attended_without_registering": 1,
+          "confirmed": 234,
+          "cost_per_visitor": 137.5,
+          "identified": 368,
+          "reached_gate": 207,
+          "registered": 316,
+          "registered_visitors": 207,
+          "spend": 28600.0,
+          "visitors": 208
+        },
+        "K-104": {
+          "admitted": 198,
+          "attended_without_confirming": 6,
+          "attended_without_registering": 0,
+          "confirmed": 245,
+          "cost_per_visitor": 17.647058823529413,
+          "identified": 347,
+          "reached_gate": 198,
+          "registered": 317,
+          "registered_visitors": 204,
+          "spend": 3600.0,
+          "visitors": 204
+        },
+        "K-105": {
+          "admitted": 66,
+          "attended_without_confirming": 2,
+          "attended_without_registering": 7,
+          "confirmed": 94,
+          "cost_per_visitor": 56.0,
+          "identified": 259,
+          "reached_gate": 71,
+          "registered": 138,
+          "registered_visitors": 68,
+          "spend": 4200.0,
+          "visitors": 75
+        },
+        "K-106": {
+          "admitted": 61,
+          "attended_without_confirming": 4,
+          "attended_without_registering": 6,
+          "confirmed": 91,
+          "cost_per_visitor": null,
+          "identified": 176,
+          "reached_gate": 63,
+          "registered": 121,
+          "registered_visitors": 65,
+          "spend": 0.0,
+          "visitors": 71
+        },
+        "K-107": {
+          "admitted": 32,
+          "attended_without_confirming": 2,
+          "attended_without_registering": 4,
+          "confirmed": 68,
+          "cost_per_visitor": 2076.315789473684,
+          "identified": 205,
+          "reached_gate": 33,
+          "registered": 98,
+          "registered_visitors": 34,
+          "spend": 78900.0,
+          "visitors": 38
+        }
+      },
+      "phase": "post-event",
+      "registered_visitors": 962,
+      "registrations": 1780,
+      "show_up_rate": 0.5404494382022472,
+      "side": {
+        "attended_without_confirming": 32,
+        "attended_without_registering": 32,
+        "walk_ins": 95
+      },
+      "status_counts": {
+        "cancelled": 162,
+        "confirmed": 1313,
+        "interested": 205,
+        "waitlisted": 100
+      },
+      "target_version": "Final push v3",
+      "visitors": 1089,
+      "visitors_by_event_day": {
+        "2026-02-27": 545,
+        "2026-02-28": 509,
+        "2026-03-01": 552
+      },
+      "visitors_multi_day": 416,
+      "walkin_visitors": 95
+    }
+  },
+  "duplicates_removed": {
+    "Campaigns": 0,
+    "Check-ins": 12,
+    "Daily Marketing": 3,
+    "Interest and Engagement": 4,
+    "People": 2,
+    "Registration History": 5,
+    "Registrations": 2,
+    "Targets": 0
+  },
+  "generated_by": "verification/reference_calc.py (pandas, independent of the TypeScript engine)",
+  "workbook": "generated-2026.xlsx"
+}
