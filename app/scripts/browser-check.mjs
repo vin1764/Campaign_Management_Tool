@@ -733,7 +733,7 @@ await page.click('[data-testid="howto-open"]');
 await page.waitForSelector('[data-testid="howto"]');
 const howto = await text('[data-testid="howto"]');
 check('How to test this: lists what can be changed and four checks, with no numbers in the checks',
-  ['Upload', 'Download data', 'Data edits', 'Settings', 'Data up to', 'Reset to original'].every(k => howto.includes(k)) && (await page.locator('[data-testid="howto"] ol li').count()) === 4
+  ['Upload', 'Download data', 'Data edits', 'Settings', 'Data up to', 'Reset to original'].every(k => howto.includes(k)) && (await page.locator('[data-testid="howto"] ol li').count()) === 5
   && !/\d/.test(await page.locator('[data-testid="howto"] ol').innerText()));
 await shot('16-how-to-test.png');
 await page.click('[data-testid="howto-close"]');

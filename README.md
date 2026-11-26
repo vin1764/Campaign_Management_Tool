@@ -13,48 +13,51 @@ Part 1 is the three-slide strategy. Part 2, this repo, is the working product: a
 
 ## How to evaluate
 
-The same guide is in the app: top bar → **How to test this**.
+The same guide is in the app: top bar → **How to test this**. A 3-minute click path is in [docs/DEMO.md](docs/DEMO.md).
 
 **What you can change**
 
 | What | How |
 |---|---|
-| Upload a file | Top bar → **Upload .xlsx**: any workbook in the attendee format. The validator names the sheet and column of every problem and says how to fix it. |
-| Download, edit in Excel, re-upload | Top bar → **Download data (.xlsx)**: the active dataset with your data edits applied, in the upload format. Change anything, then upload it. |
-| Edit the data here, with undo | **Manage → Data edits**: registration status, add/remove a check-in, daily spend, targets (incl. budget), campaign fields. Every edit is logged and can be undone; **Reset all edits** goes back to the source. |
-| Change the assumptions | **Settings**: show-up and walk-in assumptions, venue capacity, decision thresholds, elasticity, persona mapping. Every screen and the copilot recompute. |
-| Replay history | Top bar → **As of** (or Pre-event / Latest). Nothing after that date is used. |
-| Start over | Top bar → **Reset to original** (asks first; with shared saving it resets the workspace for everyone using the link). |
+| Upload a file | Top bar → **Data → Upload .xlsx**: any workbook in the attendee format. The validator names the sheet and column of every problem and says how to fix it. |
+| Download, edit in Excel, re-upload | Top bar → **Data → Download data (.xlsx)**: the active dataset with your data edits applied, in the upload format. Change anything, then upload it. |
+| Edit the data here, with undo | **Manage → Data edits → New data edit**: registration status, add/remove a check-in, daily spend, targets (incl. budget); campaign owner and dates in Manage → Campaigns. Every edit is logged (what changed, before → after) and can be undone from its ⋯ menu; **Reset all edits** goes back to the source. |
+| Change the assumptions | **Settings**: venue capacity, expected turn-up before the fest, walk-ins, the cost rule (Invest more below × · Stop above ×), the Fix floor; everything else under Advanced. Every screen and the copilot recompute. |
+| Apply a decision to the plan | **Channels**: click a decision (Invest more / Keep / Fix / Stop) → confirm sheet → Apply. Plan only, never the data; undo in **Manage → Decision log**. |
+| Replay history | Top bar → **Data up to** (or **Before the fest** / **Latest**). Nothing after that date is used. |
+| Start over | Top bar → **Data → Reset to original** (asks first; with shared saving it resets the workspace for everyone using the link). |
 
-**Four checks to try** (no numbers are written here: they come from whatever data is loaded)
+**Five checks to try** (no numbers are written here: they come from whatever data is loaded)
 
-1. **A data edit moves every screen.** Note verified visitors on Overview. In Manage → Data edits, remove one admitted check-in: Overview, Channels (that campaign's show-up) and the copilot's answer change together; Undo restores them.
-2. **The decision follows the rules.** On Channels, open a campaign's "Why". In Settings, lower the STOP cost ratio and save: decisions change on Channels and Diagnose; Reset to defaults restores them.
-3. **Replay to before the event.** Click Pre-event: visitors become a projection marked as an assumption, stages after Confirmed say "not yet", and the bottleneck ranks only the pre-event steps.
-4. **Ask the copilot, then check it.** Ask "Which campaign has the worst show-up problem, and what should we do?" and open "show working": every number is in a tool result (grounded ✓). Ask something the data cannot answer (a ticket price): it says so.
+1. **A data edit moves every screen.** Note the visitors on Overview. In Manage → Data edits → New data edit → Check-ins, remove one admitted check-in: Overview, Channels (that campaign's turn-up rate), any task's live KPI and the copilot's answer change together; Undo restores them.
+2. **The decision follows the rules.** In Settings, lower "Stop above" and save: decisions change on Channels (and the chart's zones) and Diagnose. Advanced → Reset to defaults restores them.
+3. **Replay to before the fest.** Click **Before the fest**: visitors become a projection marked est., steps after Confirmed say "not yet", and Could gain covers only the steps before the fest.
+4. **Close the loop.** On Diagnose, **Create task** on the top problem. In Manage → Tasks open it: the drawer shows the KPI baseline → now → target. Make a data edit that touches that campaign and watch "now" move.
+5. **Ask the copilot, then check it.** Click the speech-bubble **Ask** on any card: an "About" chip and three suggestions appear (no AI call yet). Pick one; open **Sources** under the answer: every number is matched to a tool result (✓ Numbers checked). Ask something the data cannot answer (a ticket price): it says so.
 
 ## Status: what was verified, and how
 
 | Area | Verified live (deployed site) | Verified offline only |
 |---|---|---|
-| Dashboard, data edits, upload, download, replay, settings | Built and deployed on Vercel; browser-checked locally against the production build (123 checks, both datasets plus an odd file) | — |
-| Shared saving (Supabase) | Pill shows "Saved" on the live site (checked by hand) | Fallback (network error, 5xx, timeout, malformed row), two-tab merge, refetch, shared reset: real supabase-js client against a fake PostgREST (this build environment cannot reach supabase.co) |
-| Copilot | 30-question eval through the deployed `/api/chat`: 7/29 → 23/30 → **29/30** ([docs/eval-report.md](docs/eval-report.md)), plus a 3-question smoke test after the last changes, 3/3 with one model call each ([docs/smoke-report.md](docs/smoke-report.md)) | Rate limit, cache, pre-fetch router (2.00 → 1.07 calls per question with a scripted model), quota-used-up message, error paths: mocked |
+| Dashboard, data edits, upload, download, replay, settings, tasks, decisions | Built and deployed on Vercel (the live bundle was checked to contain the latest build); browser-checked against the production build: **211 checks** on the original data, the uploaded 2026 dataset and an odd-but-valid file | — |
+| Shared saving (Supabase) | Pill shows "Saved" on the live site (checked by hand) | Fallback (network error, 5xx, timeout, malformed row), two-tab merge (tasks, bets, decisions), refetch, shared reset: real supabase-js client against a fake PostgREST (this build environment cannot reach supabase.co) |
+| Copilot | 30-question eval through the deployed `/api/chat`: 7/29 → 23/30 → **29/30** ([docs/eval-report.md](docs/eval-report.md)); final smoke test in [docs/smoke-report.md](docs/smoke-report.md) | Section-aware Ask (no call on click; About line in the payload), pre-fetch (1.00 model calls per vague question with the About chip vs 2.36 without, scripted model), rate limit, cache, quota message, error paths: mocked |
+| UI clarity | — | A clutter budget on every screen, reviewed from 1440×900 screenshots by fresh reviewers that never saw the code, until zero violations ([docs/review/](docs/review/)) |
 
-**Model and quota.** Default model `gemini-3.5-flash-lite` (fallbacks `gemini-3.8-flash`, `gemini-3.6-flash`). The Flash models allow only 20 free requests a day each, which the live eval exhausted; flash-lite answered every eval case. The panel limits each browser to 6 questions per 10 minutes, reuses cached answers for repeated questions, and pre-fetches the obvious tools so most questions need one model call. If the day's free quota runs out, it says so and points to the dashboard. On a paid key, set `GEMINI_MODEL=gemini-3.8-flash`.
+**Model and quota.** Default model `gemini-3.5-flash-lite` (fallbacks `gemini-3.8-flash`, `gemini-3.6-flash`). The Flash models allow only 20 free requests a day each. The panel limits each browser to 6 questions per 10 minutes, reuses cached answers for repeated questions, and pre-fetches the tools a question (or the card it was asked from) needs, so most questions need one model call. If the day's free quota runs out, it says so and points to the dashboard. A recorded walkthrough is the fallback: see [docs/SUBMISSION.md](docs/SUBMISSION.md).
 
 ## Who it is for and which screen does what
 
 | User | Their job | Screen |
 |---|---|---|
-| Growth lead | "Are we on track? What will we end at?" | **Overview**: visitors, registrations and identified people against the targets in force, the gap, the required daily pace to the deadline, target version history, projection (actual vs projected, with its assumptions), the events → people funnel with drop %, side buckets, and registration and spend trends. A phase badge shows pre-event / event days / post-event. |
-| Growth lead, campaign owners | "How is my channel doing? Where should money go?" | **Channels**: sortable per-campaign table (identified → visitors, show-up, cost per registration and visitor, spend share vs outcome share, momentum, SCALE/KEEP/FIX/STOP with reasons), persona view, share chart, budget-shift simulator. |
-| Growth lead, campaign owners | "Where are we losing people? What do we do this week?" | **Diagnose**: bottleneck strip, flags by severity with evidence, leaks (count, computed why, action, paged list of affected people), show-up signals, and **Create task** on every leak and flag. |
-| Everyone, including volunteers | "What's my task, and when is it due?" | **Manage**: tasks (owner, deadline, status, KPI and target, filters: mine / overdue / due in 7 days), campaigns (owner, dates, planned budget, status, notes), bets / experiments, and data edits with an edit log (undo, reset). |
-| Growth lead | "Change an assumption and see what moves" | **Settings**: expected show-up, walk-in share, windows, decision thresholds, simulator saturation per channel, persona mapping, Reset to defaults. |
-| Everyone | "Ask the data" | **Copilot** side panel on every screen: answers only from tool calls on the live data, shows its working, checks every number, proposes tasks you confirm. |
+| Growth lead | "Are we on track? Where do we lose people? What do we change?" | **Overview**: one verdict line, four tiles (visitors, registrations, spend vs budget, average cost per visitor), the funnel with Lost / % lost / Could gain, cost per visitor by campaign with the decision, and "Do this week" (before the fest) or "Fix for next edition" (after it). More detail (targets, projection, who the visitors are, trends, target history) is one collapsed line. |
+| Growth lead, campaign owners | "How is my channel doing? Where should money go?" | **Channels**: the verdict (decision counts), a cost-vs-turn-up chart with decision zones, the campaigns table (click a decision to apply it to the plan; Decisions | Plan toggle with Unallocated budget), share of spend vs visitors, the budget-shift simulator, a persona view. |
+| Growth lead, campaign owners | "Where are we losing people? What do we act on?" | **Diagnose**: the biggest win, where we lose people (one row per step), one ranked list of problems to act on (leaks and flags merged) with Create task, and what predicts turning up. |
+| Everyone, including volunteers | "What's my task, is it working, and when is it due?" | **Manage**: tasks (one line each, grouped by status, a status circle; a drawer with the live KPI baseline → now → target, evidence and history; list or board), campaigns, bets (import from CSV/JSON), the decision log (result so far, undo), data edits; the "You" picker. |
+| Growth lead | "Change an assumption and see what moves" | **Settings**: five rows (capacity, expected turn-up, walk-ins, the cost rule, the Fix floor) and Advanced. |
+| Everyone | "Ask the data" | **Copilot** on every screen, and an **Ask** button on every data card: answers only from tool calls on the live data, checks every number, proposes tasks you confirm, previews decisions. |
 
-Every number on screen carries a marker: **D** = computed from the data (with your edits, as of the selected date), **A** = an assumption or plan.
+Numbers come from the data (hover any number for its source). Only values that rest on an editable assumption carry the small **est.** marker.
 
 ## Architecture
 
@@ -63,9 +66,9 @@ flowchart LR
   subgraph Browser
     UI[React screens] --> ENG[Engine<br/>pure TypeScript]
     COP[Copilot panel] --> LOOP[Tool loop]
-    LOOP --> TOOLS[12 tools] --> ENG
+    LOOP --> TOOLS[14 tools] --> ENG
     ENG --> DS[(Dataset<br/>original JSON or uploaded .xlsx<br/>+ edit overlay)]
-    UI --> STORE[(Workspace document<br/>tasks, bets, edits, settings, chat)]
+    UI --> STORE[(Workspace document<br/>tasks, bets, decisions, edits, settings)]
   end
   LOOP -- history + tool results --> API[/api/chat<br/>Vercel function/]
   API -- system prompt + tools --> GEM[Google Gemini<br/>function calling]
@@ -74,7 +77,8 @@ flowchart LR
   DS -. uploads .-> IDB[(IndexedDB)]
 ```
 
-- **Engine** (`app/src/engine/`): cleaning, snapshot metrics, funnel, decisions, leaks, signals, simulator, bets. All pure functions of (dataset, edits, as-of date, assumptions). No numbers from the data live in code.
+- **Engine** (`app/src/engine/`): cleaning, snapshot metrics, funnel, decisions, leaks, signals, simulator, bets and their import, task KPI progress (`taskKpi.ts`), decisions applied to the plan (`decisions.ts`), plain action titles (`plain.ts`). All pure functions of (dataset, edits, as-of date, assumptions). No numbers from the data live in code.
+- **Presentation** (`app/src/ui/`): computed verdicts and titles (`verdicts.ts`), the merged problems list (`problems.ts`), this-week / next-edition actions (`actions.ts`), fitted chart axes (`chartAxes.ts`), the glossary, and the layout kit (Card with an "i" tooltip and Ask button, ActionRow, RowMenu, Drawer).
 - **Data**: the original attendee workbook ships as `app/public/data/source.json`. **Upload .xlsx** parses any attendee-format workbook in the browser (SheetJS CE 0.20.3 from the vendor CDN) and validates it against the Field guide. Errors block the file entirely; warnings are shown. Uploads stay in this browser's IndexedDB. **Download data (.xlsx)** exports the active dataset with every data edit applied, in exactly the upload format (same sheets and columns, plus Read me and Field guide), so it can be changed in Excel and uploaded again. Export → import gives the identical snapshot on both datasets (tested).
 - **Edits** are an overlay (`engine/edits.ts`): the source is never modified, and every edit is logged with who, when and before → after, with undo per edit.
 - **Saving**: one JSON document per team (`supabase/schema.sql`). It saves to Supabase when `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set, otherwise to localStorage. The status pill shows Saved / Saving / Offline (this browser only).
@@ -188,46 +192,47 @@ The browser check runs every screen on both datasets (see Testing).
   - `simulate_reallocation` (labelled an assumption);
   - `query` (safe aggregates; row mode drops names) and `calculate`;
   - `get_schema` (includes what the data does **not** contain, generated from the real columns);
-  - `list_tasks`, `list_bets`;
-  - `propose_task`, which **creates nothing**.
+  - `list_tasks` (with live KPI progress), `list_bets`, `list_decisions` (decision log with result so far);
+  - `propose_task` and `propose_decision`, which **change nothing** (the person confirms / applies).
 - **Loop:** browser → `/api/chat` (history + tool results) → Gemini returns text or function calls → the browser runs them → repeat, capped at 4 model calls (the last answers with tools off). Before the first call the app pre-fetches the tools the question obviously needs, so most questions take one call. Thought signatures are passed back unchanged.
 - **Grounding check (client side):** every number in an answer is matched against that turn's tool results, tolerating rounding, %, ₹, lakh/crore and ×. The answer shows **✓ Numbers checked** or "⚠ N number(s) couldn't be checked", and a collapsed **Sources** toggle lists the tools in plain words, the model, and the raw tool calls and results.
 - **Execution with confirmation:** `propose_task` shows an editable card. Only **Yes** creates the task, as `created_by: ai`, and the activity log records who confirmed it. Seeded example tasks are `created_by: seed` and labelled Sample.
+- **Section-aware Ask:** every data card (and campaign, problem and bet rows) has an Ask button. It opens the copilot with an "About: …" chip and up to three computed suggestions; nothing is sent until the person picks one or types. The About line (section id, entity ids, as-of date) travels with the question and stays in the history, the section's tools are pre-fetched, and the answer shows the chip; New chat clears it.
 - **Follow-ups** use the conversation history. **Conversations stay in each browser** (localStorage, per dataset); they are never written to the shared Supabase workspace (an older shared row's conversation is dropped on load). **Starter questions** are generated from the current diagnosis.
 - **No key, no answers:** without `GEMINI_API_KEY` the panel says "Copilot not configured", with setup steps. It never shows canned replies.
 - **Overload handling:** when Google returns 503 "high demand", 429, other 5xx errors or a timeout, the server retries up to 3 times per model with exponential backoff and jitter (≈1 s, 2 s, 4 s), inside a 25 s budget (the function is capped at 60 s; Vercel Hobby allows 300 s). It then falls back to `GEMINI_FALLBACK_MODELS` (default `gemini-3.8-flash,gemini-3.6-flash`, both labelled Stable by Google). A 429 "quota exceeded" moves to the next model at once. A 400 is never retried. The panel shows "The AI model is busy — retrying…" while it retries once more, then a friendly message with **Retry**, never raw JSON (that goes under "show working"). Each answer shows which model replied.
 - **Quota protection:** 6 questions per 10 minutes per browser ("To save the free AI quota for everyone, wait N s"), an answer cache for identical questions on identical data (marked "(cached answer)", cleared when the data changes), and a plain "today's free AI quota is used up" message pointing to the dashboard and [docs/DEMO.md](docs/DEMO.md).
-- **Evaluation:** [docs/copilot-evals.json](docs/copilot-evals.json) holds 30 questions: lookups, calculations, comparisons, diagnosis, recommendations, after-edit, follow-ups, cannot-answer and execution. Expected numbers are **not stored**: each names a tool and path, and the engine computes the value at run time. `cd app && npm run eval` runs them against the live model and writes `docs/eval-report.md`.
+- **Evaluation:** [docs/copilot-evals.json](docs/copilot-evals.json) holds 32 questions (30 + two task-progress cases): lookups, calculations, comparisons, diagnosis, recommendations, after-edit, follow-ups, cannot-answer and execution. Expected numbers are **not stored**: each names a tool and path, and the engine computes the value at run time. `cd app && npm run eval` runs them against the live model and writes `docs/eval-report.md`.
 
 ## Testing
 
-`cd app && npm test` runs offline (no network, no keys): **354 tests**.
+`cd app && npm test` runs offline (no network, no keys): **400 tests** in 31 files.
 
-| File | Tests | What |
+| Area | Files (tests) | What |
 |---|---|---|
-| `engine/__tests__/engine.test.ts` | 14 | original regression pins (2025) |
-| `engine/__tests__/import.test.ts` | 16 | xlsx import = source.json cell for cell; every validation error/warning path |
-| `engine/__tests__/fuzz.test.ts` | 33 | 30 perturbed variants of both datasets (dropped rows, deleted campaign, no-spend campaign, refunds, zero budget, no targets, all cancelled, no check-ins, one-day event, dates +1 year, conflicting duplicate IDs, random nulls): nothing throws, no NaN/Infinity anywhere (engine + every tool), funnel invariants hold; scanner self-test; writes the odd-but-valid upload |
-| `engine/__tests__/upload-messages.test.ts` | 7 | every upload problem names the sheet and column and says how to fix it |
-| `engine/__tests__/export.test.ts` | 7 | Download data (.xlsx) → re-import = identical snapshot on every replay date, with and without edits, both datasets |
-| `engine/__tests__/capacity-budget.test.ts` | 11 | venue capacity assumption (unset = unchanged; caps the pre-event projection; binds / does not bind on the peak day; copilot), budget edit → pacing, flags, copilot |
-| `engine/__tests__/generated.test.ts` | 14 | TS engine vs independent Python reference (296 values), adaptability, no 2025 leftovers |
-| `engine/__tests__/edge.test.ts` | 40 | pre-event, zero spend, single/no target, empty optional sheet, division audit, regressions for every bug fixed |
-| `engine/__tests__/funnel.test.ts` | 17 | nested funnel + side-bucket invariants on both datasets; 2025 pins incl. decisions |
-| `engine/__tests__/overview.test.ts` | 20 | targets/pace, deadline split (walk-ins), pre-event projected visitors and "not yet" stages, version history (no leakage), funnel steps, personas, shares |
-| `engine/__tests__/diagnosis.test.ts` | 13 | bottleneck ranked by recoverable visitors (formula, threshold, pre-event steps), leak people lists, insight → task drafts |
-| `engine/__tests__/qa-fixes.test.ts` | 10 | Sample tasks before the event with owners spread, workspace upgrade, untestable signals, Channels default order (both datasets) |
-| `engine/__tests__/settings-bets.test.ts` | 8 | assumption validation, bets KPIs on both datasets, suggestions |
-| `state/__tests__/sync.test.ts` | 13 | Supabase fallback (network, 5xx, timeout, malformed row — never overwritten), failed save kept locally, two tabs editing → both survive, deletions and resets not resurrected, merge rules |
-| `state/__tests__/manage.test.ts` | 20 | data edits flow into analytics, undo/reset, reload persistence, saving policy, API stub, Supabase URL normalisation (request URL checked) |
-| `copilot/__tests__/copilot.test.ts` | 39 | every tool on both datasets and after an edit, scripted-model loop (confirmation, round cap, errors, follow-ups), grounding, server validation + mocked Gemini call, cost labels, Identified by deadline |
-| `copilot/__tests__/retry.test.ts` | 16 | mocked SDK: 503 → success, 429 → success, quota 429 → next model at once, primary exhausted → fallback, all fail → friendly busy, 400 not retried, 404 skips model, time budget; client busy retry + messages |
-| `copilot/__tests__/quota.test.ts` | 8 | per-browser limit, answer cache (follow-ups keyed by context; errors and proposals never cached; cleared on data change), pre-fetch router (1 model call), calls per question before → after, "quota used up" message |
-| `copilot/__tests__/evals.test.ts` | 8 | eval set validity; every expectation resolves on both datasets; scoring |
+| Engine numbers | engine (14), funnel (17), overview (20), diagnosis (13), noshow (10), generated (14), edge (40), capacity-budget (11) | 2025 pins, nested funnel and side buckets, targets and pace, could-gain ranking, leaks, TS vs an independent Python reference (296 values), pre-event, zero spend, division audit, regressions |
+| Robustness | fuzz (33), import (16), upload-messages (7), export (7) | 30 perturbed datasets with no NaN anywhere (engine, verdicts ≤ 25 words, every tool); xlsx import = source cell for cell; plain upload messages; download → upload = identical |
+| Plan and tasks | decisions (10), taskKpi (6), qa-fixes (10), settings-bets (8), betsImport (4) | apply Stop / Fix / Invest more / Keep, exact undo, plan never over budget, data untouched; task KPI baseline → now moved by a data edit; sample tasks; bets KPIs; bets import per-row errors |
+| Presentation | verdicts (9), problems (11), actions (8), chartAxes (4), listFormat (1) | computed verdicts on every dataset and date, leaks + flags merged and ranked like the funnel, plain action titles ≤ 60 chars, fitted axes |
+| Saving | sync (19), manage (20) | Supabase fallback and three-way merge (tasks, bets, decisions), no write on open, edits → analytics, undo / reset |
+| Copilot | copilot (41), ask (8), retry (16), quota (8), evals (8), why (4), help (3) | every tool on both datasets, scripted-model loop, grounding, section-aware Ask (suggestions on 3 datasets, About in the payload, 1.00 vs 2.36 calls), retries and fallbacks, quota, eval set validity |
 
-**Browser check** (`app/scripts/browser-check.mjs`, Playwright + Chromium, against the production build): **159 checks** across every screen on the original **and** the uploaded 2026 dataset, plus the full demo workflow with a test-only scripted model. All pass. Screenshots are in `docs/screenshots/`.
+**Browser check** (`app/scripts/browser-check.mjs`, Playwright + Chromium, against the production build): **211 checks** across every screen on the original data, the uploaded 2026 dataset and an odd-but-valid file, plus the copilot workflow with a test-only scripted model, section-aware Ask on every card (0 model calls on click), task drawer edits and status cycling that persist after a reload, the task KPI moved by a data edit, apply Stop → undo, the bets import, the clutter budget (no subtitles, ≤ 8-word titles, one button + ⋯ per row) and an alignment audit at 1280 / 1440 / 1920 px. All pass.
 
 Other gates at every checkpoint: `tsc` (app, tests, api, evals), `oxlint`, `npm run build`, and a secret scan before every commit.
+
+## Screenshots
+
+Taken by the browser check from the production build (original data unless noted); the clutter-budget review shots are in [docs/review/](docs/review/).
+
+| | |
+|---|---|
+| Overview ![Overview](docs/screenshots/01-overview-2025.png) | Channels ![Channels](docs/screenshots/02-channels-2025.png) |
+| Diagnose ![Diagnose](docs/screenshots/02b-diagnose-2025.png) | Before the fest ![Before the fest](docs/screenshots/03-overview-2025-pre-event.png) |
+| Manage → Tasks ![Tasks](docs/screenshots/08-manage-tasks.png) | Task KPI baseline → now ![Task KPI](docs/screenshots/18-task-kpi-progress.png) |
+| Apply a decision ![Apply Stop](docs/screenshots/19-apply-stop.png) | Ask about a card ![Ask](docs/screenshots/16-ask-chip-channels.png) |
+| Copilot answer with sources ![Copilot](docs/screenshots/13-copilot-demo.png) | Uploaded 2026 data ![2026](docs/screenshots/06-overview-2026.png) |
+| Bets ![Bets](docs/screenshots/10-manage-bets.png) | Upload validator ![Upload](docs/screenshots/04-upload-dialog.png) |
 
 ## Run it locally
 

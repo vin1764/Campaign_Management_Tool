@@ -184,7 +184,7 @@ function CostScatter({ st, rec }: { st: AppState; rec: Map<string, Recommendatio
     // left to right in 40 px columns, top first within a column: labels keep the bubbles' vertical order (no X)
     for (const p of [...plotted].sort((a, b) => Math.floor(X(a.x) / 40) - Math.floor(X(b.x) / 40) || Y(a.y) - Y(b.y) || b.z - a.z)) {
       const cx = X(p.x), cy = Y(p.y), r = radius(p.z), w = p.name.length * 6.2 + 4, h = 13;
-      const nearLine: [number, number][] = line != null && Math.abs(line - cx) < w ? ([4, -12, 20] as const).map(d => [line + Math.sign(line - cx || 1) * (w / 2 + 6) - cx, d] as [number, number]) : [];
+      const nearLine: [number, number][] = line != null && Math.abs(line - cx) < w ? ([4, -12, 20, -26, 34, 48] as const).map(d => [line + Math.sign(line - cx || 1) * (w / 2 + 6) - cx, d] as [number, number]) : [];
       const tries: [number, number][] = [[0, -r - 6], [0, r + 13], [r + 4 + w / 2, 4], [-r - 4 - w / 2, 4], ...nearLine, [0, -r - 20], [0, r + 27], [r + 4 + w / 2, -12], [-r - 4 - w / 2, 18],
         [r + 8 + w / 2, -26], [-r - 8 - w / 2, 30], [0, -r - 34], [0, r + 41], [r + 10 + w / 2, 24], [-r - 10 - w / 2, -20], [r + 12 + w / 2, -40], [r + 12 + w / 2, 38],
         [r + 40 + w / 2, 4], [r + 40 + w / 2, -18], [r + 40 + w / 2, 26], [-r - 40 - w / 2, 4]];
@@ -219,7 +219,8 @@ function CostScatter({ st, rec }: { st: AppState; rec: Map<string, Recommendatio
     const ey = side ? cy + spot.dy - 4 : cy + spot.dy + (spot.dy < 0 ? 3 : -11);
     const len = Math.hypot(ex - cx, ey - cy) || 1;
     return <g>{spot.far && <line x1={cx + ((ex - cx) / len) * r} y1={cy + ((ey - cy) / len) * r} x2={ex} y2={ey} stroke="#8a96a5" strokeWidth={1} />}
-      <text x={cx + spot.dx} y={cy + spot.dy} textAnchor="middle" fontSize={11} fill={text === hover ? '#1c2430' : '#3b4656'} fontWeight={text === hover ? 600 : 400}>{text}</text></g>;
+      <text x={cx + spot.dx} y={cy + spot.dy} textAnchor="middle" fontSize={11} fill={text === hover ? '#1c2430' : '#3b4656'} fontWeight={text === hover ? 600 : 400}
+        stroke="#ffffff" strokeWidth={4} strokeLinejoin="round" paintOrder="stroke">{text}</text></g>;
   };
   const present = (['SCALE', 'KEEP', 'FIX', 'STOP'] as const).filter(k => plotted.some(p => p.decision === k));
   const info = `Each bubble is a campaign: ${xName.toLowerCase()} (across) vs ${yName.toLowerCase()} (up); bubble size = spend; colour = decision. `
@@ -357,7 +358,7 @@ function Simulator({ st }: { st: AppState }) {
       {result && !('error' in result) && <>
         {result.warning && <div className="msg info">{result.warning}</div>}
         <div className="sim-result" data-testid="sim-result">
-          <div>Visitors lost<b>{result.visitorsLost == null ? 'n/a' : <Signed v={-result.visitorsLost} />}</b></div>
+          <div>Visitors lost<b>{result.visitorsLost == null ? 'n/a' : <Num v={result.visitorsLost} kind="assumption" />}</b></div>
           <div>Visitors gained<b>{result.visitorsGained == null ? 'n/a' : <Num v={result.visitorsGained} kind="assumption" />}</b></div>
           <div>Net<b>{result.net == null || result.visitorsGained == null || result.visitorsLost == null ? 'n/a' : <Signed v={result.visitorsGained - result.visitorsLost} />}</b></div>
         </div>

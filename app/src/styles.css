@@ -589,3 +589,4 @@ button.decision.apply-pill:hover { filter: brightness(.95); text-decoration: und
 .plan-total td { border-top: 2px solid var(--line-strong); }
 .lrow.undone { opacity: .55; }
 .lrow .lt .decision { margin-right: 4px; }
+.btn.ask-btn[data-testid="row-ask"] { margin-left: 8px; }
