@@ -41,6 +41,15 @@ export interface Elasticity {
   byChannelSource: string;
 }
 
+/** A target audience group. Campaigns join a persona through their CHANNEL id (as written in the Campaigns sheet). */
+export interface Persona {
+  name: string;
+  /** channel ids that belong to this persona; channels not listed anywhere show as "Unmapped" (never dropped) */
+  channels: string[];
+  /** this persona is the walk-ins (verified visitors with no registration and first touch walk_in) */
+  walkIns?: boolean;
+}
+
 export interface Assumptions {
   /** share of registered people expected to turn up; used ONLY before any check-ins exist */
   expectedShowRate: number;
@@ -61,6 +70,9 @@ export interface Assumptions {
   thresholds: Thresholds;
   /** budget simulator: outcome ∝ spend^(1/(1+e)); larger e = faster saturation */
   elasticity: Elasticity;
+  /** audience personas (strategy deck) mapped onto channel ids */
+  personas: Persona[];
+  personaSource: string;
 }
 
 export const DEFAULT_ASSUMPTIONS: Assumptions = {
@@ -92,6 +104,14 @@ export const DEFAULT_ASSUMPTIONS: Assumptions = {
     byChannel: { paid_social: 0.5, creators: 0.5 },
     byChannelSource: 'assumption (Slide 1)',
   },
+  personas: [
+    { name: 'Crew', channels: ['college_partners', 'community'] },
+    { name: 'Plus-ones', channels: ['referrals', 'ambassadors'] },
+    { name: 'Seekers', channels: ['organic'] },
+    { name: 'Scrollers', channels: ['paid_social', 'creators'] },
+    { name: 'Drop-ins', channels: [], walkIns: true },
+  ],
+  personaSource: 'assumption (Slide 1)',
 };
 
 export interface AssumptionMeta { key: string; label: string; unit: 'share' | 'days' | 'people' | 'pp' | 'ratio' | 'list' | 'map'; why: string }
@@ -118,6 +138,7 @@ export const ASSUMPTION_META: AssumptionMeta[] = [
   { key: 'thresholds.minIdentifiedForFlag', label: 'Min identified people for a conversion flag', unit: 'people', why: 'Avoid flagging tiny campaigns.' },
   { key: 'thresholds.minPrevRegsForMomentumFlag', label: 'Min registrations for a momentum flag', unit: 'people', why: 'Avoid flagging tiny campaigns.' },
   { key: 'elasticity.default', label: 'Saturation (e) for any channel without its own value', unit: 'ratio', why: 'Simulator assumption; not measured from the data.' },
+  { key: 'personas', label: 'Persona ↔ channel mapping', unit: 'map', why: 'assumption (Slide 1): which audience each channel mainly reaches. Unlisted channels show as Unmapped.' },
   { key: 'elasticity.byChannel', label: 'Saturation (e) per channel', unit: 'map', why: 'assumption (Slide 1): bought media saturates faster. Editable; unknown channels use the default.' },
 ];
 
@@ -130,6 +151,8 @@ export function withDefaults(a?: Partial<Assumptions> | null): Assumptions {
     thresholds: { ...d.thresholds, ...(a?.thresholds || {}) },
     elasticity: { default: a?.elasticity?.default ?? d.elasticity.default, byChannel: { ...(a?.elasticity?.byChannel ?? d.elasticity.byChannel) },
       byChannelSource: a?.elasticity?.byChannelSource ?? d.elasticity.byChannelSource },
+    personas: (a?.personas ?? d.personas).map(p => ({ ...p, channels: [...p.channels] })),
+    personaSource: a?.personaSource ?? d.personaSource,
   };
 }
 

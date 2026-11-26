@@ -27,6 +27,10 @@ export interface CampaignMetrics {
   emailOpenRate: number | null; emailClickRate: number | null;
   regsLast7: number; regsPrev7: number; momentum: number | null;
   spendShare: number | null; visitorShare: number | null;
+  /** share of all campaign-attributed registrations (used before the event, when there are no visitors yet) */
+  regShare: number | null;
+  /** share of all campaign-attributed identified people */
+  identifiedShare: number | null;
 }
 
 /** Strictly nested from "confirmed" down: reachedGate and admitted only count people CONFIRMED at the date. */
@@ -285,11 +289,14 @@ export function snapshot(ds: Dataset, asOf: string, assumptions: Partial<Assumpt
       emailSent, emailOpened, emailClicked, optedOut: distinct('opted_out'), questions: distinct('event_question_submitted'), brochures: distinct('brochure_download'),
       emailOpenRate: div(emailOpened, emailSent), emailClickRate: div(emailClicked, emailSent),
       regsLast7, regsPrev7, momentum: regsPrev7 > 0 ? regsLast7 / regsPrev7 - 1 : null,
-      spendShare: cSpend >= 0 ? div(cSpend, totalSpend) : null, visitorShare: null,
+      spendShare: cSpend >= 0 ? div(cSpend, totalSpend) : null, visitorShare: null, regShare: null, identifiedShare: null,
     } as CampaignMetrics;
   });
   const attributedVisitors = campaigns.reduce((a, cm) => a + cm.visitors, 0);
-  campaigns.forEach(cm => { cm.visitorShare = div(cm.visitors, attributedVisitors); });
+  const attributedRegs = campaigns.reduce((a, cm) => a + cm.registered, 0), attributedIdentified = campaigns.reduce((a, cm) => a + cm.identified, 0);
+  campaigns.forEach(cm => {
+    cm.visitorShare = div(cm.visitors, attributedVisitors); cm.regShare = div(cm.registered, attributedRegs); cm.identifiedShare = div(cm.identified, attributedIdentified);
+  });
   // decision benchmarks: net spend of campaigns with spend > 0 ÷ outcomes ATTRIBUTED to those campaigns.
   // Walk-ins, other unattributed outcomes and zero-spend campaigns are outside both numerator and denominator.
   const paid = campaigns.filter(cm => cm.spend > 0);

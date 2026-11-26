@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Manage } from './pages/Manage';
-import { Overview, Placeholder } from './pages/Overview';
+import { Channels } from './pages/Channels';
+import { Overview } from './pages/Overview';
+import { Placeholder } from './pages/Placeholder';
 import { useApp } from './state/useApp';
 import { CopilotPanel, Nav, TopBar } from './ui/Shell';
 import { PAGES, type Page } from './ui/nav';
@@ -26,7 +28,7 @@ export default function App() {
         <Nav page={page} go={go} />
         <main>
           {page === 'overview' && <Overview st={st} />}
-          {page === 'channels' && <Placeholder title="Channels" what="Next step: per-campaign metrics with SCALE / KEEP / FIX / STOP and reasons, plus the budget-shift simulator." />}
+          {page === 'channels' && <Channels st={st} />}
           {page === 'diagnose' && <Placeholder title="Diagnose" what="Next step: funnel leaks with people lists, and which pre-event signals predict show-up." />}
           {page === 'manage' && <Manage st={st} actions={actions} />}
         </main>

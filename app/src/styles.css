@@ -140,3 +140,33 @@ table.grid tr:hover td { background: #fafbfc; }
 .issue { padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
 .issue .where { font-weight: 600; }
 .loading { display: grid; place-items: center; height: 100vh; color: var(--muted); }
+
+/* ---------- M1: overview / channels ---------- */
+.phase { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 3px 8px; border-radius: 4px; }
+.phase.pre-event { background: var(--accent-soft); color: var(--accent); }
+.phase.event-days { background: var(--warn-soft); color: var(--warn); }
+.phase.post-event { background: #eef0f3; color: var(--muted); }
+.status { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 4px; }
+.status.met, .status.on-track { background: var(--good-soft); color: var(--good); }
+.status.behind, .status.missed { background: var(--bad-soft); color: var(--bad); }
+.status.no-target { background: #eef0f3; color: var(--muted); }
+.kpi .line { font-size: 12px; color: var(--muted); margin-top: 3px; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 14px; }
+.grid2e { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+@media (max-width: 1100px) { .grid2, .grid2e { grid-template-columns: 1fr; } }
+.chart { width: 100%; height: 260px; }
+.unit-tag { font-size: 10px; color: var(--faint); border: 1px dashed var(--line-strong); border-radius: 3px; padding: 0 4px; margin-left: 4px; }
+.decision { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 4px; letter-spacing: .03em; }
+.decision.SCALE { background: var(--good-soft); color: var(--good); }
+.decision.KEEP { background: #eef0f3; color: var(--muted); }
+.decision.FIX { background: var(--warn-soft); color: var(--warn); }
+.decision.STOP { background: var(--bad-soft); color: var(--bad); }
+th.sortable { cursor: pointer; user-select: none; }
+th.sortable:hover { color: var(--text); }
+tr.expand td { background: #fafbfc; font-size: 12px; color: var(--muted); }
+.seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 6px; overflow: hidden; }
+.seg button { border: 0; background: #fff; padding: 4px 10px; cursor: pointer; }
+.seg button.on { background: var(--accent); color: #fff; }
+.sim-result { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 10px 0; }
+.sim-result div { background: #fafbfc; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+.sim-result b { font-size: 18px; display: block; }
