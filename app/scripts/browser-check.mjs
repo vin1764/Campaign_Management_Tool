@@ -223,6 +223,9 @@ check('uploaded dataset survives a reload (IndexedDB)', (await badge()).includes
 await page.getByRole('button', { name: 'Reset to original' }).click();
 await page.waitForFunction(() => document.querySelector('[data-testid="dataset-badge"]')?.textContent?.includes('Original dataset'));
 check('Reset to original restores 2,050', (await kpi('kpi-visitors')) === 2050);
+await go('manage/tasks', '[data-testid="tasks-table"]');
+check('Reset to original also resets the workspace (tasks people created are gone, Sample tasks back)', (await page.locator('[data-testid="tasks-table"] .badge.user').count()) === 0 && (await page.locator('[data-testid="tasks-table"] .badge.seed').count()) > 0 && !(await badge()).includes('edit'));
+await go('overview', '[data-testid="kpi-visitors"]');
 
 // ---- data edits: cancel a confirmed registration, remove that visitor's only admission
 await go('manage/edits', '[data-testid="edit-status"]');

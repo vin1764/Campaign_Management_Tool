@@ -206,7 +206,7 @@ describe('saving policy (bug: a change made < 400 ms before a reload was lost)',
     expect(sv.pending()).toBe(true);
     sv.flush();
     expect(saved).toEqual(['2', '3']);
-    expect(backup.saved).toEqual(['3']); // also kept in this browser
+    expect(backup.saved).toEqual(['1', '2', '3']); // every change is kept in this browser at once (never lost)
     vi.advanceTimersByTime(1000);
     expect(saved).toEqual(['2', '3']); // no double write
     vi.useRealTimers();

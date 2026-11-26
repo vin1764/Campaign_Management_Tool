@@ -1,3 +1,4 @@
+import { resetMessage } from './messages';
 import { useRef, useState } from 'react';
 import { addDays } from '../engine/data';
 import type { Issue } from '../engine/validate';
@@ -44,7 +45,7 @@ export function TopBar({ st, actions, onCopilot, copilotOpen }: { st: AppState; 
         </span>
         <input ref={file} type="file" accept=".xlsx" hidden onChange={e => onFile(e.target.files?.[0])} data-testid="upload-input" />
         <button className="btn" onClick={() => file.current?.click()} disabled={!!busy}>Upload .xlsx</button>
-        {active.kind === 'upload' && <button className="btn" onClick={() => { if (confirm('Switch back to the original dataset? The uploaded file is removed from this browser; its workspace (tasks, edits) is kept in case you upload it again.')) actions.resetToOriginal(); }}>Reset to original</button>}
+        <button className="btn" data-testid="reset-original" onClick={() => { if (confirm(resetMessage(st.shared, active.kind === 'upload'))) actions.resetToOriginal(); }}>Reset to original</button>
       </div>
 
       <span className="spacer" />
@@ -54,8 +55,8 @@ export function TopBar({ st, actions, onCopilot, copilotOpen }: { st: AppState; 
           {peopleNames(st).map(n => <option key={n}>{n}</option>)}
         </select>
       </div>
-      <span className={`pill ${save.state}`} title={save.error ?? (save.state === 'local' ? 'No Supabase keys configured: saved in this browser only.' : '')} data-testid="save-status">
-        {save.state === 'saving' ? 'Saving…' : save.state === 'saved' ? 'Saved' : save.state === 'local' ? 'Offline (this browser only)' : save.state === 'error' ? 'Save failed — kept in this browser' : '…'}
+      <span className={`pill ${save.state}`} title={save.error ? `Shared save unavailable: ${save.error}. Your changes are kept in this browser.` : (save.state === 'local' ? 'No Supabase keys configured: saved in this browser only.' : '')} data-testid="save-status">
+        {save.state === 'saving' ? 'Saving…' : save.state === 'saved' ? 'Saved' : save.state === 'local' ? (save.label || 'Offline (this browser only)') : save.state === 'error' ? save.label : '…'}
       </span>
       <button className="btn" onClick={onCopilot} aria-pressed={copilotOpen}>{copilotOpen ? 'Hide Copilot' : 'Copilot'}</button>
 
@@ -110,3 +111,4 @@ export function Nav({ page, go }: { page: Page; go: (p: Page) => void }) {
     </nav>
   );
 }
+

@@ -2,11 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { buildDataset, istDate, type Dataset, type Edit, type SourcePack } from '../engine/data';
 import { snapshot, type Snapshot } from '../engine/metrics';
 import type { ImportResult } from '../engine/importXlsx';
-import type { Workspace } from '../engine/workspace';
+import { seedWorkspace, type Workspace } from '../engine/workspace';
 import { emptyDoc, ensureWorkspace, ORIGINAL_KEY, updateSettings, updateWorkspace, type AppDoc } from './appDoc';
 import { deleteUpload, fileKey, getUpload, putUpload } from './datasetDb';
 import { makeSaver, type Saver } from './saver';
-import { localStore, pickStore, type DocStore, type SaveState } from './storage';
+import { openStore, SHARED_DOWN_LABEL, type DocStore, type SaveState } from './storage';
 
 export interface ActiveDataset { key: string; kind: 'original' | 'upload'; fileName?: string; uploadedAt?: string; pack: SourcePack }
 export interface PendingUpload { fileName: string; bytes: ArrayBuffer; result: ImportResult }
@@ -15,6 +15,8 @@ export interface AppState {
   active: ActiveDataset; doc: AppDoc; ws: Workspace; ds: Dataset; s: Snapshot;
   asOf: string; range: { min: string; max: string }; me: string;
   save: { state: SaveState; label: string; error?: string };
+  /** true when saving to the shared (Supabase) workspace */
+  shared: boolean;
 }
 
 const dateRange = (ds: Dataset) => {
@@ -35,6 +37,7 @@ export function useApp() {
   const [active, setActive] = useState<ActiveDataset | null>(null);
   const [doc, setDoc] = useState<AppDoc | null>(null);
   const [save, setSave] = useState<AppState['save']>({ state: 'idle', label: '' });
+  const [shared, setShared] = useState(false);
   const store = useRef<DocStore | null>(null);
   const original = useRef<SourcePack | null>(null);
   const loaded = useRef(false);
@@ -43,15 +46,11 @@ export function useApp() {
   useEffect(() => {
     (async () => {
       try {
-        let st: DocStore;
-        try { st = await pickStore(import.meta.env); } catch { st = localStore(); }
-        let d: AppDoc | null = null;
-        try { d = await st.load(); }
-        catch (e) {
-          setSave({ state: 'error', label: 'Save failed — kept in this browser', error: String((e as Error).message) });
-          st = localStore(); d = await st.load();
-        }
+        // Supabase if configured and healthy (5 s timeout); otherwise this browser's copy, never blocking
+        const { store: st, doc: d, notice } = await openStore(import.meta.env);
+        if (notice) setSave({ state: 'local', label: notice.label, error: notice.error });
         store.current = st;
+        setShared(st.kind === 'supabase');
         let up = null;
         try { up = await getUpload(); } catch { up = null; }
         const pack = up?.pack ?? (original.current = await fetchOriginal());
@@ -60,7 +59,7 @@ export function useApp() {
         const asOf0 = clamp(d?.settings.asOf[act.key], dateRange(ds0));
         setDoc(ensureWorkspace(d ?? emptyDoc(), act.key, ds0, asOf0));
         setActive(act);
-        setSave(s => (s.state === 'error' ? s : { state: st.kind === 'local' ? 'local' : 'saved', label: st.label }));
+        setSave(s => (s.error ? s : { state: st.kind === 'local' ? 'local' : 'saved', label: st.label }));
         setPhase('ready');
       } catch (e) {
         setFatal(String((e as Error).message ?? e)); setPhase('error');
@@ -70,12 +69,32 @@ export function useApp() {
 
   // ---- autosave the ONE document (immediately for localStorage, debounced for Supabase; flushed on page hide)
   const saver = useRef<Saver | null>(null);
+  const adopted = useRef<AppDoc | null>(null); // a document that came FROM the shared store: don't save it straight back
+  const docRef = useRef<AppDoc | null>(null);
+  useEffect(() => { docRef.current = doc; }, [doc]);
+  const adopt = useCallback((d: AppDoc) => { adopted.current = d; setDoc(d); }, []);
   useEffect(() => {
     if (!doc || !store.current) return;
-    if (!saver.current) saver.current = makeSaver(store.current, setSave);
-    if (!loaded.current) { loaded.current = true; store.current.save(doc).catch(() => {}); return; }
+    if (!saver.current) saver.current = makeSaver(store.current, setSave, 400, undefined, adopt);
+    if (!loaded.current) { loaded.current = true; saver.current.schedule(doc); return; }
+    if (doc === adopted.current) return;
     saver.current.schedule(doc);
-  }, [doc]);
+  }, [doc, adopt]);
+  // a second person's changes appear without a reload: refetch on window focus and every 20 s
+  useEffect(() => {
+    let busy = false;
+    const pull = async () => {
+      const st = store.current, cur = docRef.current;
+      if (busy || !st?.refresh || !cur || saver.current?.pending() || document.visibilityState === 'hidden') return;
+      busy = true;
+      try { const merged = await st.refresh(cur); if (merged) adopt(merged); }
+      catch (e) { setSave({ state: 'error', label: SHARED_DOWN_LABEL, error: String((e as Error).message ?? e) }); }
+      finally { busy = false; }
+    };
+    const t = setInterval(pull, 20_000);
+    addEventListener('focus', pull);
+    return () => { clearInterval(t); removeEventListener('focus', pull); };
+  }, [adopt]);
   useEffect(() => {
     const flush = () => saver.current?.flush();
     const onHide = () => { if (document.visibilityState === 'hidden') flush(); };
@@ -122,15 +141,18 @@ export function useApp() {
     setActive({ key, kind: 'upload', fileName: p.fileName, uploadedAt, pack: p.result.pack });
   }, []);
 
+  /** Back to the original dataset AND a fresh original workspace (no data edits, Sample tasks, default settings).
+   * With Supabase this is the shared workspace, so the button asks first and says it affects everyone. */
   const resetToOriginal = useCallback(async () => {
     await deleteUpload().catch(() => {});
     const pack = original.current ?? (original.current = await fetchOriginal());
     const ds0 = buildDataset(pack);
-    setDoc(d => (d ? ensureWorkspace(d, ORIGINAL_KEY, ds0, dateRange(ds0).max) : d));
+    const fresh = seedWorkspace(ds0, dateRange(ds0).max);
+    setDoc(d => (d ? { ...d, updated_at: new Date().toISOString(), workspaces: { ...d.workspaces, [ORIGINAL_KEY]: { ...fresh, activity: [...fresh.activity, { at: new Date().toISOString(), by: 'user', text: `Workspace reset to the original by ${d.settings.me}.` }] } }, settings: { ...d.settings, asOf: { ...d.settings.asOf, [ORIGINAL_KEY]: dateRange(ds0).max } } } : d));
     setActive({ key: ORIGINAL_KEY, kind: 'original', pack });
   }, []);
 
-  const state: AppState | null = active && doc && ws && ds && s ? { active, doc, ws, ds, s, asOf, range, me: doc.settings.me, save } : null;
+  const state: AppState | null = active && doc && ws && ds && s ? { active, doc, ws, ds, s, asOf, range, me: doc.settings.me, save, shared } : null;
   return { phase, fatal, state, actions: { mutateWs, setAsOf, setMe, applyEdit, undoEdit, resetEdits, readUpload, acceptUpload, resetToOriginal } };
 }
 

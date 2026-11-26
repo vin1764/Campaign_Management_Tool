@@ -13,3 +13,9 @@ Baseline before tonight: step 1 checkpoint `6b479d4` — 117 tests passing, buil
 | Live fix: busy model + cost labels | **done** | 204 · browser 90 / 90 | Server retry with backoff and jitter, model fallback, friendly busy message + Retry, "replied by <model>", labelled cost figures in the UI and the tools. |
 | Live QA fixes (grader walkthrough) | **done** | 225 / 225 · browser 106 / 106 | Walk-ins out of the funnel and the Identified goal (deadline split on the card and in `get_overview`); bottleneck ranked by recoverable visitors (+N, upper bounds, not additive; in `diagnose`); pre-event "not yet" stages, projected visitors vs goal, pre-event steps only; Sample tasks planned before the event with owners spread (older saves upgraded); untestable signals in one line; task descriptions clamped to 2 lines; Channels default order by decision severity then cost. Python reference in sync (by-deadline values compared). Decisions 33–40. |
 | STEP 7 live eval | **done** | 235 / 235 · browser 106 / 106 · eval 29 / 30 (q11 then 3 / 3) | Through the deployed app. Run 1: 7/29 (primary and first fallback out of free-tier daily quota, 20 requests/model/day; retries burned the budget). Fixes: quota 429 → next model at once; flash-lite primary; last round answers with tools off; `people_lost`, share denominators and cost vs benchmark in the tools; stricter arithmetic rules; scorer small-integer bug. Run 2: 23/30, run 3: 29/30. See `docs/eval-report.md`. |
+
+## Autonomous block (submission eve)
+
+| Milestone | Status | Tests | Notes |
+|---|---|---|---|
+| M1 Supabase hardening | **done** | 250 · browser 107 / 107 | Fallback (network, 5xx, timeout, malformed row) with the "shared save unavailable" label; 3-way item merge on save; refetch on focus / 20 s; shared reset with a who-is-affected confirm; URL normalisation (earlier). Mocked tests run the real supabase-js against a fake PostgREST. Decisions 49–52. |

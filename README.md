@@ -106,7 +106,7 @@ The browser check runs every screen on both datasets (see Testing).
 
 ## Testing
 
-`cd app && npm test` runs offline (no network, no keys): **237 tests**.
+`cd app && npm test` runs offline (no network, no keys): **250 tests**.
 
 | File | Tests | What |
 |---|---|---|
@@ -119,12 +119,13 @@ The browser check runs every screen on both datasets (see Testing).
 | `engine/__tests__/diagnosis.test.ts` | 13 | bottleneck ranked by recoverable visitors (formula, threshold, pre-event steps), leak people lists, insight → task drafts |
 | `engine/__tests__/qa-fixes.test.ts` | 10 | Sample tasks before the event with owners spread, workspace upgrade, untestable signals, Channels default order (both datasets) |
 | `engine/__tests__/settings-bets.test.ts` | 8 | assumption validation, bets KPIs on both datasets, suggestions |
+| `state/__tests__/sync.test.ts` | 13 | Supabase fallback (network, 5xx, timeout, malformed row — never overwritten), failed save kept locally, two tabs editing → both survive, deletions and resets not resurrected, merge rules |
 | `state/__tests__/manage.test.ts` | 20 | data edits flow into analytics, undo/reset, reload persistence, saving policy, API stub, Supabase URL normalisation (request URL checked) |
 | `copilot/__tests__/copilot.test.ts` | 39 | every tool on both datasets and after an edit, scripted-model loop (confirmation, round cap, errors, follow-ups), grounding, server validation + mocked Gemini call, cost labels, Identified by deadline |
 | `copilot/__tests__/retry.test.ts` | 16 | mocked SDK: 503 → success, 429 → success, quota 429 → next model at once, primary exhausted → fallback, all fail → friendly busy, 400 not retried, 404 skips model, time budget; client busy retry + messages |
 | `copilot/__tests__/evals.test.ts` | 8 | eval set validity; every expectation resolves on both datasets; scoring |
 
-**Browser check** (`app/scripts/browser-check.mjs`, Playwright + Chromium, against the production build): **106 checks** across every screen on the original **and** the uploaded 2026 dataset, plus the full demo workflow with a test-only scripted model. All pass. Screenshots are in `docs/screenshots/`.
+**Browser check** (`app/scripts/browser-check.mjs`, Playwright + Chromium, against the production build): **107 checks** across every screen on the original **and** the uploaded 2026 dataset, plus the full demo workflow with a test-only scripted model. All pass. Screenshots are in `docs/screenshots/`.
 
 Other gates at every checkpoint: `tsc` (app, tests, api, evals), `oxlint`, `npm run build`, and a secret scan before every commit.
 
@@ -162,8 +163,9 @@ To rebuild the verification fixtures (Python 3 with `pandas` and `openpyxl`), se
 
 ## Known limitations
 
-- **Supabase saving is untested.** Only the localStorage path has been exercised. The Supabase adapter compiles and is covered by type checks only.
-- **Last write wins.** The whole workspace is one row, so two people editing at the same moment can overwrite each other.
+- **Supabase: verified live by hand, otherwise mocks only.** On the deployed site the pill shows "Saved". The fallback, timeout, merge and refetch logic is tested against a fake PostgREST running the real supabase-js client; this build environment cannot reach supabase.co.
+- **Shared saving is a merge, not real-time.** Changes from someone else appear on window focus or within 20 s. Two saves at the same moment merge item by item (tasks, data edits, bets, campaign notes, copilot turns); if both change the *same* item, the later save wins for that item. Settings (assumptions) merge as one value. The check-then-write is not atomic, so two saves within the same few milliseconds can still lose one side's item.
+- **Fallback when Supabase is down.** If Supabase is unreachable, paused, slower than 5 s, returns an error or a malformed row, the app loads this browser's copy and the pill says "Offline (this browser only) — shared save unavailable". A malformed remote row is never overwritten. Every change is also written to this browser at once.
 - **Uploads are per browser.** An uploaded dataset lives in that browser's IndexedDB. Another browser sees the original dataset; the upload's workspace (tasks, edits) is saved and comes back if the same file is uploaded again.
 - **Open demo access.** With Supabase, the demo RLS policy lets anyone with the anon key read and write the workspace. Real use needs Supabase Auth.
 - **Live copilot not yet evaluated.** It has not been run against the real model in this environment (no key). `npm run eval` produces the report. Model wording varies; the grounding badge and "show working" make each answer checkable.
