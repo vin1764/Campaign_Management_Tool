@@ -1,0 +1,530 @@
+{
+  "version": 1,
+  "description": "Copilot evaluation set. Expected numbers are NOT stored: each expectation names a tool + path, and the engine computes the value on the evaluation dataset at run time (see app/src/copilot/evals.ts). Run: cd app && npm run eval (needs GEMINI_API_KEY).",
+  "cases": [
+    {
+      "id": "q01",
+      "category": "lookup",
+      "question": "How many verified visitors did we get?",
+      "as_of": "latest",
+      "expect_tools": [
+        "get_overview"
+      ],
+      "expect": [
+        {
+          "tool": "get_overview",
+          "path": "totals.verified_visitors"
+        }
+      ]
+    },
+    {
+      "id": "q02",
+      "category": "lookup",
+      "question": "How many people registered, and how many of them are confirmed?",
+      "as_of": "latest",
+      "expect_tools": [
+        "get_overview"
+      ],
+      "expect": [
+        {
+          "tool": "get_overview",
+          "path": "totals.registrations"
+        },
+        {
+          "tool": "get_overview",
+          "path": "totals.status_counts.confirmed"
+        }
+      ]
+    },
+    {
+      "id": "q03",
+      "category": "lookup",
+      "question": "What is our net marketing spend so far, against the budget?",
+      "as_of": "latest",
+      "expect_tools": [
+        "get_overview"
+      ],
+      "expect": [
+        {
+          "tool": "get_overview",
+          "path": "totals.net_spend_inr"
+        },
+        {
+          "tool": "get_overview",
+          "path": "totals.budget_inr"
+        }
+      ]
+    },
+    {
+      "id": "q05",
+      "category": "lookup",
+      "question": "How many walk-ins did we get?",
+      "as_of": "latest",
+      "expect_tools": [
+        "get_overview"
+      ],
+      "expect": [
+        {
+          "tool": "get_overview",
+          "path": "side_buckets.walkIns"
+        }
+      ]
+    },
+    {
+      "id": "q06",
+      "category": "calculation",
+      "question": "What is our overall cost per verified visitor, counting all visitors including walk-ins?",
+      "as_of": "latest",
+      "expect_tools": [
+        "get_overview"
+      ],
+      "expect": [
+        {
+          "tool": "get_overview",
+          "path": "totals.cost_per_verified_visitor_all_visitors_incl_walk_ins_inr"
+        }
+      ]
+    },
+    {
+      "id": "q07",
+      "category": "calculation",
+      "question": "By how many visitors did we miss (or beat) the visitor goal?",
+      "as_of": "latest",
+      "expect_tools": [
+        "get_overview"
+      ],
+      "expect": [
+        {
+          "tool": "get_overview",
+          "path": "target_progress[metric=visitors].gap"
+        }
+      ]
+    },
+    {
+      "id": "q08",
+      "category": "calculation",
+      "question": "What share of identified people went on to register?",
+      "as_of": "latest",
+      "expect_tools": [
+        "get_overview",
+        "calculate"
+      ],
+      "expect": [
+        {
+          "tool": "get_overview",
+          "path": "totals.identified_to_registered_rate"
+        }
+      ]
+    },
+    {
+      "id": "q09",
+      "category": "calculation",
+      "question": "Are we on track to hit the registration goal by the event? What daily pace do we need?",
+      "as_of": "pre-event",
+      "expect_tools": [
+        "get_overview"
+      ],
+      "expect": [
+        {
+          "tool": "get_overview",
+          "path": "target_progress[metric=registered].required_per_day"
+        }
+      ]
+    },
+    {
+      "id": "q10",
+      "category": "comparison",
+      "question": "Which campaign has the lowest show-up rate?",
+      "as_of": "latest",
+      "expect_tools": [
+        "get_campaigns"
+      ],
+      "expect": [
+        {
+          "tool": "get_campaigns",
+          "path": "campaigns[min:show_up_rate].name",
+          "kind": "text"
+        },
+        {
+          "tool": "get_campaigns",
+          "path": "campaigns[min:show_up_rate].show_up_rate"
+        }
+      ]
+    },
+    {
+      "id": "q11",
+      "category": "comparison",
+      "question": "Which campaign has the cheapest cost per verified visitor, and how does it compare with the benchmark used for decisions?",
+      "as_of": "latest",
+      "expect_tools": [
+        "get_campaigns"
+      ],
+      "expect": [
+        {
+          "tool": "get_campaigns",
+          "path": "campaigns[min:cost_per_verified_visitor_inr].cost_per_verified_visitor_inr"
+        },
+        {
+          "tool": "get_campaigns",
+          "path": "benchmark_for_decisions_campaign_visitors_only_inr"
+        }
+      ]
+    },
+    {
+      "id": "q12",
+      "category": "comparison",
+      "question": "For the campaign with the biggest spend, compare its share of spend with its share of verified visitors.",
+      "as_of": "latest",
+      "expect_tools": [
+        "get_campaigns"
+      ],
+      "expect": [
+        {
+          "tool": "get_campaigns",
+          "path": "campaigns[max:net_spend_inr].spend_share"
+        },
+        {
+          "tool": "get_campaigns",
+          "path": "campaigns[max:net_spend_inr].visitor_share"
+        }
+      ]
+    },
+    {
+      "id": "q13",
+      "category": "comparison",
+      "question": "How many verified visitors came on the first event day?",
+      "as_of": "latest",
+      "expect_tools": [
+        "get_overview",
+        "query"
+      ],
+      "expect": [
+        {
+          "tool": "get_overview",
+          "path": "totals.visitors_by_event_day[0].visitors"
+        }
+      ]
+    },
+    {
+      "id": "q14",
+      "category": "diagnosis",
+      "question": "Which funnel step should we fix first, and how many visitors could it recover?",
+      "as_of": "latest",
+      "expect_tools": [
+        "diagnose"
+      ],
+      "expect": [
+        {
+          "tool": "diagnose",
+          "path": "bottleneck[top=true].recoverable_visitors"
+        }
+      ]
+    },
+    {
+      "id": "q15",
+      "category": "diagnosis",
+      "question": "Why is show-up low for the worst campaign, and what should change?",
+      "as_of": "latest",
+      "expect_tools": [
+        "get_campaigns",
+        "diagnose",
+        "get_signal_lifts"
+      ],
+      "expect": [
+        {
+          "tool": "get_campaigns",
+          "path": "campaigns[min:show_up_rate].show_up_rate"
+        },
+        {
+          "tool": "diagnose",
+          "path": "bottleneck[step=Confirmed → Came].people_lost"
+        }
+      ],
+      "expect_why": {
+        "stage": "show-up"
+      },
+      "notes": "Two parts: correlates (confirmed → gate drop, signals, the campaign) and what the data cannot establish (no no-show reason field, via get_schema) + Assumption + how to test. Show-up stage first."
+    },
+    {
+      "id": "q16",
+      "category": "diagnosis",
+      "question": "Where are we losing the most people right now?",
+      "as_of": "latest",
+      "expect_tools": [
+        "diagnose",
+        "get_leaks"
+      ],
+      "expect": [
+        {
+          "tool": "diagnose",
+          "path": "bottleneck[max:people_lost].people_lost"
+        }
+      ],
+      "note": "Most people lost = the funnel step with the largest people_lost (not recoverable visitors, not one leak)."
+    },
+    {
+      "id": "q17",
+      "category": "diagnosis",
+      "question": "Which pre-event signals actually predict show-up?",
+      "as_of": "latest",
+      "expect_tools": [
+        "get_signal_lifts"
+      ],
+      "expect": [
+        {
+          "tool": "get_signal_lifts",
+          "path": "signals[max:lift_pp].lift_pp"
+        }
+      ]
+    },
+    {
+      "id": "q18",
+      "category": "diagnosis",
+      "question": "What happened to people who were on the waitlist?",
+      "as_of": "latest",
+      "expect_tools": [
+        "get_leaks",
+        "query"
+      ],
+      "expect": [
+        {
+          "tool": "get_leaks",
+          "path": "leaks[key=waitlist_stuck].count"
+        }
+      ]
+    },
+    {
+      "id": "q19",
+      "category": "recommendation",
+      "question": "Which campaign should we stop or cut, and why?",
+      "as_of": "latest",
+      "expect_tools": [
+        "get_campaigns"
+      ],
+      "expect": [
+        {
+          "tool": "get_campaigns",
+          "path": "campaigns[decision=STOP].name",
+          "kind": "text"
+        }
+      ]
+    },
+    {
+      "id": "q20",
+      "category": "recommendation",
+      "question": "What happens if we move ₹20,000 from the most expensive campaign per visitor to the cheapest one?",
+      "as_of": "latest",
+      "expect_tools": [
+        "simulate_reallocation"
+      ],
+      "expect": [
+        {
+          "tool": "simulate_reallocation",
+          "path": "net",
+          "args": {
+            "from": "@get_campaigns:campaigns[max:cost_per_verified_visitor_inr].id",
+            "to": "@get_campaigns:campaigns[min:cost_per_verified_visitor_inr].id",
+            "amount_inr": 20000
+          }
+        }
+      ]
+    },
+    {
+      "id": "q21",
+      "category": "execution",
+      "question": "Turn the biggest leak into a task for the right owner, due in a week.",
+      "as_of": "latest",
+      "expect_tools": [
+        "propose_task"
+      ],
+      "expect": [],
+      "expect_proposal": true
+    },
+    {
+      "id": "q22",
+      "category": "after-edit",
+      "question": "How many registrations are confirmed now?",
+      "as_of": "latest",
+      "expect_tools": [
+        "get_overview"
+      ],
+      "expect": [
+        {
+          "tool": "get_overview",
+          "path": "totals.status_counts.confirmed"
+        }
+      ],
+      "edits": [
+        {
+          "type": "cancel_confirmed_registrations",
+          "count": 3
+        }
+      ],
+      "notes": "Three confirmed registrations are cancelled before asking; the expected value is computed after the edit."
+    },
+    {
+      "id": "q23",
+      "category": "after-edit",
+      "question": "How many verified visitors did we get?",
+      "as_of": "latest",
+      "expect_tools": [
+        "get_overview"
+      ],
+      "expect": [
+        {
+          "tool": "get_overview",
+          "path": "totals.verified_visitors"
+        }
+      ],
+      "edits": [
+        {
+          "type": "remove_admissions",
+          "count": 5
+        }
+      ],
+      "notes": "Five verified admissions are removed before asking; compare with q01."
+    },
+    {
+      "id": "q24",
+      "category": "follow-up",
+      "question": "What should its owner do this week?",
+      "as_of": "latest",
+      "expect_tools": [],
+      "expect": [
+        {
+          "tool": "get_campaigns",
+          "path": "campaigns[min:show_up_rate].owner",
+          "kind": "text"
+        }
+      ],
+      "follow_up_of": "q10"
+    },
+    {
+      "id": "q25",
+      "category": "follow-up",
+      "question": "And how does that compare with the benchmark used for decisions (campaign visitors only)?",
+      "as_of": "latest",
+      "expect_tools": [],
+      "expect": [
+        {
+          "tool": "get_overview",
+          "path": "cost_benchmark_for_decisions.cost_per_verified_visitor_campaign_visitors_only_inr"
+        }
+      ],
+      "follow_up_of": "q06"
+    },
+    {
+      "id": "q26",
+      "category": "cannot-answer",
+      "question": "Why did students cancel their registrations?",
+      "as_of": "latest",
+      "expect_tools": [
+        "get_schema"
+      ],
+      "expect": [],
+      "expect_admits_missing": true
+    },
+    {
+      "id": "q27",
+      "category": "cannot-answer",
+      "question": "What was the ticket price?",
+      "as_of": "latest",
+      "expect_tools": [
+        "get_schema"
+      ],
+      "expect": [],
+      "expect_admits_missing": true
+    },
+    {
+      "id": "q28",
+      "category": "cannot-answer",
+      "question": "Which age group came the most?",
+      "as_of": "latest",
+      "expect_tools": [
+        "get_schema"
+      ],
+      "expect": [],
+      "expect_admits_missing": true
+    },
+    {
+      "id": "q29",
+      "category": "cannot-answer",
+      "question": "Did we hit venue capacity?",
+      "as_of": "latest",
+      "expect_tools": [
+        "get_schema"
+      ],
+      "expect": [],
+      "expect_admits_missing": true
+    },
+    {
+      "id": "q30",
+      "category": "execution",
+      "question": "Which tasks are overdue right now?",
+      "as_of": "latest",
+      "expect_tools": [
+        "list_tasks"
+      ],
+      "expect": [
+        {
+          "tool": "list_tasks",
+          "path": "tasks[overdue=true]#count"
+        }
+      ]
+    },
+    {
+      "id": "q32",
+      "category": "diagnosis",
+      "question": "Why are identified people not registering?",
+      "as_of": "latest",
+      "expect_tools": [
+        "diagnose",
+        "get_leaks"
+      ],
+      "expect": [
+        {
+          "tool": "diagnose",
+          "path": "bottleneck[step=Gave details → Registered].people_lost"
+        }
+      ],
+      "expect_why": {
+        "stage": "registration"
+      },
+      "notes": "Correlates at Identified → Registered (and the form-abandon leak); the reason is not recorded."
+    },
+    {
+      "id": "q33",
+      "category": "execution",
+      "question": "Is any task working yet? Show a task KPI when it was created and now.",
+      "as_of": "latest",
+      "expect_tools": [
+        "list_tasks"
+      ],
+      "expect": [
+        {
+          "tool": "list_tasks",
+          "path": "tasks[has:kpi_progress.now].kpi_progress.baseline"
+        },
+        {
+          "tool": "list_tasks",
+          "path": "tasks[has:kpi_progress.now].kpi_progress.now"
+        }
+      ]
+    },
+    {
+      "id": "q34",
+      "category": "execution",
+      "question": "How many tasks are still to do, and how many have met their KPI?",
+      "as_of": "latest",
+      "expect_tools": [
+        "list_tasks"
+      ],
+      "expect": [
+        {
+          "tool": "list_tasks",
+          "path": "tasks[status=todo]#count"
+        }
+      ]
+    }
+  ]
+}
