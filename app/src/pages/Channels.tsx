@@ -160,6 +160,12 @@ function CostScatter({ st, rec }: { st: AppState; rec: Map<string, Recommendatio
     const Y = (v: number) => B - ((v - ya.domain[0]) / (ya.domain[1] - ya.domain[0])) * (B - T);
     const boxes: { x: number; y: number; w: number; h: number }[] = plotted.map(p => { const r = radius(p.z); return { x: X(p.x), y: Y(p.y), w: 2 * r + 2, h: 2 * r + 2 }; });
     const line = bench != null ? X(bench) : null;
+    const leaders: [number, number, number, number][] = [];
+    const cross = (a: [number, number, number, number], b: [number, number, number, number]) => {
+      const o = (p: number[], q: number[], r: number[]) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
+      const [p1, p2, p3, p4] = [[a[0], a[1]], [a[2], a[3]], [b[0], b[1]], [b[2], b[3]]];
+      return o(p1, p2, p3) !== o(p1, p2, p4) && o(p3, p4, p1) !== o(p3, p4, p2);
+    };
     const at = new Map<string, { dx: number; dy: number; far: boolean; w: number }>();
     // left to right: bubbles near the axis have the fewest free spots, so they choose first
     for (const p of [...plotted].sort((a, b) => a.x - b.x || b.z - a.z)) {
@@ -178,11 +184,12 @@ function CostScatter({ st, rec }: { st: AppState; rec: Map<string, Recommendatio
       const edges = [Y(fixBelow), Y(investRate)];
       const alongEdge = (ty: number) => (edges.some(e => Math.abs(cy - e) < 7 && Math.abs(cy + ty - 4 - e) < 7) ? 1 : 0);
       let k = 0, best = Infinity;
-      tries.forEach(([tx, ty], i) => { const sc = (outside(cx + tx, cy + ty) ? 1000 : 0) + overlaps(cx + tx, cy + ty) * 10 + (i >= 4 ? crosses(tx, ty) * 6 + alongEdge(ty) * 4 : 0) + i * 0.1; if (sc < best) { best = sc; k = i; } });
+      const crossesLeader = (tx: number, ty: number) => (leaders.some(l => cross(l, [cx, cy, cx + tx, cy + ty])) ? 1 : 0);
+      tries.forEach(([tx, ty], i) => { const sc = (outside(cx + tx, cy + ty) ? 1000 : 0) + overlaps(cx + tx, cy + ty) * 10 + (i >= 4 ? crosses(tx, ty) * 6 + alongEdge(ty) * 4 + crossesLeader(tx, ty) * 8 : 0) + i * 0.1; if (sc < best) { best = sc; k = i; } });
       const [dx, dy] = tries[k];
       boxes.push({ x: cx + dx, y: cy + dy - 4, w, h });
       // a leader line becomes an obstacle too, so later labels do not sit on it
-      if (k >= 4) for (let t = 0.3; t <= 0.8; t += 0.25) boxes.push({ x: cx + dx * t, y: cy + dy * t, w: 2, h: 2 });
+      if (k >= 4) { for (let t = 0.3; t <= 0.8; t += 0.25) boxes.push({ x: cx + dx * t, y: cy + dy * t, w: 2, h: 2 }); leaders.push([cx, cy, cx + dx, cy + dy]); }
       at.set(p.name, { dx, dy, far: k >= 4, w });
     }
     layoutCache.key = key; layoutCache.at = at;

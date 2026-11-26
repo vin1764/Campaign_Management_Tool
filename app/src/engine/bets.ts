@@ -32,14 +32,14 @@ export interface Bet {
 export interface BetKpiDef { key: BetKpiKey; label: string; unit: 'share' | 'inr' | 'count'; better: 'higher' | 'lower' }
 
 export const BET_KPIS: BetKpiDef[] = [
-  { key: 'show_up_rate', label: 'Show-up rate (registered visitors ÷ registrations)', unit: 'share', better: 'higher' },
+  { key: 'show_up_rate', label: 'Turn-up rate', unit: 'share', better: 'higher' },
   { key: 'reg_rate', label: 'Gave details → registered rate', unit: 'share', better: 'higher' },
   { key: 'confirmed_rate', label: 'Registered → confirmed rate', unit: 'share', better: 'higher' },
-  { key: 'cost_per_visitor', label: 'Cost per verified visitor', unit: 'inr', better: 'lower' },
+  { key: 'cost_per_visitor', label: 'Cost per visitor, all campaigns', unit: 'inr', better: 'lower' },
   { key: 'cost_per_registration', label: 'Cost per registration', unit: 'inr', better: 'lower' },
-  { key: 'visitors', label: 'Verified visitors', unit: 'count', better: 'higher' },
+  { key: 'visitors', label: 'Visitors', unit: 'count', better: 'higher' },
   { key: 'registrations', label: 'Registrations', unit: 'count', better: 'higher' },
-  { key: 'identified', label: 'Identified people', unit: 'count', better: 'higher' },
+  { key: 'identified', label: 'People who gave details', unit: 'count', better: 'higher' },
   { key: 'spend', label: 'Net spend', unit: 'inr', better: 'lower' },
 ];
 export const kpiDef = (k: BetKpiKey) => BET_KPIS.find(x => x.key === k)!;

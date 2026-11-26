@@ -551,3 +551,5 @@ input.text-sm { height: 32px; width: 200px; }
 .banner .spacer, .filterbar .spacer { flex: 1; }
 .seg button.on .cnt { color: inherit; opacity: .85; }
 .lgroup .empty { font-size: 13px; padding: 4px 0; text-align: left; }
+.drawer .editor > header h3 { display: none; }
+.drawer-foot .spacer { flex: 1; }

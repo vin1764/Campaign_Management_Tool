@@ -2,6 +2,7 @@
 // current dataset + edits + as-of date. Loop: send history → model returns text or function calls → run tools →
 // send results back → repeat, at most `maxRounds` model calls per question.
 
+import { aboutLine, sectionTools, type About } from './sections';
 import { checkGrounding, type Grounding } from './grounding';
 import { executeTool, toolDeclarations, type TaskProposal, type ToolContext } from './tools';
 import { uid } from '../engine/uid';
@@ -38,6 +39,8 @@ export interface Turn {
   cached?: boolean;
   /** tools the app ran before the first model call (router) */
   prefetched?: string[];
+  /** the section the question was asked about (section-aware Ask) */
+  about?: About;
 }
 
 /** User-facing messages. Raw provider errors are never shown here (they go to errorDetail → "show working"). */
@@ -74,13 +77,16 @@ export async function runTurn(o: {
   busyRetries?: number; busyRetryDelayMs?: number; sleep?: (ms: number) => Promise<void>;
   /** run the obviously-needed tools here before the first model call (default on) */
   prefetch?: boolean;
+  /** asked from a section's "Ask" button: its section id, entities and as-of travel with the question */
+  about?: About | null;
 }): Promise<{ turn: Turn; history: GContent[] }> {
   const maxRounds = o.maxRounds ?? MAX_ROUNDS;
   const sleep = o.sleep ?? realSleep;
-  const turn: Turn = { id: uid('Q'), at: new Date().toISOString(), question: o.question, asOf: o.ctx.asOf, dataset: o.ctx.datasetLabel, answer: null, steps: [], proposals: [], grounding: null, error: null, rounds: 0, models: [] };
+  const turn: Turn = { id: uid('Q'), at: new Date().toISOString(), question: o.question, asOf: o.ctx.asOf, dataset: o.ctx.datasetLabel, answer: null, steps: [], proposals: [], grounding: null, error: null, rounds: 0, models: [], ...(o.about ? { about: o.about } : {}) };
   const fail = (kind: TurnErrorKind, detail?: string) => { turn.error = MESSAGES[kind]; turn.errorKind = kind; if (detail) turn.errorDetail = detail; return { turn, history: o.history }; };
   // zero-cost first step: run the tools the question obviously needs and hand their results to the model
-  const pre = o.prefetch === false ? [] : routeQuestion(o.question);
+  // a section's own tools come first (asked "about" a card), then the keyword router's; at most 4
+  const pre = o.prefetch === false ? [] : [...new Set([...sectionTools(o.about), ...routeQuestion(o.question)])].slice(0, 4);
   const blocks: string[] = [];
   for (const name of pre) {
     const { ok, result } = executeTool(o.ctx, name, {});
@@ -89,13 +95,14 @@ export async function runTurn(o: {
     blocks.push(`${name}: ${JSON.stringify(result)}`);
   }
   if (blocks.length) turn.prefetched = turn.steps.map(s => s.name);
+  const asked = o.about ? `${aboutLine(o.about)}\n${o.question}` : o.question;
   const firstText = blocks.length
-    ? `${o.question}\n\n${PREFETCH_HEADER} (computed by the app for this dataset and date; they ARE tool results of this conversation — use them, and call other tools only for anything they do not cover):\n${blocks.join('\n')}`
-    : o.question;
+    ? `${asked}\n\n${PREFETCH_HEADER} (computed by the app for this dataset and date; they ARE tool results of this conversation — use them, and call other tools only for anything they do not cover):\n${blocks.join('\n')}`
+    : asked;
   const qIndex = o.history.length;
   const work: GContent[] = [...o.history, { role: 'user', parts: [{ text: firstText }] }];
   // the saved history keeps only the question (the pre-fetched data is re-computed for every question)
-  const commit = () => trimHistory(work.map((c, i) => (i === qIndex ? { role: 'user' as const, parts: [{ text: o.question }] } : c)));
+  const commit = () => trimHistory(work.map((c, i) => (i === qIndex ? { role: 'user' as const, parts: [{ text: asked }] } : c)));
   const tools = toolDeclarations();
   const context = contextLine(o.ctx);
   for (let round = 0; round < maxRounds; round++) {

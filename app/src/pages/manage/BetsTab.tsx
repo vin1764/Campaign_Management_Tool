@@ -51,8 +51,9 @@ export function BetsTab({ st, actions }: { st: AppState; actions: Actions }) {
             <div key={b.id} className="lrow" role="button" tabIndex={0} onClick={() => setOpenId(b.id)} onKeyDown={e => { if (e.key === 'Enter') setOpenId(b.id); }}
               data-testid="bet-card" data-sample={b.label === 'Sample' ? '1' : undefined} title={b.label === 'Sample' ? 'Placeholder draft — replace it with your own bet' : undefined}>
               <div className="lmain"><div className="lt"><span>{b.name}</span></div>
-                <div className="ls">{def.label}: {cur.value == null ? 'not measurable yet' : show(cur.value, def.unit)}{b.kpi_target != null ? ` · target ${show(b.kpi_target, def.unit)}` : ''}</div></div>
+                <div className="ls">{def.label}{b.kpi_target != null ? ` · target ${show(b.kpi_target, def.unit)}` : ''}</div></div>
               <div className="lr" onClick={e => e.stopPropagation()}>
+                <span className="n" style={{ minWidth: 64, textAlign: 'right' }} title={`${def.label} at ${st.asOf}`}>{cur.value == null ? <span className="hint">n/a</span> : show(cur.value, def.unit)}</span>
                 <span className="hint" style={{ minWidth: 56, textAlign: 'right' }}>{b.status}</span>
                 <span className="avatar" title={b.owner}>{initials(b.owner)}</span>
                 <RowMenu testid="bet-menu" items={[{ label: 'Edit', onClick: () => { setErr([]); setEdit(b); } }, { label: 'Delete', onClick: () => remove(b), danger: true }]} />

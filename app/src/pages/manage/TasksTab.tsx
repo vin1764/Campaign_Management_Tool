@@ -132,11 +132,12 @@ function TaskDrawer({ t, st, names, focusOwner, onPatch, onDelete, onClose }: { 
   const [title, setTitle] = useState(t.title);
   const commitTitle = () => { const v = title.trim(); if (v && v !== t.title) onPatch({ title: v }); else setTitle(t.title); };
   const by = t.created_by === 'ai' ? 'Copilot (confirmed by a person)' : t.created_by === 'seed' ? 'Sample (generated from the diagnosis)' : 'A person';
-  const history = t.history ?? [{ at: t.created_at, by: t.created_by, text: 'Created' }];
+  // created by + date is the first history entry (said once)
+  const history = (t.history ?? [{ at: t.created_at, by: t.created_by, text: 'Created' }]).map((h, i) => (i === 0 ? { ...h, text: `${h.text} · ${by}` } : h));
   return (
     <Drawer testid="task-drawer" onClose={() => { commitTitle(); onClose(); }}
       title={<input value={title} onChange={e => setTitle(e.target.value)} onBlur={commitTitle} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} aria-label="Task title" data-testid="drawer-title" />}
-      footer={<><span className="hint">Created {when(t.created_at)} · {by}</span><span className="spacer" /><button className="btn danger" onClick={onDelete} data-testid="drawer-delete">Delete</button></>}>
+      footer={<><span className="spacer" /><button className="btn danger" onClick={onDelete} data-testid="drawer-delete">Delete</button></>}>
       <div className="dfields">
         <span>Status</span><select value={t.status} onChange={e => onPatch({ status: e.target.value as TaskStatus })} data-testid="d-status">{STATUSES.map(x => <option key={x} value={x}>{STATUS_LABEL[x]}</option>)}</select>
         <span>Owner</span><input list="drawer-people" defaultValue={t.owner} key={`o-${t.owner}`} autoFocus={focusOwner} onBlur={e => { const v = e.target.value.trim(); if (v && v !== t.owner) onPatch({ owner: v }); }} data-testid="d-owner" />
@@ -149,7 +150,7 @@ function TaskDrawer({ t, st, names, focusOwner, onPatch, onDelete, onClose }: { 
       <div className="dsection" data-testid="d-kpi">
         <h4>KPI<Info text="What tells us the task worked. Part of the plan, not the data." /></h4>
         <div className="dfields">
-          <span>Measure</span><input defaultValue={t.kpi ?? ''} key={`k-${t.kpi}`} onBlur={e => { if (e.target.value !== (t.kpi ?? '')) onPatch({ kpi: e.target.value }); }} />
+          <span>Measure</span><textarea rows={2} style={{ width: '100%', resize: 'vertical' }} defaultValue={t.kpi ?? ''} key={`k-${t.kpi}`} onBlur={e => { if (e.target.value !== (t.kpi ?? '')) onPatch({ kpi: e.target.value }); }} />
           <span>Target</span><input type="number" defaultValue={t.kpi_target ?? ''} key={`kt-${t.kpi_target}`} onBlur={e => { const v = e.target.value === '' ? null : Number(e.target.value); if (v !== (t.kpi_target ?? null) && (v === null || Number.isFinite(v))) onPatch({ kpi_target: v }); }} />
         </div>
       </div>

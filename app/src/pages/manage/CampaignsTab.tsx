@@ -9,7 +9,7 @@ import type { Actions, AppState } from '../../state/useApp';
 import { CAMPAIGN_STATUSES } from '../../state/taskFilters';
 import { fmt } from '../../ui/format';
 import { Drawer, Info, RowMenu } from '../../ui/layout';
-import { initials } from '../../ui/listFormat';
+import { initials, plainChannel } from '../../ui/listFormat';
 import { Num } from '../../ui/Num';
 
 const blankMeta: CampaignMeta = { status: 'active', planned_budget_inr: null, notes: '' };
@@ -49,7 +49,7 @@ export function CampaignsTab({ st, actions }: { st: AppState; actions: Actions }
           const mm = { ...blankMeta, ...ws.campaignMeta[x.campaign_id] };
           return (
             <div key={x.campaign_id} className="lrow" role="button" tabIndex={0} onClick={() => setOpenId(x.campaign_id)} onKeyDown={e => { if (e.key === 'Enter') setOpenId(x.campaign_id); }} data-testid="campaign-row">
-              <div className="lmain"><div className="lt"><span>{x.campaign_name}</span></div><div className="ls">{x.owner_name ?? 'No owner'} · {x.channel}</div></div>
+              <div className="lmain"><div className="lt"><span>{x.campaign_name}</span></div><div className="ls" title={`Channel id: ${x.channel}`}>{plainChannel(x.channel)}</div></div>
               <div className="lr" onClick={e => e.stopPropagation()}>
                 <span title={mm.planned_budget_inr ? `Net spend ${fmt(x.spend, 'inr')} of the planned ${fmt(mm.planned_budget_inr, 'inr')}` : 'Net spend to date (no planned budget entered)'}>
                   <Num v={x.spend} f="inr" />{mm.planned_budget_inr ? <span className="hint"> / {fmt(mm.planned_budget_inr, 'inr')}</span> : null}</span>
@@ -62,7 +62,7 @@ export function CampaignsTab({ st, actions }: { st: AppState; actions: Actions }
       </div>
       {c && (
         <Drawer testid="campaign-drawer" title={c.campaign_name} onClose={() => setOpenId(null)}>
-          <p className="hint" style={{ margin: 0 }}>{c.campaign_id} · {c.channel}</p>
+          <p className="hint" style={{ margin: 0 }}>{plainChannel(c.channel)}</p>
           <div className="dsection"><h4>Data (changes are logged and can be undone)</h4>
             <div className="dfields">
               <span>Owner</span><input list="owner-list" defaultValue={c.owner_name ?? ''} key={`o-${c.owner_name}`} data-testid="c-owner"

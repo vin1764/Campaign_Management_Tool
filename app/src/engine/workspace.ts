@@ -1,4 +1,4 @@
-import { decisionTaskTitle, LEAK_ACTION } from './plain';
+import { dayMonth, decisionTaskTitle, LEAK_ACTION, LEAK_NOUN } from './plain';
 import { uid } from './uid';
 import { addDays, eventDays, istDate, type Dataset, type Edit } from './data';
 import { DEFAULT_ASSUMPTIONS, withDefaults, type Assumptions } from './config';
@@ -105,14 +105,16 @@ export function seedTasks(ds: Dataset, asOf: string, assumptions: Assumptions = 
       usedLeaks.add(c.l.key);
       const name = byId.get(c.cid)?.campaign_name ?? c.cid;
       t(LEAK_ACTION[c.l.key] ?? c.l.label, c.l.suggestedAction, c.cid, due(3), tasks.length === 0 ? 'P0' : 'P1',
-        `${c.n} of ${c.l.count} people as of ${day} came through ${name}. ${c.l.why}`, `${c.l.label} (${name}): count goes down`);
+        `${c.n} of the ${c.l.count} ${LEAK_NOUN[c.l.key] ?? `people in "${c.l.label}"`} came via ${name} (by ${dayMonth(day)}). ${c.l.why}`, `${LEAK_NOUN[c.l.key] ?? c.l.label} at ${name}: count goes down`);
     }
   }
   // decision tasks: STOP / SCALE calls, preferring owners with the fewest tasks
-  const recs = d.recommendations.filter(x => x.decision === 'STOP' || x.decision === 'SCALE')
+  // only decisions that still hold on the date the workspace is created, so a sample task never contradicts Channels
+  const nowDec = day === asOf ? null : new Map(fullSnapshot(ds, asOf, assumptions).d.recommendations.map(x => [x.campaign_id, x.decision]));
+  const recs = d.recommendations.filter(x => (x.decision === 'STOP' || x.decision === 'SCALE') && (!nowDec || nowDec.get(x.campaign_id) === x.decision))
     .sort((a, b) => (load.get(ownerOf(a.campaign_id)) ?? 0) - (load.get(ownerOf(b.campaign_id)) ?? 0) || (a.decision === 'STOP' ? -1 : 1));
   for (const r of recs.slice(0, 2))
-    t(decisionTaskTitle(r.decision, r.campaign_name), `${r.decision === 'STOP' ? 'Stop' : 'Invest more'} per the decision rules.`, r.campaign_id, due(7), 'P1', r.reasons.join(' '), `${r.metricUsed} vs blended`);
+    t(decisionTaskTitle(r.decision), `${r.decision === 'STOP' ? 'Stop' : 'Invest more'} per the decision rules.`, r.campaign_id, due(7), 'P1', r.reasons.join(' '), `${r.metricUsed} vs blended`);
   return tasks;
 }
 
