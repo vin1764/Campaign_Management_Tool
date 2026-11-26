@@ -1,0 +1,170 @@
+# Growth Center: a command center for a college fest's attendee growth
+
+RISA Labs Growth APM assignment, **Challenge A: Attendee Growth**.
+Part 1 is the three-slide strategy. Part 2, this repo, is the working product: an analytics dashboard, a campaign and task manager, and an embedded AI copilot, all running on the provided attendee dataset or any file in the same format.
+
+<!-- PART 1: one-paragraph summary of the strategy (city choice, target, the five bets) goes here. -->
+
+**Live app:** _add your Vercel URL here after deploying (see [docs/DEPLOY.md](docs/DEPLOY.md))_
+**Demo script:** [docs/DEMO.md](docs/DEMO.md) · **Decisions log:** [docs/DECISIONS.md](docs/DECISIONS.md) · **Screenshots:** [docs/screenshots/](docs/screenshots/)
+
+---
+
+## Who it is for and which screen does what
+
+| User | Their job | Screen |
+|---|---|---|
+| Growth lead | "Are we on track? What will we end at?" | **Overview**: visitors, registrations and identified people against the targets in force, the gap, the required daily pace to the deadline, target version history, projection (actual vs projected, with its assumptions), the events → people funnel with drop %, side buckets, and registration and spend trends. A phase badge shows pre-event / event days / post-event. |
+| Growth lead, campaign owners | "How is my channel doing? Where should money go?" | **Channels**: sortable per-campaign table (identified → visitors, show-up, cost per registration and visitor, spend share vs outcome share, momentum, SCALE/KEEP/FIX/STOP with reasons), persona view, share chart, budget-shift simulator. |
+| Growth lead, campaign owners | "Where are we losing people? What do we do this week?" | **Diagnose**: bottleneck strip, flags by severity with evidence, leaks (count, computed why, action, paged list of affected people), show-up signals, and **Create task** on every leak and flag. |
+| Everyone, including volunteers | "What's my task, and when is it due?" | **Manage**: tasks (owner, deadline, status, KPI and target, filters: mine / overdue / due in 7 days), campaigns (owner, dates, planned budget, status, notes), bets / experiments, and data edits with an edit log (undo, reset). |
+| Growth lead | "Change an assumption and see what moves" | **Settings**: expected show-up, walk-in share, windows, decision thresholds, simulator saturation per channel, persona mapping, Reset to defaults. |
+| Everyone | "Ask the data" | **Copilot** side panel on every screen: answers only from tool calls on the live data, shows its working, checks every number, proposes tasks you confirm. |
+
+Every number on screen carries a marker: **D** = computed from the data (with your edits, as of the selected date), **A** = an assumption or plan.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    UI[React screens] --> ENG[Engine<br/>pure TypeScript]
+    COP[Copilot panel] --> LOOP[Tool loop]
+    LOOP --> TOOLS[12 tools] --> ENG
+    ENG --> DS[(Dataset<br/>original JSON or uploaded .xlsx<br/>+ edit overlay)]
+    UI --> STORE[(Workspace document<br/>tasks, bets, edits, settings, chat)]
+  end
+  LOOP -- history + tool results --> API[/api/chat<br/>Vercel function/]
+  API -- system prompt + tools --> GEM[Google Gemini<br/>function calling]
+  STORE -- keys set --> SB[(Supabase<br/>one JSON row)]
+  STORE -- no keys --> LS[(localStorage)]
+  DS -. uploads .-> IDB[(IndexedDB)]
+```
+
+- **Engine** (`app/src/engine/`): cleaning, snapshot metrics, funnel, decisions, leaks, signals, simulator, bets. All pure functions of (dataset, edits, as-of date, assumptions). No numbers from the data live in code.
+- **Data**: the original attendee workbook ships as `app/public/data/source.json`. **Upload .xlsx** parses any attendee-format workbook in the browser (SheetJS CE 0.20.3 from the vendor CDN) and validates it against the Field guide. Errors block the file entirely; warnings are shown. Uploads stay in this browser's IndexedDB.
+- **Edits** are an overlay (`engine/edits.ts`): the source is never modified, and every edit is logged with who, when and before → after, with undo per edit.
+- **Saving**: one JSON document per team (`supabase/schema.sql`). It saves to Supabase when `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set, otherwise to localStorage. The status pill shows Saved / Saving / Offline (this browser only).
+- **Copilot**: the model runs on the server; **tools run in the browser** on exactly what you see. See [Copilot design](#copilot-design).
+
+## Data rules and metric definitions
+
+All rules come from the dataset's own "Read me" and "Field guide" sheets, plus product decisions logged in [docs/DECISIONS.md](docs/DECISIONS.md).
+
+| Term | Definition |
+|---|---|
+| **As-of date** | End of that day in IST. Nothing after it is used, so moving the date replays history without leakage. Target versions and status history use the latest version on or before the date. |
+| **Duplicates** | Rows repeating the same stable ID (activity, history, check-in, …) are import copies and count once. |
+| **Identified** | Distinct external people first seen on or before the date. |
+| **Registration** | Distinct external people with a registration on or before the date (earliest registration if several). |
+| **Verified visitor** | Distinct external person with an **admitted + verified** check-in on or before the date. Internal/staff/test people, denied, pending and unverified scans never count. |
+| **Attribution** | One campaign per person for the whole funnel: the campaign on their registration if they registered, otherwise their first-touch campaign. People with neither (walk-ins) are unattributed. Email and engagement rates use each interaction's own campaign (labelled in the UI). |
+| **Nested funnel** | Identified ⊇ registered ⊇ confirmed ⊇ **reached gate** (confirmed and any check-in) ⊇ **admitted** (confirmed and verified). |
+| **Side buckets** | Verified visitors outside the nested funnel: attended without confirming (registered, not confirmed), attended without registering (not walk-ins), walk-ins. **Admitted + the three side buckets = verified visitors** (tested on every date of both datasets). |
+| **Show-up rate** | Registered verified visitors ÷ registrations. Not available before the event. |
+| **Cost per registration / visitor** | Net spend ÷ outcomes. **Null ("not available") when spend ≤ 0**, never ₹0. |
+| **Blended cost benchmark** | Net spend of campaigns with spend > 0 ÷ the outcomes attributed to those campaigns. Walk-ins and zero-spend campaigns are excluded. Used by the SCALE/FIX/STOP rules. |
+| **Decisions** | SCALE / KEEP / FIX / STOP from cost ratio vs the benchmark, show-up and conversion. Every threshold is an editable assumption (Settings). Zero-spend campaigns are decided on show-up and conversion only. |
+| **Projection** | Before the event: registration run-rate × expected show-up (assumption) + walk-in share (assumption). From the event's start: actuals. |
+
+<!-- PART 1: research, prioritization framework, assumptions and detailed calculations (funnel math, base vs stretch target) go here. -->
+
+## How "nothing hard-coded" is proven
+
+Graders may change the data, so no number, campaign, channel, date or event length from the provided file appears in code, UI text, the copilot prompt or insight wording. The provided 2025 numbers appear **only in tests**, as regression pins.
+
+1. **A second, different dataset**: `verification/generate_dataset.py` writes a seeded workbook that changes everything the 2025 file fixes:
+   - renamed campaigns with new IDs, one channel removed and one added (`radio`);
+   - 2026 dates and a **three-day** event across a month boundary;
+   - three target versions, a zero-spend campaign, vendor credits and planted duplicates;
+   - traps: internal people registered under a campaign, staff/test scans, denied/pending/unverified scans, re-attributed registrations, cancelled people who still come, unregistered people admitted at the gate.
+2. **An independent reference calculator**: `verification/reference_calc.py` (pandas) is written from the Field guide rules, not ported from the TypeScript. The engine must match it on every metric, on four dates of the generated file: **296 comparisons, 0 mismatches** (`generated.test.ts`). The same script reproduces the verified 2025 numbers from the original workbook.
+3. **Invariants on both datasets, every week and every event day**: the nested funnel never increases; admitted + side buckets = verified visitors; campaign totals plus unattributed = totals.
+4. **A scan for leftovers**: no 2025 campaign, owner or event name, and no "2025" as a token, appears anywhere in the engine output on the 2026 data (`generated.test.ts`).
+5. **Settings over constants**: every policy number (thresholds, expected show-up, windows, elasticity, persona mapping) lives in one editable config (`engine/config.ts`), labelled as an assumption with its source.
+
+The browser check runs every screen on both datasets (see Testing).
+
+## Copilot design
+
+- **Grounding rule:** the model may only use tool results from the current conversation; every number must come from a tool or from `calculate`. Answers separate **"From the data:"** from **"Assumption:"**. When the data can't answer, the copilot says so, names the missing field (via `get_schema`) and suggests what data would answer it. The system prompt lives on the server (`app/api/chat.ts`).
+- **Tools** (`app/src/copilot/tools.ts`), run in the browser on the current dataset, edits and as-of date, with strict argument validation:
+  - `get_overview`, `get_campaigns`, `diagnose`, `get_leaks` (counts only, no personal data), `get_signal_lifts`;
+  - `simulate_reallocation` (labelled an assumption);
+  - `query` (safe aggregates; row mode drops names) and `calculate`;
+  - `get_schema` (includes what the data does **not** contain, generated from the real columns);
+  - `list_tasks`, `list_bets`;
+  - `propose_task`, which **creates nothing**.
+- **Loop:** browser → `/api/chat` (history + tool results) → Gemini returns text or function calls → the browser runs them → repeat, capped at 6 rounds. Thought signatures are passed back unchanged.
+- **Grounding check (client side):** every number in an answer is matched against that turn's tool results, tolerating rounding, %, ₹, lakh/crore and ×. The answer shows **grounded ✓** or "n numbers not found", and **show working** expands the exact tool calls and results.
+- **Execution with confirmation:** `propose_task` shows an editable card. Only **Yes** creates the task, as `created_by: ai`, and the activity log records who confirmed it. Seeded example tasks are `created_by: seed` and labelled Sample.
+- **Follow-ups** use the conversation history, which is kept per dataset in the workspace. **Starter questions** are generated from the current diagnosis.
+- **No key, no answers:** without `GEMINI_API_KEY` the panel says "Copilot not configured", with setup steps. It never shows canned replies.
+- **Evaluation:** [docs/copilot-evals.json](docs/copilot-evals.json) holds 30 questions: lookups, calculations, comparisons, diagnosis, recommendations, after-edit, follow-ups, cannot-answer and execution. Expected numbers are **not stored**: each names a tool and path, and the engine computes the value at run time. `cd app && npm run eval` runs them against the live model and writes `docs/eval-report.md`.
+
+## Testing
+
+`cd app && npm test` runs offline (no network, no keys): **191 tests**.
+
+| File | Tests | What |
+|---|---|---|
+| `engine/__tests__/engine.test.ts` | 14 | original regression pins (2025) |
+| `engine/__tests__/import.test.ts` | 16 | xlsx import = source.json cell for cell; every validation error/warning path |
+| `engine/__tests__/generated.test.ts` | 14 | TS engine vs independent Python reference (296 values), adaptability, no 2025 leftovers |
+| `engine/__tests__/edge.test.ts` | 40 | pre-event, zero spend, single/no target, empty optional sheet, division audit, regressions for every bug fixed |
+| `engine/__tests__/funnel.test.ts` | 17 | nested funnel + side-bucket invariants on both datasets; 2025 pins incl. decisions |
+| `engine/__tests__/overview.test.ts` | 16 | targets/pace, version history (no leakage), funnel steps, personas, shares |
+| `engine/__tests__/diagnosis.test.ts` | 9 | bottleneck strip, leak people lists, insight → task drafts |
+| `engine/__tests__/settings-bets.test.ts` | 8 | assumption validation, bets KPIs on both datasets, suggestions |
+| `state/__tests__/manage.test.ts` | 18 | data edits flow into analytics, undo/reset, reload persistence, saving policy, API stub |
+| `copilot/__tests__/copilot.test.ts` | 34 | every tool on both datasets and after an edit, scripted-model loop (confirmation, round cap, errors, follow-ups), grounding, server validation + mocked Gemini call |
+| `copilot/__tests__/evals.test.ts` | 5 | eval set validity; every expectation resolves on both datasets; scoring |
+
+**Browser check** (`app/scripts/browser-check.mjs`, Playwright + Chromium, against the production build): **85 checks** across every screen on the original **and** the uploaded 2026 dataset, plus the full demo workflow with a test-only scripted model. All pass. Screenshots are in `docs/screenshots/`.
+
+Other gates at every checkpoint: `tsc` (app, tests, api, evals), `oxlint`, `npm run build`, and a secret scan before every commit.
+
+## Run it locally
+
+```bash
+cd app && npm ci
+```
+
+```bash
+npm run dev
+```
+
+The app opens with the original dataset and saves to localStorage. The copilot needs the serverless function: use `vercel dev` with `GEMINI_API_KEY` set, or deploy. Other commands: `npm test`, `npm run build`, `npm run eval` (live copilot evaluation; needs `GEMINI_API_KEY`).
+
+To rebuild the verification fixtures (Python 3 with `pandas` and `openpyxl`), see [verification/README.md](verification/README.md).
+
+**Deploy:** [docs/DEPLOY.md](docs/DEPLOY.md), click by click.
+
+## Tools used (all free tiers)
+
+| Tool | Plan | Used for |
+|---|---|---|
+| React 19 + TypeScript + Vite | open source | app |
+| recharts | open source | charts |
+| SheetJS CE 0.20.3 (cdn.sheetjs.com) | open source | .xlsx parsing (the npm `xlsx` 0.18.5 has unpatched advisories) |
+| Google Gemini API, `@google/genai` | free tier (`gemini-3.8-flash` default) | copilot |
+| Vercel | Hobby | hosting + `/api/chat` function |
+| Supabase | Free | optional shared saving (one JSON row) |
+| Vitest, Playwright, oxlint | open source | tests, browser check, lint |
+| pandas, openpyxl | open source | dataset generator + independent reference calculator |
+| Claude Code | — | AI pair-programmer used to build and test the code |
+
+**Reused, modified, verified:** the starter bundle contained a TypeScript engine and the dataset converted to JSON. The engine was reworked so that nothing depends on the 2025 data. The literal audit and every change are listed in `docs/DECISIONS.md` and the step reports. It was verified against the independent Python reference and on a generated dataset. The Vite template was replaced.
+
+## Known limitations
+
+- **Supabase saving is untested.** Only the localStorage path has been exercised. The Supabase adapter compiles and is covered by type checks only.
+- **Last write wins.** The whole workspace is one row, so two people editing at the same moment can overwrite each other.
+- **Uploads are per browser.** An uploaded dataset lives in that browser's IndexedDB. Another browser sees the original dataset; the upload's workspace (tasks, edits) is saved and comes back if the same file is uploaded again.
+- **Open demo access.** With Supabase, the demo RLS policy lets anyone with the anon key read and write the workspace. Real use needs Supabase Auth.
+- **Live copilot not yet evaluated.** It has not been run against the real model in this environment (no key). `npm run eval` produces the report. Model wording varies; the grounding badge and "show working" make each answer checkable.
+- **Free-tier limits.** The Gemini free tier has rate limits, and a burst of questions can return "rate limited" (shown as an error, never a fake answer).
+- **IST only.** Snapshots use end-of-day IST, per the Field guide. A file declaring another timezone imports with a warning.
+- **Bundle size.** The main bundle is about 230 kB gzip (recharts). The xlsx parser and Supabase client load only when used.
+
+<!-- PART 1: links to the three-slide PDF and any research sources go here. -->

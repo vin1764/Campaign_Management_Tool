@@ -230,6 +230,9 @@ await page.reload();
 await page.waitForSelector('[data-testid="tasks-table"]');
 check('a new task survives a reload', (await text('[data-testid="tasks-table"]')).includes('Browser-check task'));
 await shot('08-manage-tasks.png');
+await go('manage/campaigns', '[data-testid="campaigns-table"]');
+check('manage: campaigns table lists every campaign with spend as data', (await page.locator('[data-testid="campaigns-table"] tbody tr').count()) === campaigns25.length);
+await shot('08b-manage-campaigns.png');
 
 await go('manage/edits', '[data-testid="reset-edits"]');
 await page.click('[data-testid="reset-edits"]');
