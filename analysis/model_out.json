@@ -1,0 +1,296 @@
+{
+ "actual": {
+  "label": "2025 actual (replay)",
+  "spend": 274000,
+  "people": 3500,
+  "regs": 2800,
+  "reg_visitors": 1925,
+  "walkins": 125,
+  "visitors": 2050,
+  "uncapped": 2050,
+  "cap": 4301,
+  "cpv": 134,
+  "blended_show": 0.688,
+  "other_spend": {},
+  "rows": [
+   {
+    "channel": "College Partnerships",
+    "spend": 31000,
+    "people": 500,
+    "reg_rate": 0.9,
+    "regs": 450,
+    "show_base": 0.856,
+    "show": 0.856,
+    "visitors": 385,
+    "cpv": 81
+   },
+   {
+    "channel": "Campus Ambassadors",
+    "spend": 42000,
+    "people": 600,
+    "reg_rate": 0.867,
+    "regs": 520,
+    "show_base": 0.75,
+    "show": 0.75,
+    "visitors": 390,
+    "cpv": 108
+   },
+   {
+    "channel": "Student Referrals",
+    "spend": 19000,
+    "people": 410,
+    "reg_rate": 0.854,
+    "regs": 350,
+    "show_base": 0.786,
+    "show": 0.786,
+    "visitors": 275,
+    "cpv": 69
+   },
+   {
+    "channel": "Organic Search",
+    "spend": 14000,
+    "people": 290,
+    "reg_rate": 0.862,
+    "regs": 250,
+    "show_base": 0.78,
+    "show": 0.78,
+    "visitors": 195,
+    "cpv": 72
+   },
+   {
+    "channel": "Community Groups",
+    "spend": 16000,
+    "people": 250,
+    "reg_rate": 0.8,
+    "regs": 200,
+    "show_base": 0.825,
+    "show": 0.825,
+    "visitors": 165,
+    "cpv": 97
+   },
+   {
+    "channel": "Paid Social",
+    "spend": 93000,
+    "people": 960,
+    "reg_rate": 0.708,
+    "regs": 680,
+    "show_base": 0.5,
+    "show": 0.5,
+    "visitors": 340,
+    "cpv": 274
+   },
+   {
+    "channel": "Creator Partners",
+    "spend": 59000,
+    "people": 490,
+    "reg_rate": 0.714,
+    "regs": 350,
+    "show_base": 0.5,
+    "show": 0.5,
+    "visitors": 175,
+    "cpv": 337
+   }
+  ]
+ },
+ "base": {
+  "label": "Base 2026",
+  "spend": 300000,
+  "people": 3434,
+  "regs": 2895,
+  "reg_visitors": 2390,
+  "walkins": 300,
+  "visitors": 2690,
+  "uncapped": 2690,
+  "cap": 4301,
+  "cpv": 112,
+  "blended_show": 0.825,
+  "other_spend": {
+   "Show-up engine (reminders, \u20b999 refundable commitment pass ops)": 25000,
+   "Metro & on-ground walk-in capture": 15000,
+   "Inter-college competition prize pool": 20000
+  },
+  "rows": [
+   {
+    "channel": "College Partnerships",
+    "spend": 70000,
+    "people": 921,
+    "reg_rate": 0.9,
+    "regs": 829,
+    "show_base": 0.856,
+    "show": 0.906,
+    "visitors": 751,
+    "cpv": 93
+   },
+   {
+    "channel": "Campus Ambassadors",
+    "spend": 50000,
+    "people": 684,
+    "reg_rate": 0.867,
+    "regs": 593,
+    "show_base": 0.75,
+    "show": 0.8,
+    "visitors": 474,
+    "cpv": 105
+   },
+   {
+    "channel": "Student Referrals",
+    "spend": 30000,
+    "people": 678,
+    "reg_rate": 0.854,
+    "regs": 579,
+    "show_base": 0.786,
+    "show": 0.836,
+    "visitors": 484,
+    "cpv": 62
+   },
+   {
+    "channel": "Organic Search",
+    "spend": 15000,
+    "people": 305,
+    "reg_rate": 0.862,
+    "regs": 263,
+    "show_base": 0.78,
+    "show": 0.83,
+    "visitors": 219,
+    "cpv": 69
+   },
+   {
+    "channel": "Community Groups",
+    "spend": 25000,
+    "people": 349,
+    "reg_rate": 0.8,
+    "regs": 280,
+    "show_base": 0.825,
+    "show": 0.875,
+    "visitors": 245,
+    "cpv": 102
+   },
+   {
+    "channel": "Paid Social",
+    "spend": 40000,
+    "people": 413,
+    "reg_rate": 0.708,
+    "regs": 292,
+    "show_base": 0.5,
+    "show": 0.62,
+    "visitors": 181,
+    "cpv": 221
+   },
+   {
+    "channel": "Creator Partners",
+    "spend": 10000,
+    "people": 83,
+    "reg_rate": 0.714,
+    "regs": 59,
+    "show_base": 0.5,
+    "show": 0.62,
+    "visitors": 37,
+    "cpv": 272
+   }
+  ]
+ },
+ "stretch": {
+  "label": "Stretch 2026",
+  "spend": 300000,
+  "people": 3867,
+  "regs": 3308,
+  "reg_visitors": 2892,
+  "walkins": 500,
+  "visitors": 3392,
+  "uncapped": 3392,
+  "cap": 4301,
+  "cpv": 88,
+  "blended_show": 0.874,
+  "other_spend": {
+   "Show-up engine (reminders, \u20b999 refundable commitment pass ops)": 25000,
+   "Metro & on-ground walk-in capture": 15000,
+   "Inter-college competition prize pool": 15000
+  },
+  "rows": [
+   {
+    "channel": "College Partnerships",
+    "spend": 90000,
+    "people": 1112,
+    "reg_rate": 0.9,
+    "regs": 1001,
+    "show_base": 0.856,
+    "show": 0.92,
+    "visitors": 921,
+    "cpv": 98
+   },
+   {
+    "channel": "Campus Ambassadors",
+    "spend": 55000,
+    "people": 734,
+    "reg_rate": 0.867,
+    "regs": 637,
+    "show_base": 0.75,
+    "show": 0.84,
+    "visitors": 535,
+    "cpv": 103
+   },
+   {
+    "channel": "Student Referrals",
+    "spend": 35000,
+    "people": 1107,
+    "reg_rate": 0.854,
+    "regs": 945,
+    "show_base": 0.786,
+    "show": 0.876,
+    "visitors": 828,
+    "cpv": 42
+   },
+   {
+    "channel": "Organic Search",
+    "spend": 15000,
+    "people": 305,
+    "reg_rate": 0.862,
+    "regs": 263,
+    "show_base": 0.78,
+    "show": 0.87,
+    "visitors": 229,
+    "cpv": 65
+   },
+   {
+    "channel": "Community Groups",
+    "spend": 25000,
+    "people": 349,
+    "reg_rate": 0.8,
+    "regs": 280,
+    "show_base": 0.825,
+    "show": 0.915,
+    "visitors": 256,
+    "cpv": 98
+   },
+   {
+    "channel": "Paid Social",
+    "spend": 25000,
+    "people": 258,
+    "reg_rate": 0.708,
+    "regs": 183,
+    "show_base": 0.5,
+    "show": 0.68,
+    "visitors": 124,
+    "cpv": 201
+   },
+   {
+    "channel": "Creator Partners",
+    "spend": 0,
+    "people": 0.0,
+    "reg_rate": 0.714,
+    "regs": 0.0,
+    "show_base": 0.5,
+    "show": 0.68,
+    "visitors": 0.0,
+    "cpv": null
+   }
+  ]
+ },
+ "elasticity": {
+  "Paid Social": 0.5,
+  "Creator Partners": 0.5,
+  "*": 0.25
+ },
+ "k2025": 0.14285714285714285,
+ "daily_cap": 3000
+}
