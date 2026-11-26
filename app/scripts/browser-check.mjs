@@ -251,6 +251,8 @@ async function checkTaskList(label, title) {
   await page.waitForSelector('[data-testid="task-drawer"]');
   check(`[${label}] tasks: clicking a row opens the drawer with fields, evidence and history`, (await page.locator('[data-testid="task-drawer"] [data-testid="d-status"]').count()) === 1
     && (await page.locator('[data-testid="task-drawer"] [data-testid="task-evidence"]').count()) === 1 && (await page.locator('[data-testid="d-history"] li').count()) >= 1);
+  check(`[${label}] tasks: a task created from a problem stores its KPI baseline (people in that problem) and shows baseline → now`, /\d/.test(await text('[data-testid="kpi-baseline"]')) && (await text('[data-testid="kpi-baseline"]')) === (await text('[data-testid="kpi-now"]')),
+    `${await text('[data-testid="kpi-baseline"]')} → ${await text('[data-testid="kpi-now"]')}`);
   const newTitle = `${title} (edited)`;
   await page.fill('[data-testid="drawer-title"]', newTitle);
   await page.locator('[data-testid="drawer-title"]').press('Enter');
@@ -541,6 +543,24 @@ for (const v of victims) {
 }
 await page.click('[data-testid="drawer-close"]');
 check('demo 3: the data edits are logged', (await page.locator('[data-testid="edit-row"]').count()) === victims.length && victims.length > 0, String(victims.length));
+// closing the loop: the copilot task's live KPI (turn-up at that campaign) had its baseline stored at Confirm; the data
+// edits above lower it, so "now" moves and the summary strip still counts the KPI
+await go('manage/tasks', '[data-testid="tasks-table"]');
+await page.locator('[data-testid="task-row"][data-by="ai"]', { hasText: proposedTitle }).click();
+await page.waitForSelector('[data-testid="kpi-progress"]');
+const kBase = await text('[data-testid="kpi-baseline"]'), kNow = await text('[data-testid="kpi-now"]');
+check('tasks: a task\'s live KPI shows baseline → now → target, and a data edit moved "now" (baseline unchanged)', kBase !== kNow && /\d/.test(kBase) && /\d/.test(kNow)
+  && (await page.locator('[data-testid="kpi-now"].down').count()) === 1, `${kBase} → ${kNow}`);
+await shot('18-task-kpi-progress.png');
+await page.click('[data-testid="drawer-close"]');
+check('tasks: summary strip (KPIs tracked / met / improving) and open tasks per owner', /KPIs tracked\s*\d+/.test(await text('[data-testid="task-summary"]')) && (await page.locator('[data-testid="by-owner"] .owner-chip').count()) >= 1);
+await page.click('[data-testid="view-board"]');
+check('tasks: Board view = three status columns with the same rows', (await page.locator('[data-testid="task-board"] [data-testid^="col-"]').count()) === 3 && (await page.locator('[data-testid="task-board"] [data-testid="task-row"]').count()) === (await page.locator('[data-testid="task-row"]').count()));
+await page.click('[data-testid="view-list"]');
+await page.locator('[data-testid="recent-activity"] > summary').click();
+check('tasks: Recent activity lists the latest workspace changes', (await page.locator('[data-testid="recent-activity"] li').count()) > 0);
+await go('channels', '[data-testid="channels-table"]');
+check('channels: campaign rows show an open-task count that links to Manage', (await page.locator('[data-testid="open-tasks"]').count()) > 0);
 await go('channels', '[data-testid="channels-table"]');
 const channelsShow = num((await page.locator(`[data-testid="row-${worstId}"] td`).nth(4).innerText()).replace(/[DA]\s*$/, ''));
 const t3 = await ask(SHOWUP_Q);

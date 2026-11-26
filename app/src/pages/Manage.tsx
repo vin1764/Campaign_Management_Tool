@@ -23,7 +23,7 @@ export function Manage({ st, actions }: { st: AppState; actions: Actions }) {
             {peopleNames(st).map(n => <option key={n}>{n}</option>)}
           </select></label></div>
       <div className="tabs" role="tablist">
-        {([['tasks', `Tasks (${st.ws.tasks.filter(t => t.status !== 'done').length} open)`], ['campaigns', 'Campaigns'], ['bets', `Bets (${(st.ws.bets ?? []).length})`], ['edits', `Data edits (${st.ws.edits.length})`]] as [Tab, string][])
+        {([['tasks', 'Tasks'], ['campaigns', 'Campaigns'], ['bets', 'Bets'], ['edits', 'Data edits']] as [Tab, string][])
           .map(([id, label]) => <button key={id} role="tab" className={tab === id ? 'active' : ''} onClick={() => go(id)} data-testid={`tab-${id}`}>{label}</button>)}
       </div>
       {tab === 'campaigns' && <CampaignsTab st={st} actions={actions} />}

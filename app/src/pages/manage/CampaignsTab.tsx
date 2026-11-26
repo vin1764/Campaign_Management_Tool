@@ -44,7 +44,8 @@ export function CampaignsTab({ st, actions }: { st: AppState; actions: Actions }
 
   return (
     <div className="panel card" data-testid="campaigns-table">
-      <header className="card-header"><div className="ch-text"><h3>Campaigns<AskButton about={{ section: 'manage-campaigns', entities: [], asOf: st.asOf }} /><Info text="Owner and planned dates are data fields: changing them goes into the edit log. Planned budget, status and notes are your team's plan (saved in the workspace)." /></h3></div></header>
+      <header className="card-header"><div className="ch-text"><h3>Campaigns<Info text="Owner and planned dates are data fields: changing them goes into the edit log. Planned budget, status and notes are your team's plan (saved in the workspace)." /></h3></div>
+        <div className="ch-actions"><AskButton about={{ section: 'manage-campaigns', entities: [], asOf: st.asOf }} /></div></header>
       {msg && <div className={`msg ${msg.kind}`} onClick={() => setMsg(null)}>{msg.text}</div>}
       <div className="lrows">
         {s.campaigns.map(x => {

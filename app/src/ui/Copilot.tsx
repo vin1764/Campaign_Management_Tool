@@ -1,6 +1,7 @@
 // Copilot side panel (every screen). The model runs on the server; tools run here on the current data + date.
 // Presentation: a chat thread (your question right, the answer left), a quiet "Numbers checked" badge, and one
 // collapsed "Sources" toggle per answer (tools in plain words + the model). Logic (tools, grounding, cache) unchanged.
+import { withBaseline } from '../engine/taskKpi';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { httpTransport, runTurn, type Turn } from '../copilot/loop';
 import { acceptProposal, declineProposal, EMPTY_CONVERSATION, loadConversation, proposalToDraft, removeTurn, saveConversation, withTurn, type CopilotState } from '../copilot/session';
@@ -70,7 +71,7 @@ function ProposalCard({ turnId, p, st, actions, conversation, setConversation }:
   const campaign = st.s.campaigns.find(c => c.campaign_id === d.campaign_id)?.campaign_name;
   const confirm = () => {
     if (!d.title.trim() || !d.owner.trim()) { setErr('Title and owner are required.'); return; }
-    try { const r = acceptProposal(st.ws, conversation, turnId, p.id, { ...d, title: d.title.trim() }, st.me); actions.mutateWs(() => r.ws); setConversation(r.conversation); } catch (e) { setErr((e as Error).message); }
+    try { const r = acceptProposal(st.ws, conversation, turnId, p.id, withBaseline({ ...d, title: d.title.trim() }, st.ds, st.s), st.me); actions.mutateWs(() => r.ws); setConversation(r.conversation); } catch (e) { setErr((e as Error).message); }
   };
   return (
     <div className="proposal" data-testid="proposal-card">

@@ -2,6 +2,7 @@
 // so every number the model sees is computed by the same code as the dashboard. The server never sees the data
 // except through these results.
 
+import { kpiProgress } from '../engine/taskKpi';
 import type { Dataset } from '../engine/data';
 import { betKpiValue, kpiDef, suggestBetStatus } from '../engine/bets';
 import { BOTTLENECK_NOTE, bottleneckStrip } from '../engine/diagnosis';
@@ -210,12 +211,18 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: 'list_tasks',
-    description: 'Tasks in the workspace with owner, deadline, status, campaign, KPI and who created them; overdue is judged against the as-of date.',
+    description: 'Tasks in the workspace with status, owner, deadline, campaign, KPI and who created them, plus live KPI progress (baseline when the task was created → now → target, kpi_met); overdue is judged against the as-of date.',
     parameters: { type: 'object', properties: { owner: { type: 'string', maxLength: 120 }, status: { type: 'string', enum: ['todo', 'doing', 'done', 'open'] } }, additionalProperties: false },
-    run: ({ ws, s }, a) => ({
+    run: ({ ds, ws, s }, a) => ({
       as_of: s.asOf,
       tasks: ws.tasks.filter(t => (!a.owner || t.owner.toLowerCase() === String(a.owner).toLowerCase()) && (!a.status || (a.status === 'open' ? t.status !== 'done' : t.status === a.status)))
-        .map(t => ({ title: t.title, owner: t.owner, deadline: t.due, status: t.status, campaign: t.campaign_id ? s.campaigns.find(c => c.campaign_id === t.campaign_id)?.campaign_name ?? t.campaign_id : null, kpi: t.kpi ?? null, kpi_target: t.kpi_target ?? null, created_by: t.created_by, sample: t.label === 'Sample', overdue: !!t.due && t.status !== 'done' && t.due < s.asOf })),
+        .map(t => {
+          const p = kpiProgress(ds, s, t);
+          return { title: t.title, status: t.status, owner: t.owner, deadline: t.due, overdue: !!t.due && t.status !== 'done' && t.due < s.asOf,
+            campaign: t.campaign_id ? s.campaigns.find(c => c.campaign_id === t.campaign_id)?.campaign_name ?? t.campaign_id : null, kpi: t.kpi ?? null, kpi_target: t.kpi_target ?? null,
+            kpi_progress: p ? { metric: p.label, unit: p.unit, better: p.better, baseline: p.baseline, baseline_as_of: p.baselineAt, now: p.now, target: p.target, improved_by: p.gain, kpi_met: p.met } : null,
+            created_by: t.created_by, sample: t.label === 'Sample' };
+        }),
     }),
   },
   {

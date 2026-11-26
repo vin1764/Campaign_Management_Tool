@@ -35,6 +35,7 @@ function whereLine(camps: { name: string; rate: number | null }[], says: string)
   return `Worst: ${worst.name}${worst.rate != null ? ` (${fmt(worst.rate, 'pct')} ${says})` : ''}${camps.length > 1 ? ` and ${camps.length - 1} more` : ''}`;
 }
 /** which campaign flag kind belongs to which funnel step */
+const STEP_METRIC: Record<string, string> = { Registered: 'reg_rate', Confirmed: 'confirmed_rate', Came: 'show_up_rate' };
 const STEP_FLAG: Record<string, { kind: string; rate: (c: Snapshot['campaigns'][number]) => number | null; says: string }> = {
   Came: { kind: 'show-up bottleneck', rate: c => c.showRate, says: 'turned up' },
   Registered: { kind: 'conversion bottleneck', rate: c => c.regRate, says: 'registered' },
@@ -60,6 +61,7 @@ export function weekActions(s: Snapshot, strip: BottleneckStep[], leaks: Leak[],
       out.push({
         key: `step:${t.to}`, text: STEP_ACTION[t.to] ?? `Fix ${stepName(t)}`, detail: mostIn(stepLeak?.byCampaign) ?? whereLine(camps.map(c => ({ name: c.campaign_name, rate: map.rate(c) })), map.says),
         draft: { ...base, title: STEP_ACTION[t.to] ?? `Fix ${stepName(t)}`, campaign_id: camps.length === 1 ? camps[0].campaign_id : null,
+          kpi_metric: STEP_METRIC[t.to] ? { metric: STEP_METRIC[t.to], campaign_id: camps.length === 1 ? camps[0].campaign_id : null } : null, kpi_target: t.best?.rate ?? null,
           owner: own.length === 1 ? own[0] : me,
           description: `Campaigns: ${names.join(', ')}${own.length > 1 ? ` (owners: ${own.join(', ')})` : ''}. ${fl.map(f => `${f.campaign_name}: ${f.evidence}`).join(' ')} ${plus}`.trim(),
           evidence: fl.map(f => `${f.campaign_name}: ${f.evidence}`).join(' '), kpi: `${stepName(t)} rate (${names.join(', ')})` },
@@ -68,7 +70,8 @@ export function weekActions(s: Snapshot, strip: BottleneckStep[], leaks: Leak[],
       out.push({
         key: `step:${t.to}`, text: STEP_ACTION[t.to] ?? `Fix ${stepName(t)}`, detail: `${t.from} → ${t.to}: ${fmt(t.rate, 'pct')} get through`,
         draft: { title: STEP_ACTION[t.to] ?? `Fix ${stepName(t)}`, description: plus, campaign_id: null, owner: me, due: addDays(s.asOf, 7), status: 'todo', priority: 'P0',
-          kpi: `${t.from} → ${t.to} rate`, kpi_target: t.best?.rate ?? null, evidence: plus },
+          kpi: `${t.from} → ${t.to} rate`, kpi_target: t.best?.rate ?? null, evidence: plus,
+          kpi_metric: STEP_METRIC[t.to] ? { metric: STEP_METRIC[t.to], campaign_id: null } : null },
       });
     }
   }

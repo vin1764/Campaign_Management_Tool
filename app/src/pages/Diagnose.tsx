@@ -1,6 +1,7 @@
 // Diagnose — growth lead + campaign owners: "where do we lose people, and what do we act on?"
 // Under the clutter budget: one verdict, "Where we lose people" (4 step rows), "Problems to act on" (leaks + flags
 // merged, max 5 visible), and one collapsed line for the signals. Formulas live in the "i" tooltips.
+import { withBaseline } from '../engine/taskKpi';
 import { useMemo, useState } from 'react';
 import { bottleneckStrip, BOTTLENECK_NOTE, type BottleneckStep } from '../engine/diagnosis';
 import { diagnose, leaks as computeLeaks, signalLifts, type Leak } from '../engine/insights';
@@ -43,7 +44,7 @@ export function Diagnose({ st, actions }: { st: AppState; actions: Actions }) {
     if (!draft) return;
     const problem = draftError(draft);
     if (problem) { setErr(problem); return; }
-    actions.mutateWs(w => addTask(w, { ...draft, title: draft.title.trim() }, { by: 'user' }));
+    actions.mutateWs(w => addTask(w, withBaseline({ ...draft, title: draft.title.trim() }, st.ds, st.s), { by: 'user' }));
     setDone(draft.title.trim()); setDraft(null);
   };
   const shown = all ? list : list.slice(0, SHOWN);

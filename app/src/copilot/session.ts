@@ -35,7 +35,12 @@ export const withTurn = (c: CopilotState, turn: Turn, history: GContent[]): Copi
 export const removeTurn = (c: CopilotState, turnId: string): CopilotState => ({ history: c.history, turns: c.turns.filter(t => t.id !== turnId) });
 
 export function proposalToDraft(p: TaskProposal): TaskDraft {
-  return { title: p.title, description: p.rationale, campaign_id: p.campaign_id, owner: p.owner, due: p.deadline, status: 'todo', priority: 'P1', kpi: p.kpi, kpi_target: p.kpi_target, evidence: p.rationale };
+  // the live KPI is inferred from the proposal's KPI wording (one of the engine's metrics, or none)
+  const k = p.kpi.toLowerCase();
+  const metric = /turn-?up|show-?up|came|attend/.test(k) ? 'show_up_rate' : /cost per visitor/.test(k) ? 'cost_per_visitor' : /cost per registration/.test(k) ? 'cost_per_registration'
+    : /confirm/.test(k) ? 'confirmed_rate' : /regist/.test(k) ? 'reg_rate' : null;
+  return { title: p.title, description: p.rationale, campaign_id: p.campaign_id, owner: p.owner, due: p.deadline, status: 'todo', priority: 'P1', kpi: p.kpi, kpi_target: p.kpi_target, evidence: p.rationale,
+    kpi_metric: metric ? { metric, campaign_id: p.campaign_id } : null };
 }
 
 const mark = (c: CopilotState, turnId: string, proposalId: string, state: 'accepted' | 'declined'): CopilotState =>

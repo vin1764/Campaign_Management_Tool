@@ -1,6 +1,7 @@
 // Overview — the growth lead: "are we on track, where do we lose people, and what do we do this week?"
 // First glance: one computed verdict, four tiles, the biggest leak, where to move money, three actions.
 // Everything else is in collapsed Details. Presentation only: every value comes from the engine.
+import { withBaseline } from '../engine/taskKpi';
 import { useMemo, useState } from 'react';
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { bottleneckStrip } from '../engine/diagnosis';
@@ -76,11 +77,11 @@ export function Overview({ st, actions }: { st: AppState; actions: Actions }) {
   const saveOne = () => {
     if (!draft) return;
     const problem = draftError(draft); if (problem) { setErr(problem); return; }
-    actions.mutateWs(w => addTask(w, { ...draft, title: draft.title.trim() }, { by: 'user' }));
+    actions.mutateWs(w => addTask(w, withBaseline({ ...draft, title: draft.title.trim() }, st.ds, st.s), { by: 'user' }));
     setDone(`Task created: “${draft.title.trim()}”. See Manage → Tasks.`); setDraft(null);
   };
   const saveBulk = (sel: TaskDraft[]) => {
-    actions.mutateWs(w => sel.reduce((acc, t) => addTask(acc, { ...t, title: t.title.trim() }, { by: 'user' }), w));
+    actions.mutateWs(w => sel.reduce((acc, t) => addTask(acc, withBaseline({ ...t, title: t.title.trim() }, st.ds, st.s), { by: 'user' }), w));
     setDone(`${sel.length} task${sel.length === 1 ? '' : 's'} created. See Manage → Tasks.`); setBulk(null);
   };
 

@@ -32,6 +32,7 @@ export function Channels({ st }: { st: AppState }) {
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 }>({ key: 'default', dir: 1 });
   const [open, setOpen] = useState<string | null>(null);
   const [allRows, setAllRows] = useState(false);
+  const openTasks = useMemo(() => st.ws.tasks.filter(t => t.status !== 'done' && t.campaign_id).reduce((m, t) => m.set(t.campaign_id!, (m.get(t.campaign_id!) ?? 0) + 1), new Map<string, number>()), [st.ws.tasks]);
   const post = s.phase !== 'pre-event';
   const personas = s.assumptions.personas;
   const costOf = (c: CampaignMetrics) => (post ? c.cpv : c.cpr);
@@ -86,7 +87,7 @@ export function Channels({ st }: { st: AppState }) {
                 return (
                   <Fragment key={c.campaign_id}>
                     <tr onClick={() => setOpen(o => (o === c.campaign_id ? null : c.campaign_id))} style={{ cursor: 'pointer' }} data-testid={`row-${c.campaign_id}`}>
-                      <td><b>{c.campaign_name}</b><span className="sub">{c.owner_name}</span></td>
+                      <td><b>{c.campaign_name}</b>{openTasks.get(c.campaign_id) ? <a className="task-count" href="#/manage/tasks" data-testid="open-tasks" title={`${openTasks.get(c.campaign_id)} open task${openTasks.get(c.campaign_id) === 1 ? '' : 's'} for this campaign — open Manage → Tasks`} onClick={e => e.stopPropagation()}>{openTasks.get(c.campaign_id)}</a> : null}<span className="sub">{c.owner_name}</span></td>
                       <td className="r"><Num v={c.spend} f="inr" /></td>
                       <td className="r"><Num v={post ? c.visitors : c.registered} /></td>
                       <td className="r"><CostCell v={costOf(c)} spend={c.spend} pre={!post} n={post ? c.visitors : c.registered} /></td>
@@ -150,7 +151,7 @@ function CostScatter({ st, rec }: { st: AppState; rec: Map<string, Recommendatio
   // every bubble is labelled. Positions are laid out ONCE for all bubbles (deterministic, independent of render order):
   // the data are mapped to pixels with the fitted axes and the chart size; each label (left to right) takes the
   // best free spot around its bubble, avoiding bubbles, labels already placed, the average line and the plot edges.
-  const M = { top: 18, left: 4 }, YW = 44;
+  const M = { top: 18, left: 4 }, YW = 52;
   const zMax = Math.max(1, ...plotted.map(p => p.z)), zMin = 0;
   const radius = (z: number) => Math.sqrt((50 + ((z - zMin) / Math.max(1, zMax - zMin)) * 650) / Math.PI);
   const layoutCache: { key: string; at: Map<string, { dx: number; dy: number; far: boolean; w: number }> } = { key: '', at: new Map() };
@@ -227,7 +228,7 @@ function CostScatter({ st, rec }: { st: AppState; rec: Map<string, Recommendatio
             label={{ value: 'Fix or stop', position: 'insideBottomRight', fontSize: 11, fill: '#b3261e' }} />
           <XAxis type="number" dataKey="x" name={xName} domain={xa.domain} ticks={xa.ticks} tickFormatter={(v: number) => fmt(v, 'inr')} fontSize={11}
             label={{ value: xName, position: 'insideBottom', offset: -8, fontSize: 11 }} />
-          <YAxis type="number" dataKey="y" name={yName} domain={ya.domain} ticks={ya.ticks} tickFormatter={(v: number) => fmt(v, 'pct')} fontSize={11} width={44}
+          <YAxis type="number" dataKey="y" name={yName} domain={ya.domain} ticks={ya.ticks} tickFormatter={(v: number) => fmt(v, 'pct')} fontSize={11} width={52}
             label={{ value: yName, angle: -90, position: 'insideLeft', fontSize: 11, dy: 40 }} />
           <ZAxis type="number" dataKey="z" range={[50, 700]} name="Spend" />
           {bench != null && <ReferenceLine x={bench} stroke="#5d6b7c" strokeDasharray="5 4" label={{ value: `Average ${fmt(bench, 'inr')}`, position: 'top', fontSize: 11, fill: '#3b4656' }} />}
@@ -294,7 +295,8 @@ function ShareChart({ st, by }: { st: AppState; by: 'campaign' | 'persona' }) {
   const ya = shareAxis(data.flatMap(r => [r.identified, r.outcome, r.spend]));
   return (
     <div className="panel card" data-testid="share-chart">
-      <header className="card-header"><div className="ch-text"><h3>{title}<AskButton about={{ section: 'channels-share', entities: [], asOf: st.s.asOf }} /><Info text={`Share of people who gave details, of ${outcome} and of spend, per ${by} (campaign-attributed people only). A ${by} whose ${outcome} share is well below its spend share is buying people who don't come; the red bar is the biggest such gap${over ? ` (${over.name}: ${over.spend.toFixed(0)}% of spend, ${over.outcome.toFixed(0)}% of ${outcome})` : ''}.`} /></h3></div></header>
+      <header className="card-header"><div className="ch-text"><h3>{title}<Info text={`Share of people who gave details, of ${outcome} and of spend, per ${by} (campaign-attributed people only). A ${by} whose ${outcome} share is well below its spend share is buying people who don't come; the red bar is the biggest such gap${over ? ` (${over.name}: ${over.spend.toFixed(0)}% of spend, ${over.outcome.toFixed(0)}% of ${outcome})` : ''}.`} /></h3></div>
+        <div className="ch-actions"><AskButton about={{ section: 'channels-share', entities: [], asOf: st.s.asOf }} /></div></header>
         <div className="chart-legend"><span className="legend-chips" data-testid="share-legend">
           <span className="lchip"><i style={{ background: '#c9d3de' }} />Gave details</span><span className="lchip"><i style={{ background: '#1f4e79' }} />{outcome[0].toUpperCase() + outcome.slice(1)}</span>
           <span className="lchip"><i style={{ background: '#8a96a5' }} />Spend</span>{over && <span className="lchip"><i style={{ background: '#b3261e' }} />Biggest gap</span>}</span></div>
@@ -334,7 +336,8 @@ function Simulator({ st }: { st: AppState }) {
   }, [s, from, to, amount]);
   return (
     <div className="panel card" data-testid="simulator">
-      <header className="card-header"><div className="ch-text"><h3>Budget-shift simulator<AskButton about={{ section: 'channels-simulator', entities: [], asOf: s.asOf }} /><Info text="A planning estimate: every output rests on editable assumptions (diminishing returns per channel). Confirm with a 1–2 week holdout test before moving the full amount." /></h3></div></header>
+      <header className="card-header"><div className="ch-text"><h3>Budget-shift simulator<Info text="A planning estimate: every output rests on editable assumptions (diminishing returns per channel). Confirm with a 1–2 week holdout test before moving the full amount." /></h3></div>
+        <div className="ch-actions"><AskButton about={{ section: 'channels-simulator', entities: [], asOf: s.asOf }} /></div></header>
       <div className="form-grid">
         <label>Move from<select value={from} onChange={e => setFrom(e.target.value)} data-testid="sim-from">{s.campaigns.map(c => <option key={c.campaign_id} value={c.campaign_id}>{c.campaign_name}</option>)}</select></label>
         <label>Move to<select value={to} onChange={e => setTo(e.target.value)} data-testid="sim-to">{s.campaigns.map(c => <option key={c.campaign_id} value={c.campaign_id}>{c.campaign_name}</option>)}</select></label>

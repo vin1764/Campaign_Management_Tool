@@ -84,10 +84,16 @@ export function taskDraftFromLeak(leak: Leak, s: Snapshot, me: string): TaskDraf
     status: 'todo', priority: leak.count > 0 ? 'P1' : 'P2',
     kpi: `${leak.label}: people affected (${leak.stage})`,
     kpi_target: null,
+    kpi_metric: { metric: `leak:${leak.key}`, campaign_id: campaign },
     evidence: `${leak.count} people as of ${s.asOf}. ${leak.why}`,
   };
 }
 
+/** the live KPI a flag's task moves (engine/taskKpi.ts) */
+const FLAG_METRIC: Record<string, (s: Snapshot) => string> = {
+  'show-up bottleneck': () => 'show_up_rate', 'conversion bottleneck': () => 'reg_rate',
+  'inefficient spend': s => (s.phase === 'pre-event' ? 'cost_per_registration' : 'cost_per_visitor'), 'momentum drop': () => 'registrations', 'goal gap': () => 'visitors',
+};
 const FLAG_KPI: Record<string, string> = {
   'show-up bottleneck': 'turn-up rate (registrants let in ÷ registrations)',
   'conversion bottleneck': 'gave details → registered rate',
@@ -109,6 +115,7 @@ export function taskDraftFromFlag(flag: Flag, s: Snapshot, me: string): TaskDraf
     status: 'todo', priority: flag.severity === 'high' ? 'P0' : flag.severity === 'medium' ? 'P1' : 'P2',
     kpi: FLAG_KPI[flag.kind] ?? flag.kind,
     kpi_target: null,
+    kpi_metric: FLAG_METRIC[flag.kind] ? { metric: FLAG_METRIC[flag.kind](s), campaign_id: flag.campaign_id } : null,
     evidence: flag.evidence,
   };
 }

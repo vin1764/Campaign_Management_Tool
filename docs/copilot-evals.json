@@ -491,6 +491,40 @@
         "stage": "registration"
       },
       "notes": "Correlates at Identified → Registered (and the form-abandon leak); the reason is not recorded."
+    },
+    {
+      "id": "q33",
+      "category": "execution",
+      "question": "Is any task working yet? Show a task KPI when it was created and now.",
+      "as_of": "latest",
+      "expect_tools": [
+        "list_tasks"
+      ],
+      "expect": [
+        {
+          "tool": "list_tasks",
+          "path": "tasks[has:kpi_progress.now].kpi_progress.baseline"
+        },
+        {
+          "tool": "list_tasks",
+          "path": "tasks[has:kpi_progress.now].kpi_progress.now"
+        }
+      ]
+    },
+    {
+      "id": "q34",
+      "category": "execution",
+      "question": "How many tasks are still to do, and how many have met their KPI?",
+      "as_of": "latest",
+      "expect_tools": [
+        "list_tasks"
+      ],
+      "expect": [
+        {
+          "tool": "list_tasks",
+          "path": "tasks[status=todo]#count"
+        }
+      ]
     }
   ]
 }

@@ -7,10 +7,10 @@ export const LEAK_ACTION: Record<string, string> = {
   no_intent_confirmed: 'Re-engage confirmed people who show no signal',
 };
 /** a decision task's title; the campaign is the task's own field (shown as its second line), so it is not repeated */
-export const decisionTaskTitle = (decision: string, ratio?: number | null) => {
-  const why = ratio != null && Number.isFinite(ratio) ? `: costs ${ratio.toFixed(1)}× the average per visitor` : '';
-  return decision === 'STOP' ? `Stop or cut spend${why}` : decision === 'SCALE' ? `Invest more${why}` : decision === 'FIX' ? `Fix what holds it back${why}` : 'Review the decision';
-};
+// no numbers in the title: they were true on the planning date and would contradict the screens later
+export const decisionTaskTitle = (decision: string) =>
+  decision === 'STOP' ? 'Stop or cut spend that brings few visitors' : decision === 'SCALE' ? 'Invest more where visitors come cheaply'
+    : decision === 'FIX' ? 'Fix what holds this campaign back' : 'Review the decision';
 /** short nouns for leaks ("275 unfinished registrations") */
 export const LEAK_NOUN: Record<string, string> = {
   confirmed_no_show: 'confirmed people not coming', form_abandon: 'unfinished registrations', waitlist_stuck: 'people stuck on the waitlist',

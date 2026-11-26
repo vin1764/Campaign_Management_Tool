@@ -1,4 +1,5 @@
 import { dayMonth, decisionTaskTitle, LEAK_ACTION, LEAK_NOUN } from './plain';
+import { kpiValue, type KpiRef } from './taskKpi';
 import { uid } from './uid';
 import { addDays, eventDays, istDate, type Dataset, type Edit } from './data';
 import { DEFAULT_ASSUMPTIONS, withDefaults, type Assumptions } from './config';
@@ -20,6 +21,10 @@ export interface Task {
   label?: 'Sample';
   /** what happened to this task, oldest first (created, status / owner / deadline changes, edits) */
   history?: TaskEvent[];
+  /** live KPI: the metric it moves (see engine/taskKpi.ts) and its value when the task was created */
+  kpi_metric?: KpiRef | null;
+  kpi_baseline?: number | null;
+  kpi_baseline_at?: string;
 }
 export interface TaskEvent { at: string; by: string; text: string }
 export interface CampaignMeta { status: 'active' | 'scaling' | 'fixing' | 'paused' | 'stopped'; planned_budget_inr: number | null; notes: string }
@@ -86,11 +91,13 @@ export function seedTasks(ds: Dataset, asOf: string, assumptions: Assumptions = 
   const load = new Map<string, number>();
   const ownerOf = (cid: string | null) => (cid && byId.get(cid)?.owner_name) || 'Growth lead';
   const tasks: Task[] = [];
-  const t = (title: string, description: string, campaign_id: string | null, dueDate: string, priority: Task['priority'], evidence: string, kpi: string) => {
+  const t = (title: string, description: string, campaign_id: string | null, dueDate: string, priority: Task['priority'], evidence: string, kpi: string, metric?: string) => {
     const owner = ownerOf(campaign_id);
     load.set(owner, (load.get(owner) ?? 0) + 1);
+    const kpi_metric = metric ? { metric, campaign_id } : null;
     tasks.push({ id: uid('T'), title, description, campaign_id, owner, due: dueDate, status: 'todo', priority, created_by: 'seed', created_at: now, evidence, kpi, label: 'Sample',
-      history: [{ at: now, by: 'sample', text: 'Generated from the diagnosis' }] });
+      history: [{ at: now, by: 'sample', text: 'Generated from the diagnosis' }],
+      ...(kpi_metric ? { kpi_metric, kpi_baseline: kpiValue(ds, s, kpi_metric), kpi_baseline_at: day } : {}) });
   };
   // leak tasks: one per leak (up to 3), each for one campaign; biggest groups first, preferring owners with the fewest tasks so far
   const cands = leaks.filter(l => l.count > 0).flatMap(l => {
@@ -105,7 +112,7 @@ export function seedTasks(ds: Dataset, asOf: string, assumptions: Assumptions = 
       usedLeaks.add(c.l.key);
       const name = byId.get(c.cid)?.campaign_name ?? c.cid;
       t(LEAK_ACTION[c.l.key] ?? c.l.label, c.l.suggestedAction, c.cid, due(3), tasks.length === 0 ? 'P0' : 'P1',
-        `${c.n} of the ${c.l.count} ${LEAK_NOUN[c.l.key] ?? `people in "${c.l.label}"`} came via ${name} (by ${dayMonth(day)}). ${c.l.why}`, `${LEAK_NOUN[c.l.key] ?? c.l.label} at ${name}: count goes down`);
+        `${c.n} of the ${c.l.count} ${LEAK_NOUN[c.l.key] ?? `people in "${c.l.label}"`} came via ${name} (by ${dayMonth(day)}). ${c.l.why}`, `${LEAK_NOUN[c.l.key] ?? c.l.label} at ${name}: count goes down`, `leak:${c.l.key}`);
     }
   }
   // decision tasks: STOP / SCALE calls, preferring owners with the fewest tasks
@@ -114,7 +121,7 @@ export function seedTasks(ds: Dataset, asOf: string, assumptions: Assumptions = 
   const recs = d.recommendations.filter(x => (x.decision === 'STOP' || x.decision === 'SCALE') && (!nowDec || nowDec.get(x.campaign_id) === x.decision))
     .sort((a, b) => (load.get(ownerOf(a.campaign_id)) ?? 0) - (load.get(ownerOf(b.campaign_id)) ?? 0) || (a.decision === 'STOP' ? -1 : 1));
   for (const r of recs.slice(0, 2))
-    t(decisionTaskTitle(r.decision, r.value != null && r.benchmark ? r.value / r.benchmark : null), `${r.decision === 'STOP' ? 'Stop' : 'Invest more'} per the decision rules.`, r.campaign_id, due(7), 'P1', r.reasons.join(' '), `${r.metricUsed} vs blended`);
+    t(decisionTaskTitle(r.decision), `${r.decision === 'STOP' ? 'Stop' : 'Invest more'} per the decision rules.`, r.campaign_id, due(7), 'P1', r.reasons.join(' '), `${r.metricUsed} vs the average`, s.phase === 'pre-event' ? 'cost_per_registration' : 'cost_per_visitor');
   return tasks;
 }
 

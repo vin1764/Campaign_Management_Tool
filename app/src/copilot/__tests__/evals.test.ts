@@ -13,9 +13,9 @@ const file = JSON.parse(readFileSync(new URL('../../../../docs/copilot-evals.jso
 const src = JSON.parse(readFileSync(new URL('../../../public/data/source.json', import.meta.url), 'utf8')) as SourcePack;
 
 describe('docs/copilot-evals.json', () => {
-  it('has 25–30 cases covering every required category, valid tools and follow-up links', () => {
+  it('has 25–32 cases covering every required category, valid tools and follow-up links', () => {
     expect(file.cases.length).toBeGreaterThanOrEqual(25);
-    expect(file.cases.length).toBeLessThanOrEqual(30);
+    expect(file.cases.length).toBeLessThanOrEqual(32); // 30 + the 2 task-progress cases
     expect(new Set(file.cases.map(c => c.id)).size).toBe(file.cases.length);
     for (const cat of ['lookup', 'calculation', 'comparison', 'diagnosis', 'recommendation', 'after-edit', 'follow-up', 'cannot-answer', 'execution'])
       expect(file.cases.some(c => c.category === cat), cat).toBe(true);

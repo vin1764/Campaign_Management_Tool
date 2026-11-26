@@ -96,11 +96,12 @@ function buildContext(pack: SourcePack, c: EvalCase, label: string): ToolContext
   return { ds, s: snapshot(ds, asOf, ws.assumptions), ws, asOf, datasetLabel: label };
 }
 
-/** Path into a tool result: a.b[0].c · arr[key=value] (filter) · arr[min:field] / arr[max:field] · …#count */
+/** Path into a tool result: a.b[0].c · arr[key=value] (filter) · arr[has:a.b] (non-null) · arr[min:field] / arr[max:field] · …#count */
 export function resolvePath(obj: unknown, path: string): unknown {
   const count = path.endsWith('#count');
   let cur: unknown = obj;
-  for (const seg of (count ? path.slice(0, -6) : path).split('.')) {
+  // split on dots outside [...] (a filter may itself contain a dotted path, e.g. [has:kpi_progress.now])
+  for (const seg of (count ? path.slice(0, -6) : path).split(/\.(?![^[]*\])/)) {
     const m = /^([^[\]]*)(?:\[([^\]]+)\])?$/.exec(seg);
     if (!m) return undefined;
     if (Array.isArray(cur) && m[1]) cur = cur[0];
@@ -108,8 +109,9 @@ export function resolvePath(obj: unknown, path: string): unknown {
     if (m[2] != null) {
       if (!Array.isArray(cur)) return undefined;
       const sel = m[2];
-      const mm = /^(min|max):(.+)$/.exec(sel), eq = /^([^=]+)=(.*)$/.exec(sel);
+      const mm = /^(min|max):(.+)$/.exec(sel), eq = /^([^=]+)=(.*)$/.exec(sel), has = /^has:(.+)$/.exec(sel);
       if (/^\d+$/.test(sel)) cur = cur[Number(sel)];
+      else if (has) cur = cur.filter(x => resolvePath(x, has[1]) != null);
       else if (mm) {
         const valid = cur.filter(x => typeof (x as Record<string, unknown>)?.[mm[2]] === 'number');
         cur = valid.reduce((a, b) => (a == null || (mm[1] === 'min' ? (b as any)[mm[2]] < (a as any)[mm[2]] : (b as any)[mm[2]] > (a as any)[mm[2]]) ? b : a), undefined as unknown);
