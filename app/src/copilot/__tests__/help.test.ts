@@ -31,6 +31,12 @@ describe('help / meta questions', () => {
     // the same content forced into the data template fails the help checks
     expect(helpChecks(`From the data: 2,050 verified visitors.\nAssumption: none.`).some(c => !c.pass)).toBe(true);
   });
+  it('live finding: the event name\'s year in a help answer is not flagged as an unchecked number', async () => {
+    const live = `I am your Growth Analyst copilot for ${ctx.s.event.event_name}.\nThe Growth Command Center helps you track attendee growth.\nTry:\n- Are we on track?\n- Which campaign should we stop?`;
+    const { turn } = await runTurn({ question: 'What can you do?', history: [], ctx, transport: say(live) });
+    expect(turn.grounding?.grounded).toBe(true);
+    expect(helpChecks(turn.answer!).filter(c => !c.pass)).toEqual([]);
+  });
 });
 
 describe('answers render markdown', () => {

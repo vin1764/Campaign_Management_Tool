@@ -126,7 +126,9 @@ export async function runTurn(o: {
       const text = content.parts.filter(p => typeof p.text === 'string' && !p.thought).map(p => p.text).join('').trim();
       if (!text) return fail('empty');
       turn.answer = text;
-      turn.grounding = checkGrounding(text, turn.steps.map(s => s.result), o.question);
+      // sources: this turn's tool results, the question, and the context line the model was given (dataset, event
+      // name, as-of date) — e.g. "CampusFest 2025" in a help answer is not an unchecked number
+      turn.grounding = checkGrounding(text, turn.steps.map(s => s.result), `${o.question}\n${context}`);
       return { turn, history: commit() };
     }
     const responses: GPart[] = [];

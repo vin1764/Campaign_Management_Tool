@@ -55,3 +55,29 @@ The one miss: the answer gives the worst campaigns' show-up (50.0%) but not the 
 > * **What the data cannot establish:** The reason why registrants from Paid Social and Creator Partners did not show up is not recorded. As noted in the schema, the dataset does not contain exit or no-show surveys. 
 > * **Assumption:** Registrants from Paid Social and Creator Partners may have lower intent or less pre-event engagement (such as brochure downloads or questions asked) compared to ambassador or college partnership channels. 
 > * **To test this:** Deploy a brief, one-question SMS or email survey to no-shows asking why they missed the event, and test high-intent pre-event actions (like brochure downloads) in early campaign touchpoints.
+
+## Help question (system prompt rule 15): one live call
+
+"What can you do?" · 1 model call · replied by gemini-3.5-flash-lite · no tools (none pre-fetched, none called)
+
+- ✓ help: no "From the data" / "Assumption" headings
+- ✓ help: 2–3 example questions
+- ✗ help: says what the Growth Center and the copilot do
+
+Findings, both fixed after this call (offline test added): (1) the check "says what the Growth Center does" was too literal (the answer says "Growth Command Center") and now accepts that wording; (2) the grounding badge flagged "2025" from the event name in the context line. The context line (dataset, event name, as-of date) is now one of the grounding sources, like the question; the matching logic is unchanged.
+
+> I am your Growth Analyst copilot for CampusFest 2025. 
+> 
+> The Growth Command Center helps you track attendee growth across your fest. Here is what you can do here:
+> * **Overview:** Check if you are on track against your registration and check-in targets, spend, and daily pace.
+> * **Channels:** Review campaign performance (Scale, Keep, Fix, or Stop) and simulate budget reallocations.
+> * **Diagnose:** Find the exact funnel steps where people drop off or get lost.
+> * **Manage:** Track and assign tasks, or propose new ones based on data.
+> * **Settings:** Review assumptions and projections.
+> 
+> I answer questions strictly using the loaded data and dates, verify numbers through calculations, and can propose action tasks for your team to confirm.
+> 
+> Here are a few example questions you can ask me:
+> * "Are we on track to hit our attendance target?"
+> * "Which campaign should we scale or stop?"
+> * "Where in the funnel are we losing the most people?"

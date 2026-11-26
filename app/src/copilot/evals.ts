@@ -188,6 +188,6 @@ export function helpChecks(answer: string): EvalScore['checks'] {
   return [
     { name: 'help: no "From the data" / "Assumption" headings', pass: !/from the data:|assumption:/i.test(answer), detail: '' },
     { name: 'help: 2–3 example questions', pass: examples.length >= 2 && examples.length <= 4, detail: `${examples.length} found` },
-    { name: 'help: says what the Growth Center and the copilot do', pass: /growth center|dashboard/i.test(answer) && /copilot|ask|question/i.test(answer), detail: '' },
+    { name: 'help: says what the Growth Center and the copilot do', pass: /growth( command)? cent(er|re)|dashboard|overview/i.test(answer) && /copilot|ask|question/i.test(answer), detail: '' },
   ];
 }

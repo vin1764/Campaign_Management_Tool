@@ -139,7 +139,7 @@ The browser check runs every screen on both datasets (see Testing).
 
 ## Testing
 
-`cd app && npm test` runs offline (no network, no keys): **333 tests**.
+`cd app && npm test` runs offline (no network, no keys): **334 tests**.
 
 | File | Tests | What |
 |---|---|---|
