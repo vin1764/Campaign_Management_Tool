@@ -126,6 +126,11 @@ async function checkScreens(label, exp) {
 
   // ---- Diagnose
   await go('diagnose', '[data-testid="bottleneck"]');
+  check(`[${label}] diagnose: verdict names the top recoverable step and its +N`, /^Fix .+ first: up to \+[\d,]+ visitors/.test(await text('[data-testid="verdict"] p')), await text('[data-testid="verdict"] p'));
+  check(`[${label}] diagnose: leaks ranked largest first`, await page.locator('[data-testid="leaks"] .leakrow .cnt').allInnerTexts().then(v => v.map(x => num(x)).every((x, i, a) => i === 0 || x <= a[i - 1])));
+  check(`[${label}] diagnose: at most 5 flags visible until "show all"`, (await page.locator('[data-testid="flag-row"]').count()) <= 5);
+  check(`[${label}] diagnose: signals collapsed by default with a computed one-line summary`, (await page.locator('[data-testid="signals"]').count()) === 0 && /predict|signal|measurable|judge/i.test(await text('[data-testid="signals-panel"] h3')));
+  await openDetails();
   check(`[${label}] diagnose: bottleneck step with the most recoverable visitors highlighted`, (await page.locator('[data-testid="top-step"]').count()) === 1 && /\+[\d,]+\s*A?\s*visitors/.test(await text('[data-testid="top-step"]')), await text('[data-testid="top-step"]'));
   check(`[${label}] diagnose: +N values labelled upper bounds, not additive`, /upper bound/i.test(await text('[data-testid="bottleneck"]')) && /not additive|don.t add|do not add/i.test(await text('[data-testid="bottleneck"]')));
   if (exp.untestable) check(`[${label}] diagnose: untestable signals listed in one line`, /not testable/i.test(await text('[data-testid="untestable-signals"]')));
@@ -182,6 +187,7 @@ await go('channels', '[data-testid="channels-table"]');
 await page.locator('[data-testid="channels-table"] tbody tr[data-testid^="row-"]').first().click();
 await shot('02-channels-2025.png', true);
 await go('diagnose', '[data-testid="bottleneck"]');
+await closeDetails();
 await shot('02b-diagnose-2025.png', true);
 
 // ---- replay history: pre-event has no visitors and a projected basis
@@ -228,6 +234,7 @@ await go('overview', '[data-testid="kpi-visitors"]');
 await closeDetails();
 await shot('06-overview-2026.png', true);
 await go('diagnose', '[data-testid="bottleneck"]');
+await closeDetails();
 await shot('06b-diagnose-2026.png', true);
 await openCopilot();
 await copilotReady();

@@ -6,10 +6,13 @@ import { addTask, type TaskDraft } from '../engine/workspace';
 import type { Actions, AppState } from '../state/useApp';
 import { peopleNames } from '../ui/nav';
 import { Mark, Num } from '../ui/Num';
+import { Details, Verdict } from '../ui/Layout';
+import { diagnoseVerdict, flagsTitle, funnelTitle, leaksTitle, signalsSummary } from '../ui/verdicts';
 import { TaskForm } from './manage/TaskForm';
 import { draftError } from '../state/taskFilters';
 
 const PAGE = 20;
+const FLAGS_SHOWN = 5;
 const EVIDENCE_LABEL = { measured: 'measured in this data', hypothesis: 'hypothesis — not measurable yet', structural: 'follows from the data structure' } as const;
 
 export function Diagnose({ st, actions }: { st: AppState; actions: Actions }) {
@@ -21,6 +24,19 @@ export function Diagnose({ st, actions }: { st: AppState; actions: Actions }) {
   const [draft, setDraft] = useState<TaskDraft | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [allFlags, setAllFlags] = useState(false);
+  // flags grouped by campaign (or area), groups ordered by their highest severity; at most FLAGS_SHOWN rows unless "show all"
+  const flagGroups = useMemo(() => {
+    const rank = { high: 0, medium: 1, info: 2 } as const;
+    const m = new Map<string, typeof d.flags>();
+    for (const f of d.flags) { if (!m.has(f.campaign_name)) m.set(f.campaign_name, []); m.get(f.campaign_name)!.push(f); }
+    const groups = [...m.entries()].map(([g, fs]) => [g, [...fs].sort((a, b) => rank[a.severity] - rank[b.severity])] as const)
+      .sort((a, b) => rank[a[1][0].severity] - rank[b[1][0].severity] || b[1].length - a[1].length);
+    if (allFlags) return groups;
+    let left = FLAGS_SHOWN; const out: (readonly [string, typeof d.flags])[] = [];
+    for (const [g, fs] of groups) { if (left <= 0) break; out.push([g, fs.slice(0, left)]); left -= Math.min(left, fs.length); }
+    return out;
+  }, [d.flags, allFlags]);
 
   const open = (t: TaskDraft) => { setErr(null); setDone(null); setDraft(t); };
   const save = () => {
@@ -33,7 +49,8 @@ export function Diagnose({ st, actions }: { st: AppState; actions: Actions }) {
 
   return (
     <>
-      <div className="page-head"><h2>Diagnose</h2><p>Where people are lost between stages, as of {asOf}. Every “why” is computed from this data or labelled a hypothesis.</p></div>
+      <div className="page-head"><h2>Diagnose</h2><p>Where people are lost between stages. Every “why” is computed from this data or labelled a hypothesis.</p></div>
+      <Verdict text={diagnoseVerdict(strip)} asOf={asOf} phase={s.phase} />
       {done && <div className="msg ok" data-testid="task-created">Task created: “{done}”. See Manage → Tasks.</div>}
       {draft && (
         <div className="overlay" role="dialog" aria-modal="true">
@@ -46,7 +63,7 @@ export function Diagnose({ st, actions }: { st: AppState; actions: Actions }) {
       )}
 
       <div className="panel" data-testid="bottleneck">
-        <header><h3>Bottleneck</h3><span className="hint">Ranked by visitors recoverable if the step matched its best campaign — not by raw rate. Campaign-identified people only (walk-ins are a side bucket).</span></header>
+        <header><h3>{funnelTitle(strip)}</h3><span className="hint">Steps ranked by visitors recoverable if the step matched its best campaign — not by raw rate. Campaign-identified people only.</span></header>
         <div className="strip" style={{ gridTemplateColumns: `repeat(${strip.length}, minmax(0, 1fr))` }}>
           {strip.map(x => (
             <div key={x.to} className={`step ${x.top ? 'weakest' : ''}`} data-testid={x.top ? 'top-step' : 'bottleneck-step'}>
@@ -61,29 +78,34 @@ export function Diagnose({ st, actions }: { st: AppState; actions: Actions }) {
       </div>
 
       <div className="panel" data-testid="flags">
-        <header><h3>Flags</h3><span className="hint">Sorted by severity. Thresholds are assumptions<Mark kind="assumption" /> (Settings).</span></header>
+        <header><h3>{flagsTitle(d.flags)}</h3><span className="hint">Grouped by campaign, highest severity first. Thresholds are assumptions<Mark kind="assumption" /> (Settings).</span></header>
         <table className="grid">
-          <thead><tr><th>Severity</th><th>What</th><th>Evidence</th><th></th></tr></thead>
           <tbody>
-            {d.flags.map((f, i) => (
-              <tr key={i}>
-                <td><span className={`sev ${f.severity}`}>{f.severity}</span></td>
-                <td><b>{f.message}</b><span className="sub">{f.kind}{f.campaign_id ? ` · ${f.campaign_name}` : ''}</span></td>
-                <td>{f.evidence}<Mark kind="data" /></td>
-                <td className="r"><button className="btn small" onClick={() => open(taskDraftFromFlag(f, s, st.me))} data-testid="flag-task">Create task</button></td>
-              </tr>))}
-            {!d.flags.length && <tr><td colSpan={4} className="empty">No flags at this date.</td></tr>}
+            {flagGroups.flatMap(([g, fs]) => [
+              <tr key={`g-${g}`} className="group"><td colSpan={3}><b>{g}</b></td></tr>,
+              ...fs.map((f, i) => (
+                <tr key={`${g}-${i}`} data-testid="flag-row">
+                  <td style={{ width: 80 }}><span className={`sev ${f.severity}`}>{f.severity}</span></td>
+                  <td><b>{f.message}</b><span className="sub">{f.kind} · {f.evidence}</span></td>
+                  <td className="r"><button className="btn small" onClick={() => open(taskDraftFromFlag(f, s, st.me))} data-testid="flag-task">Create task</button></td>
+                </tr>))])}
+            {!d.flags.length && <tr><td colSpan={3} className="empty">No flags at this date.</td></tr>}
           </tbody>
         </table>
+        {d.flags.length > FLAGS_SHOWN && <button className="btn small" data-testid="flags-all" onClick={() => setAllFlags(v => !v)}>{allFlags ? 'Show fewer' : `Show all ${d.flags.length}`}</button>}
       </div>
 
-      <h3 style={{ margin: '4px 0 10px' }}>Leaks — people already reached, lost between stages</h3>
-      <div className="cards2" data-testid="leaks">
-        {leaks.map(l => <LeakCard key={l.key} l={l} onTask={() => open(taskDraftFromLeak(l, s, st.me))} />)}
+      <div className="panel" data-testid="leaks-panel">
+        <header><h3>{leaksTitle(leaks)}</h3><span className="hint">People already reached, lost between stages — largest first. Open a row for the full explanation and the people.</span></header>
+        <div data-testid="leaks" className="leaklist">
+          {[...leaks].sort((a, b) => b.count - a.count).map(l => <LeakCard key={l.key} l={l} onTask={() => open(taskDraftFromLeak(l, s, st.me))} />)}
+        </div>
       </div>
 
-      <div className="panel" data-testid="signals">
-        <header><h3>Show-up signals</h3><span className="hint">Do registrants who did X before the event show up more? Measured only on check-ins up to {asOf}.</span></header>
+      <div className="panel" data-testid="signals-panel">
+        <header><h3>{signalsSummary(lifts)}</h3><span className="hint">Show-up signals: do registrants who did X before the event show up more? Check-ins up to {asOf}.</span></header>
+        <Details id="diagnose-signals" summary="Signal table">
+        <div data-testid="signals">
         {!lifts.length ? <p className="hint">Not measurable yet: {s.totals.visitors === 0 ? `no verified admissions exist on or before ${asOf}.` : 'no pre-event engagement records in this data.'}</p> : (
           <table className="grid">
             <thead><tr><th>Signal (before the event)</th><th className="r">With: people</th><th className="r">With: show-up</th><th className="r">Without: people</th><th className="r">Without: show-up</th><th className="r">Lift</th><th>Verdict</th></tr></thead>
@@ -104,6 +126,8 @@ export function Diagnose({ st, actions }: { st: AppState; actions: Actions }) {
         {lifts.some(l => l.verdict === 'not testable') && <p className="hint" data-testid="untestable-signals">
           Not testable (no comparison group): {lifts.filter(l => l.verdict === 'not testable').map(l => `${l.signal} — ${l.untestable}`).join(' · ')}.</p>}
         <p className="hint">Verdict rules (minimum group size {s.assumptions.signalMinPeople}, noise floor {s.assumptions.signalNoiseFloorPP} pp) are assumptions<Mark kind="assumption" />. Correlation, not proof of cause.</p>
+        </div>
+        </Details>
       </div>
     </>
   );
@@ -121,17 +145,20 @@ function LeakCard({ l, onTask }: { l: Leak; onTask: () => void }) {
   const pages = Math.max(1, Math.ceil(flat.length / PAGE));
   const slice = flat.slice(page * PAGE, page * PAGE + PAGE);
   return (
-    <div className="panel" data-testid={`leak-${l.key}`}>
-      <header><h3>{l.label}</h3><span className="badge">{l.stage}</span><span className="spacer" /><b style={{ fontSize: 20 }}><Num v={l.count} /></b></header>
-      <p style={{ margin: '0 0 6px' }}><span className={`badge ${l.evidence === 'hypothesis' ? 'seed' : ''}`}>{EVIDENCE_LABEL[l.evidence]}</span> {l.why}</p>
-      <p className="hint" style={{ margin: '0 0 8px' }}><b>Suggested action:</b> {l.suggestedAction}</p>
-      {l.count > 0 && <div className="hint">By campaign: {groups.map(([g, ps]) => `${g} ${ps.length}`).join(' · ')}</div>}
-      <div className="row" style={{ marginTop: 8 }}>
-        <button className="btn small primary" onClick={onTask} data-testid="leak-task">Create task</button>
-        {l.count > 0 && <button className="btn small" onClick={() => setShowPeople(v => !v)} data-testid="leak-people">{showPeople ? 'Hide people' : `Show ${l.count} people`}</button>}
+    <div className={`panel leakrow ${showPeople ? 'open' : ''}`} data-testid={`leak-${l.key}`}>
+      <div className="leakhead">
+        <b className="cnt"><Num v={l.count} /></b>
+        <div className="what"><b>{l.label}</b> <span className="badge">{l.stage}</span>
+          <span className={`sub ${showPeople ? '' : 'clamp1'}`}>{l.why}</span></div>
+        <div className="row">
+          <button className="btn small primary" onClick={onTask} data-testid="leak-task">Create task</button>
+          {l.count > 0 && <button className="btn small" onClick={() => setShowPeople(v => !v)} data-testid="leak-people">{showPeople ? 'Close' : `Details & ${l.count} people`}</button>}
+        </div>
       </div>
       {showPeople && (
         <>
+          <p style={{ margin: '6px 0' }}><span className={`badge ${l.evidence === 'hypothesis' ? 'seed' : ''}`}>{EVIDENCE_LABEL[l.evidence]}</span> <b>Suggested action:</b> {l.suggestedAction}</p>
+          {l.count > 0 && <div className="hint">By campaign: {groups.map(([g, ps]) => `${g} ${ps.length}`).join(' · ')}</div>}
           <table className="grid" style={{ marginTop: 8 }}>
             <thead><tr><th>Campaign</th><th>Person</th><th>Detail</th></tr></thead>
             <tbody>{slice.map(({ g, p }) => <tr key={p.person_id}><td>{g}</td><td>{p.person_name}<span className="sub">{p.person_id}</span></td><td>{p.detail}</td></tr>)}</tbody>

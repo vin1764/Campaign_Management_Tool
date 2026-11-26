@@ -270,3 +270,10 @@ ol.actions li .btn { margin-left: 8px; }
 dl.facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px 16px; margin: 8px 0 0; }
 dl.facts dt { font-size: 11px; color: var(--muted); }
 dl.facts dd { margin: 0; }
+.leaklist { display: grid; gap: 8px; }
+.leakrow { margin: 0; padding: 10px 12px; }
+.leakhead { display: grid; grid-template-columns: 70px 1fr auto; gap: 12px; align-items: center; }
+.leakhead .cnt { font-size: 20px; text-align: right; }
+.leakhead .what .sub { display: block; }
+.sub.clamp1 { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+tr.group td { background: #f6f7f9; font-size: 12px; padding-top: 6px; }
