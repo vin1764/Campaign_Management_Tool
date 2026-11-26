@@ -277,3 +277,10 @@ dl.facts dd { margin: 0; }
 .leakhead .what .sub { display: block; }
 .sub.clamp1 { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
 tr.group td { background: #f6f7f9; font-size: 12px; padding-top: 6px; }
+
+/* colour = meaning only (rule 6): amber is reserved for FIX / medium severity; everything else neutral */
+.pill.upload { background: var(--accent-soft); color: var(--accent); }
+.badge.seed { border-color: var(--line-strong); color: var(--muted); }
+.badge.sample { background: #eef0f3; border-color: #eef0f3; color: var(--muted); font-weight: 600; }
+.phase.event-days { background: var(--accent-soft); color: var(--accent); }
+.mk-assumption { color: #4a5a6e; background: #fff; border: 1px solid #b9c2ce; }

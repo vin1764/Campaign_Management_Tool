@@ -5,6 +5,7 @@ import { ASSUMPTION_META, DEFAULT_ASSUMPTIONS, validateAssumptions, withDefaults
 import { EVENT_TYPES } from '../engine/schema';
 import type { Actions, AppState } from '../state/useApp';
 import { Mark } from '../ui/Num';
+import { Details } from '../ui/Layout';
 
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 const meta = (key: string) => ASSUMPTION_META.find(m => m.key === key);
@@ -98,6 +99,9 @@ export function Settings({ st, actions }: { st: AppState; actions: Actions }) {
         </div>
       </div>
 
+      <div className="panel">
+        <header><h3>Simulator saturation and persona mapping</h3><span className="hint">Secondary assumptions: open to edit</span></header>
+        <Details id="settings-elasticity" summary="Budget simulator saturation (elasticity per channel)">
       <div className="panel" data-testid="settings-elasticity">
         <header><h3>Budget simulator saturation (e)</h3><span className="hint">outcome ∝ spend^(1/(1+e)) — higher e saturates faster</span></header>
         <div className="form-grid settings-grid">
@@ -119,6 +123,8 @@ export function Settings({ st, actions }: { st: AppState; actions: Actions }) {
         </table>
       </div>
 
+        </Details>
+        <Details id="settings-personas" summary="Persona mapping (channel → persona)">
       <div className="panel" data-testid="settings-personas">
         <header><h3>Personas</h3><span className="hint">{meta('personas')?.why}</span><span className="spacer" />
           <button className="btn small" onClick={() => set(x => { x.personas.splice(x.personas.findIndex(p => p.walkIns) >= 0 ? x.personas.findIndex(p => p.walkIns) : x.personas.length, 0, { name: `Persona ${x.personas.length + 1}`, channels: [] }); })}>Add persona</button></header>
@@ -137,6 +143,8 @@ export function Settings({ st, actions }: { st: AppState; actions: Actions }) {
             </tr>))}</tbody>
         </table>
         <p className="hint">Channels in no persona show as “Unmapped” on Channels — never dropped. A channel ticked in two personas counts in the first one.</p>
+      </div>
+        </Details>
       </div>
     </>
   );

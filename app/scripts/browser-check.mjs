@@ -217,7 +217,9 @@ await checkScreens('2026', { visitors: E26.visitors, registrations: E26.registra
   admitted: E26.funnel.admitted, awc: E26.side.attended_without_confirming, awr: E26.side.attended_without_registering, walkIns: E26.side.walk_ins,
   versions: 3, campaigns: Object.keys(E26.per_campaign).length, zeroSpendId: Object.entries(E26.per_campaign).find(([, v]) => v.spend === 0)?.[0], unmapped: 'radio' });
 await shot('05-channels-personas-2026.png', true);
-await go('settings', '[data-testid="settings-personas"]');
+await go('settings', '[data-testid="settings-save"]');
+check('settings: elasticity and persona mapping are collapsed by default (secondary)', (await page.locator('[data-testid="settings-personas"]').count()) === 0);
+await openDetails();
 await page.click('[data-testid="persona-0-radio"]');
 await page.click('[data-testid="settings-save"]');
 await page.waitForSelector('[data-testid="settings-msg"]');
@@ -297,7 +299,8 @@ await go('settings', '[data-testid="settings-save"]');
 await page.fill('[data-testid="set-thresholds.stopCostRatio"]', '1.5');
 await page.click('[data-testid="settings-save"]');
 await page.waitForSelector('[data-testid="settings-msg"]');
-await shot('09-settings.png');
+await closeDetails();
+await shot('09-settings.png', true);
 const stopsAfter = await stops();
 check('settings: lowering the STOP cost ratio adds STOP decisions', stopsAfter > stopsBefore, `${stopsBefore} → ${stopsAfter}`);
 await page.reload();
