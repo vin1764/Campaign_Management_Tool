@@ -1,6 +1,8 @@
+import { uid } from './uid';
 import { addDays, type Dataset, type Edit } from './data';
 import { DEFAULT_ASSUMPTIONS, withDefaults, type Assumptions } from './config';
 import { fullSnapshot } from './insights';
+import { seedBets, type Bet } from './bets';
 
 export type TaskStatus = 'todo' | 'doing' | 'done';
 export interface Task {
@@ -25,9 +27,11 @@ export interface Workspace {
   campaignMeta: Record<string, CampaignMeta>;
   assumptions: Assumptions;
   activity: Activity[];
+  /** bets / experiments (see engine/bets.ts); optional so older saves load */
+  bets?: Bet[];
 }
 
-export const uid = (p: string) => `${p}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+export { uid } from './uid';
 
 export type TaskDraft = Omit<Task, 'id' | 'created_by' | 'created_at' | 'label'>;
 /** Who is creating the task. A copilot ('ai') task exists only after the user clicked Yes — the type demands that proof. */
@@ -46,7 +50,7 @@ export function addTask(w: Workspace, draft: TaskDraft, origin: TaskOrigin, now 
 export function normalizeWorkspace(w: Workspace): Workspace {
   // older saves marked seeded tasks with `simulated: true` and created_by 'user' — re-label them as samples
   const tasks = w.tasks.map(t => ((t as { simulated?: boolean }).simulated ? { ...t, created_by: 'seed' as const, label: 'Sample' as const } : t));
-  return { ...w, tasks, assumptions: withDefaults(w.assumptions) };
+  return { ...w, tasks, assumptions: withDefaults(w.assumptions), bets: w.bets ?? seedBets() };
 }
 
 /** Starter workspace. With a dataset, seeds a few demo tasks DERIVED from that dataset's own diagnosis
@@ -79,6 +83,7 @@ export function seedWorkspace(ds?: Dataset, asOf?: string, assumptions: Assumpti
     tasks,
     campaignMeta: {},
     assumptions: withDefaults(assumptions),
+    bets: seedBets(now),
     activity: [{ at: now, by: 'seed', text: ds ? `Workspace created from ${ds.event.event_name ?? 'the source'} data.` : 'Workspace created.' }],
   };
 }

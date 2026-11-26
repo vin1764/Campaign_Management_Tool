@@ -5,7 +5,7 @@
 import { istDate, ts, type Dataset, type Edit, type Row, type TableKey } from './data';
 import { registrationsAsOf, statusAsOf } from './metrics';
 import { REG_STATUSES, CHECKIN_RESULTS, VERIFICATION } from './schema';
-import { uid } from './workspace';
+import { uid } from './uid';
 
 export interface EditAuthor { by: 'user' | 'ai'; actor: string; now?: string }
 

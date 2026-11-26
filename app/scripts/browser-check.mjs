@@ -139,6 +139,19 @@ await checkScreens('2026', { visitors: E26.visitors, registrations: E26.registra
   admitted: E26.funnel.admitted, awc: E26.side.attended_without_confirming, awr: E26.side.attended_without_registering, walkIns: E26.side.walk_ins,
   versions: 3, campaigns: Object.keys(E26.per_campaign).length, zeroSpendId: Object.entries(E26.per_campaign).find(([, v]) => v.spend === 0)?.[0], unmapped: 'radio' });
 await shot('05-channels-personas-2026.png', true);
+await go('settings', '[data-testid="settings-personas"]');
+await page.click('[data-testid="persona-0-radio"]');
+await page.click('[data-testid="settings-save"]');
+await page.waitForSelector('[data-testid="settings-msg"]');
+await go('channels', '[data-testid="channels-table"]');
+await page.click('[data-testid="view-personas"]');
+const namesAfter = (await page.locator('[data-testid="persona-table"] tbody td:first-child b').allInnerTexts()).map(x => x.trim());
+check('[2026] settings: mapping the new radio channel to a persona removes "Unmapped" (no code change)', !namesAfter.includes('Unmapped'), namesAfter.join(','));
+await go('settings', '[data-testid="settings-reset"]');
+await page.click('[data-testid="settings-reset"]');
+await go('channels', '[data-testid="channels-table"]');
+await page.click('[data-testid="view-personas"]');
+check('[2026] settings: Reset to defaults brings "Unmapped" back', (await page.locator('[data-testid="persona-table"] tbody td:first-child b').allInnerTexts()).map(x => x.trim()).includes('Unmapped'));
 await go('overview', '[data-testid="kpi-visitors"]');
 await shot('06-overview-2026.png', true);
 await go('diagnose', '[data-testid="bottleneck"]');
@@ -165,7 +178,6 @@ await shot('07-manage-data-edits.png');
 await go('overview', '[data-testid="kpi-visitors"]');
 const sideAfter = await sideNumbers();
 check('cancel moves the person from admitted to "attended without confirming"; removing the admission lowers visitors', sideAfter[0] === 1924 && (await kpi('kpi-visitors')) === 2049, sideAfter.join(','));
-await page.waitForTimeout(800);
 await page.reload();
 await page.waitForSelector('[data-testid="kpi-visitors"]');
 check('edits survive a reload', (await kpi('kpi-visitors')) === 2049 && (await badge()).includes('2 edits'));
@@ -176,7 +188,6 @@ check('seeded tasks show the Sample label', (await page.locator('[data-testid="t
 await page.click('[data-testid="new-task"]');
 await page.locator('[data-testid="task-form"] input').first().fill('Browser-check task');
 await page.click('[data-testid="task-save"]');
-await page.waitForTimeout(800);
 await page.reload();
 await page.waitForSelector('[data-testid="tasks-table"]');
 check('a new task survives a reload', (await text('[data-testid="tasks-table"]')).includes('Browser-check task'));
@@ -186,6 +197,39 @@ await go('manage/edits', '[data-testid="reset-edits"]');
 await page.click('[data-testid="reset-edits"]');
 await go('overview', '[data-testid="kpi-visitors"]');
 check('Reset all edits restores 2,050', (await kpi('kpi-visitors')) === 2050);
+
+// ---- Settings: a stricter STOP rule changes decisions; reset restores them
+const stops = async () => { await go('channels', '[data-testid="channels-table"]'); return (await page.locator('[data-testid="decision"]', { hasText: 'STOP' }).count()); };
+const stopsBefore = await stops();
+await go('settings', '[data-testid="settings-save"]');
+await page.fill('[data-testid="set-thresholds.stopCostRatio"]', '1.5');
+await page.click('[data-testid="settings-save"]');
+await page.waitForSelector('[data-testid="settings-msg"]');
+await shot('09-settings.png');
+const stopsAfter = await stops();
+check('settings: lowering the STOP cost ratio adds STOP decisions', stopsAfter > stopsBefore, `${stopsBefore} → ${stopsAfter}`);
+await page.reload();
+check('settings: survive a reload', (await stops()) === stopsAfter);
+await go('settings', '[data-testid="settings-reset"]');
+await page.click('[data-testid="settings-reset"]');
+check('settings: Reset to defaults restores the decisions', (await stops()) === stopsBefore);
+
+// ---- Bets: two Sample drafts; a new running bet shows its live KPI and a suggestion
+await go('manage/bets', '[data-testid="bets"]');
+check('bets: two placeholder drafts marked Sample', (await page.locator('[data-testid="bet-card"] .badge.sample').count()) === 2);
+await page.click('[data-testid="new-bet"]');
+await page.fill('[data-testid="bet-name"]', 'Browser-check bet');
+await page.selectOption('[data-testid="bet-kpi"]', 'show_up_rate');
+await page.selectOption('[data-testid="bet-form"] select >> nth=0', 'running');
+await page.fill('[data-testid="bet-scale"]', '90');
+await page.fill('[data-testid="bet-change"]', '70');
+await page.fill('[data-testid="bet-stop"]', '50');
+await page.click('[data-testid="bet-save"]');
+const card = page.locator('[data-testid="bet-card"]', { hasText: 'Browser-check bet' });
+check('bets: running bet shows the KPI value from the engine', /\d+(\.\d)?%/.test(await card.locator('[data-testid="bet-kpi-now"]').innerText()), await card.locator('[data-testid="bet-kpi-now"]').innerText());
+check('bets: running bet shows a suggested status', /Suggested: (scale|change|stop|keep running)/.test(await card.locator('[data-testid="bet-suggestion"]').innerText()), await card.locator('[data-testid="bet-suggestion"]').innerText());
+await card.scrollIntoViewIfNeeded();
+await shot('10-manage-bets.png');
 
 check('no errors in the browser console', errors.length === 0, errors.slice(0, 3).join(' | '));
 await browser.close();

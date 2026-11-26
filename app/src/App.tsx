@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Manage } from './pages/Manage';
 import { Channels } from './pages/Channels';
 import { Diagnose } from './pages/Diagnose';
+import { Settings } from './pages/Settings';
 import { Overview } from './pages/Overview';
 import { useApp } from './state/useApp';
 import { CopilotPanel, Nav, TopBar } from './ui/Shell';
@@ -31,6 +32,7 @@ export default function App() {
           {page === 'channels' && <Channels st={st} />}
           {page === 'diagnose' && <Diagnose st={st} actions={actions} />}
           {page === 'manage' && <Manage st={st} actions={actions} />}
+          {page === 'settings' && <Settings key={st.active.key} st={st} actions={actions} />}
         </main>
         <CopilotPanel open={copilot} onClose={() => setCopilot(false)} />
       </div>

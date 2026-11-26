@@ -5,6 +5,7 @@ import type { ImportResult } from '../engine/importXlsx';
 import type { Workspace } from '../engine/workspace';
 import { emptyDoc, ensureWorkspace, ORIGINAL_KEY, updateSettings, updateWorkspace, type AppDoc } from './appDoc';
 import { deleteUpload, fileKey, getUpload, putUpload } from './datasetDb';
+import { makeSaver, type Saver } from './saver';
 import { localStore, pickStore, type DocStore, type SaveState } from './storage';
 
 export interface ActiveDataset { key: string; kind: 'original' | 'upload'; fileName?: string; uploadedAt?: string; pack: SourcePack }
@@ -67,22 +68,20 @@ export function useApp() {
     })();
   }, []);
 
-  // ---- autosave the ONE document (debounced)
+  // ---- autosave the ONE document (immediately for localStorage, debounced for Supabase; flushed on page hide)
+  const saver = useRef<Saver | null>(null);
   useEffect(() => {
     if (!doc || !store.current) return;
+    if (!saver.current) saver.current = makeSaver(store.current, setSave);
     if (!loaded.current) { loaded.current = true; store.current.save(doc).catch(() => {}); return; }
-    const st = store.current;
-    setSave({ state: 'saving', label: 'Saving…' });
-    const t = setTimeout(() => {
-      st.save(doc)
-        .then(() => setSave({ state: st.kind === 'local' ? 'local' : 'saved', label: st.label }))
-        .catch(e => {
-          localStore().save(doc).catch(() => {});
-          setSave({ state: 'error', label: 'Save failed — kept in this browser', error: String(e?.message ?? e) });
-        });
-    }, 400);
-    return () => clearTimeout(t);
+    saver.current.schedule(doc);
   }, [doc]);
+  useEffect(() => {
+    const flush = () => saver.current?.flush();
+    const onHide = () => { if (document.visibilityState === 'hidden') flush(); };
+    addEventListener('pagehide', flush); addEventListener('beforeunload', flush); document.addEventListener('visibilitychange', onHide);
+    return () => { removeEventListener('pagehide', flush); removeEventListener('beforeunload', flush); document.removeEventListener('visibilitychange', onHide); };
+  }, []);
 
   const ws = active && doc ? doc.workspaces[active.key] : null;
   const ds = useMemo(() => (active && ws ? buildDataset(active.pack, ws.edits) : null), [active, ws?.edits]); // eslint-disable-line

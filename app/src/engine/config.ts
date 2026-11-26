@@ -161,3 +161,28 @@ export function elasticityFor(channel: string, A: Assumptions): { e: number; sou
   return typeof v === 'number' && isFinite(v) ? { e: v, source: 'channel', sourceLabel: A.elasticity.byChannelSource }
     : { e: A.elasticity.default, source: 'default', sourceLabel: 'default assumption' };
 }
+
+/** Problems with an edited assumptions object (empty = valid). Settings refuses to save invalid values. */
+export function validateAssumptions(a: Assumptions): string[] {
+  const out: string[] = [];
+  const share = (v: number, n: string) => { if (!(Number.isFinite(v) && v >= 0 && v <= 1)) out.push(`${n} must be between 0% and 100%.`); };
+  const pos = (v: number, n: string, int = false) => { if (!(Number.isFinite(v) && v > 0 && (!int || Number.isInteger(v)))) out.push(`${n} must be a positive ${int ? 'whole number' : 'number'}.`); };
+  share(a.expectedShowRate, 'Expected show-up rate'); share(a.walkinShare, 'Walk-in share');
+  pos(a.paceWindowDays, 'Run-rate window', true); pos(a.momentumWindowDays, 'Momentum window', true);
+  pos(a.staleUnconfirmedDays, 'Stale "interested" days', true); pos(a.signalMinPeople, 'Minimum group size', true);
+  if (!(Number.isFinite(a.signalNoiseFloorPP) && a.signalNoiseFloorPP >= 0)) out.push('Signal noise floor must be 0 or more.');
+  const T = a.thresholds;
+  for (const k of ['minShowRate', 'goodShowRate', 'minRegRate'] as const) share(T[k], k);
+  for (const k of ['scaleCostRatio', 'stopCostRatio', 'fixCostRatio', 'inefficientCostRatio'] as const) pos(T[k], k);
+  if (T.scaleCostRatio >= T.stopCostRatio) out.push('SCALE cost ratio must be below the STOP cost ratio.');
+  if (T.minShowRate > T.goodShowRate) out.push('Show-up floor must not exceed the show-up needed to SCALE.');
+  if (!(Number.isFinite(T.momentumDrop) && T.momentumDrop < 0 && T.momentumDrop >= -1)) out.push('Momentum drop trigger must be between −100% and 0%.');
+  if (!(Number.isFinite(T.budgetOverPacePP) && T.budgetOverPacePP >= 0 && T.budgetOverPacePP <= 1)) out.push('Budget over-pace tolerance must be between 0% and 100%.');
+  for (const k of ['minIdentifiedForFlag', 'minPrevRegsForMomentumFlag'] as const) if (!(Number.isInteger(T[k]) && T[k] >= 0)) out.push(`${k} must be a whole number ≥ 0.`);
+  const e = [a.elasticity.default, ...Object.values(a.elasticity.byChannel)];
+  if (e.some(v => !(Number.isFinite(v) && v >= 0 && v <= 5))) out.push('Saturation (e) values must be between 0 and 5.');
+  const names = a.personas.map(p => p.name.trim());
+  if (names.some(n => !n)) out.push('Every persona needs a name.');
+  if (new Set(names).size !== names.length) out.push('Persona names must be unique.');
+  return out;
+}

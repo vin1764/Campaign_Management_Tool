@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import type { Actions, AppState } from '../state/useApp';
+import { BetsTab } from './manage/BetsTab';
 import { CampaignsTab } from './manage/CampaignsTab';
 import { EditsTab } from './manage/EditsTab';
 import { TasksTab } from './manage/TasksTab';
 
-type Tab = 'campaigns' | 'tasks' | 'edits';
-const TABS: Tab[] = ['campaigns', 'tasks', 'edits'];
+type Tab = 'campaigns' | 'tasks' | 'bets' | 'edits';
+const TABS: Tab[] = ['campaigns', 'tasks', 'bets', 'edits'];
 const tabFromHash = (): Tab => { const t = location.hash.split('/')[2] as Tab; return TABS.includes(t) ? t : 'tasks'; };
 
 export function Manage({ st, actions }: { st: AppState; actions: Actions }) {
@@ -17,11 +18,12 @@ export function Manage({ st, actions }: { st: AppState; actions: Actions }) {
     <>
       <div className="page-head"><h2>Manage</h2><p>Campaigns, tasks and data edits. Changes save automatically and update every screen.</p></div>
       <div className="tabs" role="tablist">
-        {([['tasks', `Tasks (${st.ws.tasks.filter(t => t.status !== 'done').length} open)`], ['campaigns', 'Campaigns'], ['edits', `Data edits (${st.ws.edits.length})`]] as [Tab, string][])
+        {([['tasks', `Tasks (${st.ws.tasks.filter(t => t.status !== 'done').length} open)`], ['campaigns', 'Campaigns'], ['bets', `Bets (${(st.ws.bets ?? []).length})`], ['edits', `Data edits (${st.ws.edits.length})`]] as [Tab, string][])
           .map(([id, label]) => <button key={id} role="tab" className={tab === id ? 'active' : ''} onClick={() => go(id)} data-testid={`tab-${id}`}>{label}</button>)}
       </div>
       {tab === 'campaigns' && <CampaignsTab st={st} actions={actions} />}
       {tab === 'tasks' && <TasksTab st={st} actions={actions} />}
+      {tab === 'bets' && <BetsTab st={st} actions={actions} />}
       {tab === 'edits' && <EditsTab st={st} actions={actions} />}
     </>
   );

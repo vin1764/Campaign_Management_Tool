@@ -172,3 +172,41 @@ describe('api/chat stub', () => {
   });
   it('other methods are 405', () => expect(call('GET').code).toBe(405));
 });
+
+import { vi } from 'vitest';
+import { makeSaver } from '../saver';
+import type { DocStore } from '../storage';
+
+describe('saving policy (bug: a change made < 400 ms before a reload was lost)', () => {
+  const doc = (n: number) => ({ ...emptyDoc(), updated_at: String(n) });
+  const fakeStore = (kind: 'local' | 'supabase') => {
+    const saved: string[] = [];
+    const s: DocStore = { kind, label: kind, load: async () => null, save: async d => { saved.push(d.updated_at); } };
+    return { s, saved };
+  };
+  it('localStorage saves immediately — nothing is pending', () => {
+    const { s, saved } = fakeStore('local');
+    const sv = makeSaver(s, () => {}, 400, fakeStore('local').s);
+    sv.schedule(doc(1));
+    expect(saved).toEqual(['1']);
+    expect(sv.pending()).toBe(false);
+  });
+  it('network store is debounced to the latest doc, and flush() writes a pending change at once (page hide / close)', () => {
+    vi.useFakeTimers();
+    const { s, saved } = fakeStore('supabase');
+    const backup = fakeStore('local');
+    const sv = makeSaver(s, () => {}, 400, backup.s);
+    sv.schedule(doc(1)); sv.schedule(doc(2));
+    expect(saved).toEqual([]);
+    vi.advanceTimersByTime(400);
+    expect(saved).toEqual(['2']);
+    sv.schedule(doc(3));
+    expect(sv.pending()).toBe(true);
+    sv.flush();
+    expect(saved).toEqual(['2', '3']);
+    expect(backup.saved).toEqual(['3']); // also kept in this browser
+    vi.advanceTimersByTime(1000);
+    expect(saved).toEqual(['2', '3']); // no double write
+    vi.useRealTimers();
+  });
+});

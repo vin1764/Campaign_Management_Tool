@@ -1,8 +1,8 @@
 import type { AppState } from '../state/useApp';
 
-export type Page = 'overview' | 'channels' | 'diagnose' | 'manage';
+export type Page = 'overview' | 'channels' | 'diagnose' | 'manage' | 'settings';
 export const PAGES: { id: Page; label: string }[] = [
-  { id: 'overview', label: 'Overview' }, { id: 'channels', label: 'Channels' }, { id: 'diagnose', label: 'Diagnose' }, { id: 'manage', label: 'Manage' },
+  { id: 'overview', label: 'Overview' }, { id: 'channels', label: 'Channels' }, { id: 'diagnose', label: 'Diagnose' }, { id: 'manage', label: 'Manage' }, { id: 'settings', label: 'Settings' },
 ];
 
 /** names offered for owners / "You": campaign owners in the data, task owners, plus generic roles */
