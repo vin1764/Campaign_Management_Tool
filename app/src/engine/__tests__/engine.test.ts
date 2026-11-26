@@ -33,9 +33,8 @@ describe('end-of-history snapshot', () => {
     expect(s.totals.registeredVisitors).toBe(1925);
     expect(s.totals.walkinVisitors).toBe(125);
     expect(s.totals.spend).toBe(274000);
-    expect(s.totals.visitorsDay1).toBe(1430);
-    expect(s.totals.visitorsDay2).toBe(1345);
-    expect(s.totals.visitorsBothDays).toBe(725);
+    expect(s.totals.visitorsByDay.map(d => d.visitors)).toEqual([1430, 1345]);
+    expect(s.totals.visitorsMultiDay).toBe(725);
     expect(s.targets?.unique_external_visitors_goal).toBe(2200);
     expect(s.targets?.marketing_budget_inr).toBe(300000);
   });
@@ -96,7 +95,7 @@ describe('insights', () => {
     expect(s['Downloaded brochure'].liftPP!).toBeGreaterThan(10);
     expect(Math.abs(s['Opened nurture email'].liftPP!)).toBeLessThan(3);
   });
-  it('decisions flag paid + creators as STOP post-event', () => {
+  it('decisions post-event: creators STOP, referrals SCALE (Paid Social is FIX since the walk-in-free benchmark; pinned in funnel.test)', () => {
     const d = diagnose(snapshot(ds, END));
     const rec = Object.fromEntries(d.recommendations.map(r => [r.campaign_name, r.decision]));
     expect(rec['Creator Partners']).toBe('STOP');

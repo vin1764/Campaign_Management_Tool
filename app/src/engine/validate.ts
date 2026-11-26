@@ -122,7 +122,7 @@ export function validateSourcePack(pack: SourcePack, ctx: ValidationContext = {}
     if (Number.isFinite(ts(o.history_start)) && Number.isFinite(ts(o.history_end)) && ts(o.history_end) < ts(o.history_start))
       errors.push({ level: 'error', sheet: ev.spec.sheet, message: 'history_end is before history_start.' });
     if (!isEmpty(o.timezone) && String(o.timezone) !== SUPPORTED_TIMEZONE)
-      errors.push({ level: 'error', sheet: ev.spec.sheet, column: 'timezone', message: `timezone "${o.timezone}" is not supported; the attendee format defines all snapshots in ${SUPPORTED_TIMEZONE}.` });
+      warnings.push({ level: 'warning', sheet: ev.spec.sheet, column: 'timezone', message: `timezone "${o.timezone}" differs from ${SUPPORTED_TIMEZONE}; dates are still computed as end-of-day ${SUPPORTED_TIMEZONE}, and timestamps without an offset are read as +05:30.` });
     if (!isEmpty(o.currency) && String(o.currency) !== SUPPORTED_CURRENCY)
       warnings.push({ level: 'warning', sheet: ev.spec.sheet, column: 'currency', message: `currency "${o.currency}" differs from ${SUPPORTED_CURRENCY}; spend columns are named *_inr and are shown as ₹.` });
   }
@@ -148,6 +148,21 @@ export function validateSourcePack(pack: SourcePack, ctx: ValidationContext = {}
   ref('regHistory', 'registration_id', 'registrations', 'registration_id', 'these status versions are ignored.');
   ref('daily', 'campaign_id', 'campaigns', 'campaign_id', 'their spend counts in totals but in no campaign.');
   ref('registrations', 'campaign_id', 'campaigns', 'campaign_id', 'they count in totals but in no campaign.');
+
+  // registrations created before the person's first_seen_at (the Field guide says identity comes first) — warning only
+  const reg = tables.registrations, ppl = tables.people;
+  if (reg && ppl) {
+    const pj = ppl.t.columns.indexOf('person_id'), fj = ppl.t.columns.indexOf('first_seen_at');
+    const rpj = reg.t.columns.indexOf('person_id'), rtj = reg.t.columns.indexOf('registered_at');
+    if (pj >= 0 && fj >= 0 && rpj >= 0 && rtj >= 0) {
+      const seen = new Map<string, number>();
+      for (const r of ppl.t.rows) if (!isEmpty(r[pj]) && !seen.has(String(r[pj]))) seen.set(String(r[pj]), ts(r[fj]));
+      const early: number[] = [];
+      reg.t.rows.forEach((r, i) => { const f = seen.get(String(r[rpj])); const t = ts(r[rtj]); if (f !== undefined && Number.isFinite(f) && Number.isFinite(t) && t < f) early.push(ctx.rowNumbers?.registrations?.[i] ?? i + 2); });
+      if (early.length) warnings.push({ level: 'warning', sheet: reg.spec.sheet, column: 'registered_at', rows: early.slice(0, MAX_ROWS_LISTED), count: early.length,
+        message: `${early.length} registration(s) are dated before the person's first_seen_at in "${ppl.spec.sheet}"; they are kept as-is, so a campaign can show more registrations than identified people on dates in between.` });
+    }
+  }
 
   return { errors, warnings };
 }

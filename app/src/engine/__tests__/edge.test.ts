@@ -194,7 +194,7 @@ describe('regressions for bugs fixed in step 0', () => {
     const alt = simulateReallocation(s, a.campaign_id, b.campaign_id, 2000, { ...DEFAULT_ASSUMPTIONS, expectedShowRate: 0.3 });
     expect(alt.explanation[0]).toMatch(/30% assumed show-up/);
     expect(Math.abs(alt.visitorsGained!)).toBeLessThanOrEqual(Math.abs(base.visitorsGained!));
-    const e = simulateReallocation(s, a.campaign_id, b.campaign_id, 2000, { ...DEFAULT_ASSUMPTIONS, elasticity: { default: 2, byChannel: {} } });
+    const e = simulateReallocation(s, a.campaign_id, b.campaign_id, 2000, { ...DEFAULT_ASSUMPTIONS, elasticity: { default: 2, byChannel: {}, byChannelSource: 'test' } });
     expect(e.explanation[2]).toMatch(/default e = 2/);
   });
   it('show-up flag wording is computed (was "half its registrants never came")', () => {

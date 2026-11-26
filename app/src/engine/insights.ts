@@ -336,7 +336,7 @@ export function simulateReallocation(s: Snapshot, fromId: string, toId: string, 
     visitorsLost: Math.round(lost), visitorsGained: gained == null ? null : Math.round(gained), net: gained == null ? null : Math.round(gained - lost),
     explanation: [
       `Basis: ${basis} per campaign at current spend (${f.campaign_name}: ${inr(f.spend)}, ${t.campaign_name}: ${inr(t.spend)}).`,
-      `Diminishing returns (assumption): outcome ∝ spend^(1/(1+e)); e = ${ef.e} for ${f.campaign_name} [${f.channel}, ${ef.source === 'channel' ? 'channel-specific assumption' : 'default'}], e = ${et.e} for ${t.campaign_name} [${t.channel}, ${et.source === 'channel' ? 'channel-specific assumption' : 'default'}].`,
+      `Diminishing returns (assumption): outcome ∝ spend^(1/(1+e)); e = ${ef.e} for ${f.campaign_name} [${f.channel}, ${ef.sourceLabel}], e = ${et.e} for ${t.campaign_name} [${t.channel}, ${et.sourceLabel}].`,
       defaults.length ? `Channels with no specific saturation assumption use the default e = ${A.elasticity.default}: ${defaults.map(d => d.channel).join(', ')}.` : 'Every channel in the data has a specific saturation assumption.',
       'This is a planning estimate, not a causal measurement — confirm with a 1–2 week holdout test before moving the full amount.',
     ],

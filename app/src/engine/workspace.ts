@@ -11,6 +11,8 @@ export interface Task {
   created_by: 'user' | 'ai' | 'seed'; created_at: string;
   evidence?: string;     // the data point that triggered the task (insight → action lineage)
   kpi?: string;          // what metric tells us it worked
+  /** numeric target for the KPI (e.g. 0 for "waitlisted count → 0"); null = not set */
+  kpi_target?: number | null;
   /** 'Sample' marks seeded example tasks so they are never mistaken for team decisions */
   label?: 'Sample';
 }

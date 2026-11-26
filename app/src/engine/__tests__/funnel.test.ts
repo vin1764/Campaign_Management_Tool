@@ -17,34 +17,48 @@ function datesOf(ds: Dataset): string[] {
   return [...out].sort();
 }
 
-const STAGES = ['identified', 'registered', 'confirmed', 'reachedGate', 'visitors'] as const;
+const STAGES = ['identified', 'registered', 'confirmed', 'reachedGate', 'admitted'] as const;
+const nestedBroken = (where: string, f: Record<(typeof STAGES)[number], number>) =>
+  STAGES.slice(1).flatMap((k, i) => (f[k] > f[STAGES[i]] ? [`${where}: ${STAGES[i]} ${f[STAGES[i]]} < ${k} ${f[k]}`] : []));
 
 describe.each(datasets)('funnel invariant: %s', (_name, ds) => {
-  it('for every campaign and date: identified ≥ registered ≥ confirmed ≥ reached gate ≥ visitors', () => {
+  it('nested for every campaign, the totals, and every date: identified ≥ registered ≥ confirmed ≥ reached gate ≥ admitted', () => {
     const broken: string[] = [];
     for (const d of datesOf(ds)) {
-      for (const c of snapshot(ds, d).campaigns) {
-        const v = STAGES.map(k => c[k]);
-        for (let i = 1; i < v.length; i++) if (v[i] > v[i - 1]) broken.push(`${d} ${c.campaign_id}: ${STAGES[i - 1]} ${v[i - 1]} < ${STAGES[i]} ${v[i]}`);
-      }
+      const s = snapshot(ds, d);
+      broken.push(...nestedBroken(`${d} total`, s.totals.funnel));
+      for (const c of s.campaigns) broken.push(...nestedBroken(`${d} ${c.campaign_id}`, c.funnel));
     }
     expect(broken).toEqual([]);
+  });
+
+  it('nested funnel admitted + attended without confirming + attended without registering + walk-ins = total verified visitors', () => {
+    for (const d of datesOf(ds)) {
+      const { funnel, side, visitors } = snapshot(ds, d).totals;
+      expect(funnel.admitted + side.attendedWithoutConfirming + side.attendedWithoutRegistering + side.walkIns, d).toBe(visitors);
+    }
+  });
+
+  it('per campaign: funnel admitted + its side buckets = its verified visitors', () => {
+    for (const d of datesOf(ds)) for (const c of snapshot(ds, d).campaigns)
+      expect(c.funnel.admitted + c.side.attendedWithoutConfirming + c.side.attendedWithoutRegistering, `${d} ${c.campaign_id}`).toBe(c.visitors);
   });
 
   it('campaign stages plus the unattributed bucket add up to the totals', () => {
     for (const d of datesOf(ds)) {
       const s = snapshot(ds, d);
-      const sum = (k: 'identified' | 'registered' | 'visitors') => s.campaigns.reduce((a, c) => a + c[k], 0);
-      expect(sum('identified'), d).toBe(s.totals.identifiedAttributed);
-      expect(sum('visitors') + s.totals.unattributedVisitors, d).toBe(s.totals.visitors);
-      expect(sum('registered'), d).toBe(s.totals.registered); // every registration in both datasets names a campaign
+      const sum = (f: (c: (typeof s.campaigns)[number]) => number) => s.campaigns.reduce((a, c) => a + f(c), 0);
+      expect(sum(c => c.identified), d).toBe(s.totals.identifiedAttributed);
+      expect(sum(c => c.visitors) + s.totals.unattributedVisitors, d).toBe(s.totals.visitors);
+      expect(sum(c => c.registered), d).toBe(s.totals.funnel.registered); // every registration in both datasets names a campaign
+      for (const k of ['confirmed', 'reachedGate', 'admitted'] as const) expect(sum(c => c.funnel[k]), `${d} ${k}`).toBe(s.totals.funnel[k]);
     }
   });
 });
 
 describe('2025 regression pins after the attribution change (identified → admitted per campaign)', () => {
   const s = snapshot(datasets[0][1], '2025-04-20');
-  const by = Object.fromEntries(s.campaigns.map(c => [c.campaign_name, [c.identified, c.registered, c.confirmed, c.reachedGate, c.visitors]]));
+  const by = Object.fromEntries(s.campaigns.map(c => [c.campaign_name, Object.values(c.funnel)]));
   it.each([
     ['Paid Social', [960, 680, 580, 340, 340]],
     ['Creator Partners', [490, 350, 290, 175, 175]],
@@ -59,12 +73,18 @@ describe('2025 regression pins after the attribution change (identified → admi
     expect(s.totals.identified).toBe(3625); // + 125 walk-ins identified at the gate (unattributed)
     expect(s.totals.registered).toBe(2800);
     expect(s.totals.visitors).toBe(2050);
+    expect(s.totals.funnel).toEqual({ identified: 3625, registered: 2800, confirmed: 2500, reachedGate: 1985, admitted: 1925 });
+    expect(s.totals.side).toEqual({ attendedWithoutConfirming: 0, attendedWithoutRegistering: 0, walkIns: 125 });
   });
-  it('decisions unchanged by the attribution / zero-spend changes (end of history)', () => {
+  it('decisions after the benchmark change (walk-ins excluded from the blended cost)', () => {
+    // benchmark: net spend of campaigns with spend > 0 ÷ visitors attributed to them = 274,000 / 1,925
+    expect(s.blended.cpv).toBeCloseTo(274000 / 1925, 9);
     expect(Object.fromEntries(diagnose(s).recommendations.map(r => [r.campaign_name, r.decision]))).toEqual({
-      'Campus Ambassadors': 'KEEP', 'Paid Social': 'STOP', 'Creator Partners': 'STOP', 'College Partnerships': 'SCALE',
+      'Campus Ambassadors': 'SCALE', // was KEEP at 0.81× of the old ₹133.66 benchmark; now 0.76× of ₹142.34
+      'Paid Social': 'FIX',          // was STOP at 2.05×; now 1.92× (< 2.0 stop ratio): show-up 50% and cost 1.9× blended
+      'Creator Partners': 'STOP', 'College Partnerships': 'SCALE',
       'Student Referrals': 'SCALE', 'Organic Search': 'SCALE', 'Community Groups': 'SCALE',
     });
-    expect(s.blended.campaignsExcluded).toEqual([]); // every 2025 campaign has spend, so the benchmark is the old one
+    expect(s.blended.campaignsExcluded).toEqual([]);
   });
 });

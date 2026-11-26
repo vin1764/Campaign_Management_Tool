@@ -1,0 +1,124 @@
+import { useRef, useState } from 'react';
+import { addDays } from '../engine/data';
+import type { Issue } from '../engine/validate';
+import type { Actions, AppState, PendingUpload } from '../state/useApp';
+import { Mark } from './Num';
+import { PAGES, peopleNames, type Page } from './nav';
+
+export function TopBar({ st, actions, onCopilot, copilotOpen }: { st: AppState; actions: Actions; onCopilot: () => void; copilotOpen: boolean }) {
+  const file = useRef<HTMLInputElement>(null);
+  const [pending, setPending] = useState<PendingUpload | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const { active, asOf, range, save } = st;
+  const step = (n: number) => { const d = addDays(asOf, n); if (d >= range.min && d <= range.max) actions.setAsOf(d); };
+  const evStart = st.s.eventDays[0];
+
+  const onFile = async (f: File | undefined) => {
+    if (!f) return;
+    setErr(null); setBusy('Reading and checking the workbook…');
+    try { setPending(await actions.readUpload(f)); }
+    catch (e) { setErr(`Could not read ${f.name}: ${(e as Error).message}`); }
+    finally { setBusy(null); if (file.current) file.current.value = ''; }
+  };
+
+  return (
+    <header className="topbar">
+      <div className="brand"><b>Growth Center</b><span>{String(st.ds.event.event_name ?? 'Event')}</span></div>
+
+      <div className="group" title="Every number is computed as of the end of this day (IST). Range comes from the dataset's history.">
+        <span className="label">As of</span>
+        <button className="btn small" onClick={() => step(-1)} disabled={asOf <= range.min} aria-label="previous day">◀</button>
+        <input type="date" value={asOf} min={range.min} max={range.max} onChange={e => e.target.value && actions.setAsOf(e.target.value)} data-testid="asof"
+          title={`Data covers ${range.min} to ${range.max}`} />
+        <button className="btn small" onClick={() => step(1)} disabled={asOf >= range.max} aria-label="next day">▶</button>
+        {evStart && evStart >= range.min && evStart <= range.max && <button className="btn small" onClick={() => actions.setAsOf(addDays(evStart, -1))} title="Day before the event starts">Pre-event</button>}
+        <button className="btn small" onClick={() => actions.setAsOf(range.max)} title="Last day covered by the data">Latest</button>
+      </div>
+
+      <div className="group">
+        <span className={`pill ${active.kind === 'upload' ? 'upload' : ''}`} data-testid="dataset-badge"
+          title={active.kind === 'upload' ? 'Stored in this browser (IndexedDB). Other browsers still see their own dataset.' : 'The dataset shipped with the app.'}>
+          {active.kind === 'original' ? 'Original dataset' : `Uploaded: ${active.fileName}, ${new Date(active.uploadedAt!).toLocaleDateString('en-IN')}`}
+          {st.ws.edits.length > 0 && <b>· {st.ws.edits.length} edit{st.ws.edits.length === 1 ? '' : 's'}</b>}
+        </span>
+        <input ref={file} type="file" accept=".xlsx" hidden onChange={e => onFile(e.target.files?.[0])} data-testid="upload-input" />
+        <button className="btn" onClick={() => file.current?.click()} disabled={!!busy}>Upload .xlsx</button>
+        {active.kind === 'upload' && <button className="btn" onClick={() => { if (confirm('Switch back to the original dataset? The uploaded file is removed from this browser; its workspace (tasks, edits) is kept in case you upload it again.')) actions.resetToOriginal(); }}>Reset to original</button>}
+      </div>
+
+      <span className="spacer" />
+      <div className="group">
+        <span className="label">You</span>
+        <select value={st.me} onChange={e => actions.setMe(e.target.value)} title="Used for 'My tasks' and the edit log">
+          {peopleNames(st).map(n => <option key={n}>{n}</option>)}
+        </select>
+      </div>
+      <span className={`pill ${save.state}`} title={save.error ?? (save.state === 'local' ? 'No Supabase keys configured: saved in this browser only.' : '')} data-testid="save-status">
+        {save.state === 'saving' ? 'Saving…' : save.state === 'saved' ? 'Saved' : save.state === 'local' ? 'Offline (this browser only)' : save.state === 'error' ? 'Save failed — kept in this browser' : '…'}
+      </span>
+      <button className="btn" onClick={onCopilot} aria-pressed={copilotOpen}>{copilotOpen ? 'Hide Copilot' : 'Copilot'}</button>
+
+      {busy && <div className="overlay"><div className="dialog"><div className="content">{busy}</div></div></div>}
+      {err && <div className="overlay" onClick={() => setErr(null)}><div className="dialog"><div className="content msg err">{err}</div></div></div>}
+      {pending && <UploadDialog p={pending} onCancel={() => setPending(null)}
+        onAccept={async () => { setBusy('Switching dataset…'); try { await actions.acceptUpload(pending); setPending(null); } catch (e) { setErr((e as Error).message); } finally { setBusy(null); } }} />}
+    </header>
+  );
+}
+
+function IssueList({ items }: { items: Issue[] }) {
+  return <>{items.map((i, k) => (
+    <div className="issue" key={k}>
+      <span className="where">{i.sheet}{i.column ? ` › ${i.column}` : ''}</span>: {i.message}
+      {i.rows?.length ? <span className="sub">Rows {i.rows.join(', ')}{(i.count ?? 0) > i.rows.length ? ` … and ${(i.count ?? 0) - i.rows.length} more` : ''}</span> : null}
+    </div>))}</>;
+}
+
+export function UploadDialog({ p, onCancel, onAccept }: { p: PendingUpload; onCancel: () => void; onAccept: () => void }) {
+  const r = p.result;
+  return (
+    <div className="overlay" role="dialog" aria-modal="true" data-testid="upload-dialog">
+      <div className="dialog">
+        <header><h2>{r.ok ? 'Ready to switch dataset' : 'This file can’t be used'}</h2><span className="hint">{p.fileName}</span></header>
+        <div className="content">
+          {!r.ok && <>
+            <div className="msg err">Nothing was changed. Fix these {r.errors.length} problem{r.errors.length === 1 ? '' : 's'} in the workbook and upload again — no numbers are computed from a file that fails these checks.</div>
+            <h3>Errors</h3><IssueList items={r.errors} />
+          </>}
+          {r.ok && <>
+            <div className="msg ok">The workbook passed validation. Every screen will recompute from it.</div>
+            <table className="grid"><thead><tr><th>Sheet</th><th className="r">Rows</th></tr></thead>
+              <tbody>{r.stats.map(x => <tr key={x.sheet}><td>{x.sheet}</td><td className="r">{x.rows.toLocaleString('en-IN')}<Mark kind="data" /></td></tr>)}</tbody></table>
+          </>}
+          {r.warnings.length > 0 && <><h3 style={{ marginTop: 12 }}>Warnings ({r.warnings.length})</h3><IssueList items={r.warnings} /></>}
+        </div>
+        <footer>
+          <button className="btn" onClick={onCancel}>{r.ok ? 'Cancel' : 'Close'}</button>
+          {r.ok && <button className="btn primary" onClick={onAccept} data-testid="upload-accept">Use this dataset</button>}
+        </footer>
+      </div>
+    </div>
+  );
+}
+
+export function Nav({ page, go }: { page: Page; go: (p: Page) => void }) {
+  return (
+    <nav className="nav">
+      {PAGES.map(p => <button key={p.id} className={page === p.id ? 'active' : ''} onClick={() => go(p.id)}>{p.label}</button>)}
+      <div className="legend"><Mark kind="data" /> data: computed from the dataset<br /><Mark kind="assumption" /> assumption / plan</div>
+    </nav>
+  );
+}
+
+export function CopilotPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
+  return (
+    <aside className={`copilot ${open ? '' : 'closed'}`} aria-hidden={!open}>
+      <header><h3>Copilot</h3><button className="btn small" onClick={onClose}>Close</button></header>
+      <div className="placeholder">
+        The AI growth analyst arrives in a later step. It will answer from this workspace’s data (as of the selected date),
+        show the numbers it used, say when the data can’t answer, and create tasks only after you click <b>Yes</b>.
+      </div>
+    </aside>
+  );
+}

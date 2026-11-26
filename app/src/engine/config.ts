@@ -37,6 +37,8 @@ export interface Elasticity {
   default: number;
   /** optional per-channel overrides, keyed by the channel label in the Campaigns sheet */
   byChannel: Record<string, number>;
+  /** where the per-channel overrides come from — shown next to every value that uses them */
+  byChannelSource: string;
 }
 
 export interface Assumptions {
@@ -88,6 +90,7 @@ export const DEFAULT_ASSUMPTIONS: Assumptions = {
     // Assumption: bought-media channels saturate faster than peer/partner channels. Edit or clear freely;
     // a channel label not in the active data is simply unused.
     byChannel: { paid_social: 0.5, creators: 0.5 },
+    byChannelSource: 'assumption (Slide 1)',
   },
 };
 
@@ -115,7 +118,7 @@ export const ASSUMPTION_META: AssumptionMeta[] = [
   { key: 'thresholds.minIdentifiedForFlag', label: 'Min identified people for a conversion flag', unit: 'people', why: 'Avoid flagging tiny campaigns.' },
   { key: 'thresholds.minPrevRegsForMomentumFlag', label: 'Min registrations for a momentum flag', unit: 'people', why: 'Avoid flagging tiny campaigns.' },
   { key: 'elasticity.default', label: 'Saturation (e) for any channel without its own value', unit: 'ratio', why: 'Simulator assumption; not measured from the data.' },
-  { key: 'elasticity.byChannel', label: 'Saturation (e) per channel', unit: 'map', why: 'Simulator assumption; bought media assumed to saturate faster.' },
+  { key: 'elasticity.byChannel', label: 'Saturation (e) per channel', unit: 'map', why: 'assumption (Slide 1): bought media saturates faster. Editable; unknown channels use the default.' },
 ];
 
 /** Fill any missing keys (e.g. from a workspace saved by an older version) with defaults. */
@@ -125,11 +128,13 @@ export function withDefaults(a?: Partial<Assumptions> | null): Assumptions {
     ...d, ...(a || {}),
     defaultIntentSignals: a?.defaultIntentSignals ?? [...d.defaultIntentSignals],
     thresholds: { ...d.thresholds, ...(a?.thresholds || {}) },
-    elasticity: { default: a?.elasticity?.default ?? d.elasticity.default, byChannel: { ...(a?.elasticity?.byChannel ?? d.elasticity.byChannel) } },
+    elasticity: { default: a?.elasticity?.default ?? d.elasticity.default, byChannel: { ...(a?.elasticity?.byChannel ?? d.elasticity.byChannel) },
+      byChannelSource: a?.elasticity?.byChannelSource ?? d.elasticity.byChannelSource },
   };
 }
 
-export function elasticityFor(channel: string, A: Assumptions): { e: number; source: 'channel' | 'default' } {
+export function elasticityFor(channel: string, A: Assumptions): { e: number; source: 'channel' | 'default'; sourceLabel: string } {
   const v = A.elasticity.byChannel[channel];
-  return typeof v === 'number' && isFinite(v) ? { e: v, source: 'channel' } : { e: A.elasticity.default, source: 'default' };
+  return typeof v === 'number' && isFinite(v) ? { e: v, source: 'channel', sourceLabel: A.elasticity.byChannelSource }
+    : { e: A.elasticity.default, source: 'default', sourceLabel: 'default assumption' };
 }

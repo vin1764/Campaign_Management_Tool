@@ -11,6 +11,9 @@ Rules applied (quoted/paraphrased from the Field guide):
   * Identified external people: distinct person_id with person_type == external and first_seen_at <= cutoff.
   * Registrations: distinct external people with a registration created at or before the cutoff.
   * Only admitted + verified check-ins establish attendance; targets apply to distinct EXTERNAL visitors.
+  * Funnel is strictly nested from "confirmed" down: reached gate = confirmed AND any check-in record;
+    admitted = confirmed AND admitted+verified. Side buckets: attended without confirming (registered, not confirmed),
+    attended without registering (not a walk-in), walk-ins (first touch walk_in, no registration).
   * One campaign per person for the whole per-campaign funnel (product decision): the campaign_id on the person's
     earliest registration at or before the date if they registered, otherwise their first-touch campaign (People).
     Identified, registered, confirmed, reached gate and visitors per campaign all use this one mapping.
@@ -113,7 +116,12 @@ def compute(event, t, as_of):
             "identified": len(members & identified_ids),
             "registered": len(members & registered_people),
             "confirmed": len(members & confirmed_people),
-            "reached_gate": len(members & scanned),
+            # strictly nested from "confirmed" down
+            "reached_gate": len(members & confirmed_people & scanned),
+            "admitted": len(members & confirmed_people & visitors),
+            # verified visitors outside the nested funnel
+            "attended_without_confirming": len((members & visitors & registered_people) - confirmed_people),
+            "attended_without_registering": len((members & visitors) - registered_people),
             "visitors": cv,
             "registered_visitors": len(members & reg_visitors),
             "spend": cs,
@@ -135,6 +143,15 @@ def compute(event, t, as_of):
         "net_spend": spend,
         "visitors_by_event_day": by_day,
         "visitors_multi_day": multi_day,
+        "funnel": {
+            "identified": int(identified["person_id"].nunique()), "registered": len(registered_people),
+            "confirmed": len(confirmed_people), "reached_gate": len(confirmed_people & scanned), "admitted": len(confirmed_people & visitors),
+        },
+        "side": {
+            "attended_without_confirming": len((visitors & registered_people) - confirmed_people),
+            "attended_without_registering": len({p for p in visitors - registered_people if touch.get(p) != "walk_in"}),
+            "walk_ins": len(walkins),
+        },
         "per_campaign": per_campaign,
     }
 

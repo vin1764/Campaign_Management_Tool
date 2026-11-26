@@ -101,14 +101,31 @@ describe('import validation (errors block the dataset, no partial numbers)', () 
     failsWith(packToXlsx(p), /value not in Field guide list .* in column "status"/);
   });
 
-  it('non-numeric spend, an event with two rows, and an unsupported timezone are each reported', () => {
+  it('non-numeric spend and an event with two rows block; a non-IST timezone only warns', () => {
     const p = generated();
     setCell(p, 'daily', 2, 'marketing_spend_inr', 'about 2k');
     p.event.rows.push(clone(p.event.rows[0]));
     failsWith(packToXlsx(p), /not a number in column "marketing_spend_inr"[\s\S]*exactly one data row|exactly one data row[\s\S]*not a number/);
     const q = generated();
     setCell(q, 'event', 0, 'timezone', 'Europe/London');
-    failsWith(packToXlsx(q), /timezone "Europe\/London" is not supported/);
+    const r = importAttendeeXlsx(packToXlsx(q)); // a non-IST timezone is a warning, never a block
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.warnings.map(w => w.message).join('\n')).toMatch(/timezone "Europe\/London" differs from Asia\/Kolkata/);
+  });
+
+  it('registrations dated before the person\'s first_seen_at: warning with a count, never a block', () => {
+    const p = generated();
+    const reg = p.registrations, ppl = p.people;
+    const pid = reg.rows[0][reg.columns.indexOf('person_id')];
+    const i = ppl.rows.findIndex((r: unknown[]) => r[ppl.columns.indexOf('person_id')] === pid);
+    setCell(p, 'people', i, 'first_seen_at', '2026-03-05T09:00:00+05:30'); // after the registration
+    const r = importAttendeeXlsx(packToXlsx(p));
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const w = r.warnings.find(x => /before the person's first_seen_at/.test(x.message))!;
+    expect(w.count).toBe(1);
+    expect(w.sheet).toBe('Registrations');
+    expect(w.rows).toEqual([2]);
   });
 
   it('collects every problem in one pass', () => {

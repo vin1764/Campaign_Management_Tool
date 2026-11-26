@@ -13,12 +13,12 @@ export interface CampaignMetrics {
   identified: number;
   /** registered people attributed to this campaign (= registrations whose recorded source is this campaign) */
   registered: number;
-  /** attributed external people with any check-in record (admitted, denied or pending) */
-  reachedGate: number;
   /** attributed verified visitors who had a registration (show-up numerator) */
   registeredVisitors: number;
-  /** attributed verified visitors whose status was not 'confirmed' at the date (incl. unregistered) — off the straight funnel path */
-  visitorsNotConfirmed: number;
+  /** strictly nested funnel (identified ⊇ registered ⊇ confirmed ⊇ reached gate ⊇ admitted) */
+  funnel: Funnel;
+  /** attributed verified visitors outside the nested funnel; funnel.admitted + both = visitors */
+  side: { attendedWithoutConfirming: number; attendedWithoutRegistering: number };
   confirmed: number; cancelled: number; waitlisted: number; interested: number;
   visitors: number;
   regRate: number | null; confirmedRate: number | null; cancelRate: number | null; showRate: number | null;
@@ -28,6 +28,27 @@ export interface CampaignMetrics {
   regsLast7: number; regsPrev7: number; momentum: number | null;
   spendShare: number | null; visitorShare: number | null;
 }
+
+/** Strictly nested from "confirmed" down: reachedGate and admitted only count people CONFIRMED at the date. */
+export interface Funnel {
+  identified: number; registered: number; confirmed: number;
+  /** confirmed AND at least one check-in record (admitted, denied or pending) */
+  reachedGate: number;
+  /** confirmed AND admitted + verified */
+  admitted: number;
+}
+/** Verified visitors who did not come through the nested funnel. funnel.admitted + these = all verified visitors. */
+export interface FunnelSide {
+  /** registered, NOT confirmed at the date, admitted + verified */
+  attendedWithoutConfirming: number;
+  /** no registration, not a walk-in (e.g. identified through a campaign, admitted at the gate) */
+  attendedWithoutRegistering: number;
+  /** no registration, first touch = walk_in */
+  walkIns: number;
+}
+
+/** Shown wherever per-campaign email / engagement rates appear. */
+export const ENGAGEMENT_ATTRIBUTION_NOTE = 'Email and engagement rates are grouped by the campaign recorded on each interaction (its action context), not by the person\'s funnel campaign.';
 
 export interface Targets {
   effective_at: string; target_version: string;
@@ -57,10 +78,12 @@ export interface Snapshot {
     identified: number; identifiedAllTypes: number; registered: number;
     confirmed: number; cancelled: number; waitlisted: number; interested: number;
     visitors: number; registeredVisitors: number; walkinVisitors: number; unattributedVisitors: number;
-    /** distinct external people with any check-in record */
-    reachedGate: number;
     /** external identified people attributed to some campaign (excludes walk-ins and other unattributed identities) */
     identifiedAttributed: number;
+    /** strictly nested funnel over ALL external people (identified includes walk-ins identified at the gate) */
+    funnel: Funnel;
+    /** funnel.admitted + side.attendedWithoutConfirming + side.attendedWithoutRegistering + side.walkIns = visitors */
+    side: FunnelSide;
     admissionEvents: number; nonExternalAdmittedPeople: number; deniedEvents: number; pendingEvents: number;
     /** verified visitors per event day, for every day in the Event sheet's range */
     visitorsByDay: { date: string; visitors: number }[];
@@ -68,12 +91,7 @@ export interface Snapshot {
     visitorsMultiDay: number;
     /** visitors whose verified admissions all fall outside the Event sheet's days (data-quality signal) */
     visitorsOutsideEventDays: number;
-    /** @deprecated use visitorsByDay[0] — kept for the original regression tests */
-    visitorsDay1: number;
-    /** @deprecated use visitorsByDay[1] (0 for a one-day event) */
-    visitorsDay2: number;
-    /** @deprecated use visitorsMultiDay */
-    visitorsBothDays: number;
+
     spend: number; budget: number | null; impressions: number; clicks: number; sessions: number; starts: number;
     reachSum: number; ctr: number | null; regRate: number | null; showRate: number | null; confirmedShowRate: number | null;
     cpl: number | null; cpr: number | null; cpv: number | null;
@@ -81,6 +99,8 @@ export interface Snapshot {
   campaigns: CampaignMetrics[];
   /** cost benchmarks for decisions: total spend / total outcomes, with campaigns that have no positive spend removed from the denominator; null if no spend */
   blended: { cpl: number | null; cpr: number | null; cpv: number | null; campaignsIncluded: string[]; campaignsExcluded: string[] };
+  /** label for per-campaign email / engagement rates (they use the interaction's own campaign) */
+  engagementAttribution: string;
   series: DayPoint[];
   projection: Projection;
   notes: string[];
@@ -234,7 +254,15 @@ export function snapshot(ds: Dataset, asOf: string, assumptions: Partial<Assumpt
     const cVisitorIds = [...visitorDays.keys()].filter(p => campaignOf(p) === id);
     const cVisitors = cVisitorIds.length;
     const cRegVisitors = cVisitorIds.filter(p => regByPerson.has(p)).length;
-    const reachedGate = [...scannedExt].filter(p => campaignOf(p) === id).length;
+    const cConfirmed = [...regByPerson.values()].filter(r => campaignOf(String(r.person_id)) === id && confirmedPeople.has(String(r.person_id))).map(r => String(r.person_id));
+    const funnel: Funnel = {
+      identified, registered: cRegs.length, confirmed: cConfirmed.length,
+      reachedGate: cConfirmed.filter(p => scannedExt.has(p)).length, admitted: cConfirmed.filter(p => visitorDays.has(p)).length,
+    };
+    const side = {
+      attendedWithoutConfirming: cVisitorIds.filter(p => regByPerson.has(p) && !confirmedPeople.has(p)).length,
+      attendedWithoutRegistering: cVisitorIds.filter(p => !regByPerson.has(p)).length,
+    };
     const st = { confirmed: 0, cancelled: 0, waitlisted: 0, interested: 0 } as Record<string, number>;
     for (const r of cRegs) st[statusOf(r.registration_id)] = (st[statusOf(r.registration_id)] || 0) + 1;
     const ci = inter.filter(i => i.campaign_id === id);
@@ -248,8 +276,7 @@ export function snapshot(ds: Dataset, asOf: string, assumptions: Partial<Assumpt
       planned_start_at: cm.planned_start_at, planned_end_at: cm.planned_end_at, target_audience: cm.target_audience, objective: cm.objective,
       spend: cSpend, impressions, clicks, ctr: div(clicks, impressions), reported_reach_sum: sum(dd, 'reported_reach'),
       sessions: sum(dd, 'landing_page_sessions'), registration_starts: sum(dd, 'registration_starts'),
-      identified, registered: cRegs.length, reachedGate, registeredVisitors: cRegVisitors,
-      visitorsNotConfirmed: cVisitorIds.filter(p => !confirmedPeople.has(p)).length,
+      identified, registered: cRegs.length, registeredVisitors: cRegVisitors, funnel, side,
       confirmed: st.confirmed || 0, cancelled: st.cancelled || 0, waitlisted: st.waitlisted || 0, interested: st.interested || 0,
       visitors: cVisitors,
       regRate: div(cRegs.length, identified), confirmedRate: div(st.confirmed || 0, cRegs.length), cancelRate: div(st.cancelled || 0, cRegs.length),
@@ -263,15 +290,15 @@ export function snapshot(ds: Dataset, asOf: string, assumptions: Partial<Assumpt
   });
   const attributedVisitors = campaigns.reduce((a, cm) => a + cm.visitors, 0);
   campaigns.forEach(cm => { cm.visitorShare = div(cm.visitors, attributedVisitors); });
-  // decision benchmarks: overall spend over overall outcomes, except that campaigns with no positive spend are taken out
-  // of the denominator (they have no cost to compare). Unattributed outcomes such as walk-ins stay in, as before.
-  const unpaid = campaigns.filter(cm => cm.spend <= 0);
-  const minus = (total: number, f: (cm: CampaignMetrics) => number) => total - unpaid.reduce((a, cm) => a + f(cm), 0);
+  // decision benchmarks: net spend of campaigns with spend > 0 ÷ outcomes ATTRIBUTED to those campaigns.
+  // Walk-ins, other unattributed outcomes and zero-spend campaigns are outside both numerator and denominator.
+  const paid = campaigns.filter(cm => cm.spend > 0);
+  const paidSpend = paid.reduce((a, cm) => a + cm.spend, 0);
+  const bsum = (f: (cm: CampaignMetrics) => number) => paid.reduce((a, cm) => a + f(cm), 0);
   const blended = {
-    cpl: cost(spend, minus(peopleExt.length, cm => cm.identified)),
-    cpr: cost(spend, minus(regByPerson.size, cm => cm.registered)),
-    cpv: phase === 'pre-event' ? null : cost(spend, minus(visitors, cm => cm.visitors)),
-    campaignsIncluded: campaigns.filter(cm => cm.spend > 0).map(cm => cm.campaign_id), campaignsExcluded: unpaid.map(cm => cm.campaign_id),
+    cpl: cost(paidSpend, bsum(cm => cm.identified)), cpr: cost(paidSpend, bsum(cm => cm.registered)),
+    cpv: phase === 'pre-event' ? null : cost(paidSpend, bsum(cm => cm.visitors)),
+    campaignsIncluded: paid.map(cm => cm.campaign_id), campaignsExcluded: campaigns.filter(cm => cm.spend <= 0).map(cm => cm.campaign_id),
   };
 
   // ---- daily series
@@ -350,11 +377,20 @@ export function snapshot(ds: Dataset, asOf: string, assumptions: Partial<Assumpt
       identified: peopleExt.length, identifiedAllTypes: peopleAll.length, registered: regByPerson.size,
       confirmed: sc.confirmed || 0, cancelled: sc.cancelled || 0, waitlisted: sc.waitlisted || 0, interested: sc.interested || 0,
       visitors, registeredVisitors, walkinVisitors: walkins, unattributedVisitors: unattributed,
-      reachedGate: scannedExt.size, identifiedAttributed: peopleExt.filter(p => campaignOf(String(p.person_id))).length,
+      identifiedAttributed: peopleExt.filter(p => campaignOf(String(p.person_id))).length,
+      funnel: {
+        identified: peopleExt.length, registered: regByPerson.size, confirmed: confirmedPeople.size,
+        reachedGate: [...confirmedPeople].filter(p => scannedExt.has(p)).length, admitted: confirmedVisitors,
+      },
+      side: {
+        attendedWithoutConfirming: [...visitorDays.keys()].filter(p => regByPerson.has(p) && !confirmedPeople.has(p)).length,
+        attendedWithoutRegistering: [...visitorDays.keys()].filter(p => !regByPerson.has(p) && touch.get(p) !== 'walk_in').length,
+        walkIns: walkins,
+      },
       admissionEvents: verified.length, nonExternalAdmittedPeople: nonExt.size,
       deniedEvents: chk.filter(x => x.result === 'denied').length, pendingEvents: chk.filter(x => x.result === 'pending').length,
       visitorsByDay, visitorsMultiDay: multiDay, visitorsOutsideEventDays: outside,
-      visitorsDay1: visitorsByDay[0]?.visitors ?? 0, visitorsDay2: visitorsByDay[1]?.visitors ?? 0, visitorsBothDays: multiDay,
+
       spend, budget: targets?.marketing_budget_inr ?? null,
       impressions: sum(daily, 'impressions'), clicks: sum(daily, 'clicks'), sessions: sum(daily, 'landing_page_sessions'), starts: sum(daily, 'registration_starts'),
       reachSum: sum(daily, 'reported_reach'),
@@ -364,6 +400,6 @@ export function snapshot(ds: Dataset, asOf: string, assumptions: Partial<Assumpt
       confirmedShowRate: phase === 'pre-event' ? null : div(confirmedVisitors, sc.confirmed || 0),
       cpl: cost(spend, peopleExt.length), cpr: cost(spend, regByPerson.size), cpv: phase === 'pre-event' ? null : cost(spend, visitors),
     },
-    campaigns, blended, series, projection, notes,
+    campaigns, blended, engagementAttribution: ENGAGEMENT_ATTRIBUTION_NOTE, series, projection, notes,
   };
 }

@@ -47,6 +47,12 @@ export interface Edit {
   key?: string;          // stable id of row for update/delete
   values?: Row;          // changed fields (update) or full row (insert)
   note?: string;
+  /** display name of the person who made the edit (from the "You are" selector) */
+  actor?: string;
+  /** values before the edit: changed fields (update), the removed row (delete), or derived state (e.g. previous status) */
+  before?: Row | null;
+  /** one-line human description for the edit log */
+  summary?: string;
 }
 
 export interface Dataset {

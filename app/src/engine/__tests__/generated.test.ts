@@ -45,12 +45,23 @@ describe('generated 2026 dataset: TS engine == independent Python reference', ()
       check(asOf, 'net spend', e.net_spend, T.spend);
       check(asOf, 'visitors by event day', e.visitors_by_event_day, Object.fromEntries(T.visitorsByDay.map(d => [d.date, d.visitors])));
       check(asOf, 'visitors on 2+ event days', e.visitors_multi_day, T.visitorsMultiDay);
+      check(asOf, 'funnel: identified', e.funnel.identified, T.funnel.identified);
+      check(asOf, 'funnel: registered', e.funnel.registered, T.funnel.registered);
+      check(asOf, 'funnel: confirmed', e.funnel.confirmed, T.funnel.confirmed);
+      check(asOf, 'funnel: reached gate (confirmed)', e.funnel.reached_gate, T.funnel.reachedGate);
+      check(asOf, 'funnel: admitted (confirmed)', e.funnel.admitted, T.funnel.admitted);
+      check(asOf, 'side: attended without confirming', e.side.attended_without_confirming, T.side.attendedWithoutConfirming);
+      check(asOf, 'side: attended without registering', e.side.attended_without_registering, T.side.attendedWithoutRegistering);
+      check(asOf, 'side: walk-ins', e.side.walk_ins, T.side.walkIns);
       for (const [cid, pc] of Object.entries<any>(e.per_campaign)) {
         const c = s.campaigns.find(x => x.campaign_id === cid);
         check(asOf, `${cid} identified`, pc.identified, c?.identified);
         check(asOf, `${cid} registered`, pc.registered, c?.registered);
         check(asOf, `${cid} confirmed`, pc.confirmed, c?.confirmed);
-        check(asOf, `${cid} reached gate`, pc.reached_gate, c?.reachedGate);
+        check(asOf, `${cid} reached gate (confirmed)`, pc.reached_gate, c?.funnel.reachedGate);
+        check(asOf, `${cid} admitted (confirmed)`, pc.admitted, c?.funnel.admitted);
+        check(asOf, `${cid} attended without confirming`, pc.attended_without_confirming, c?.side.attendedWithoutConfirming);
+        check(asOf, `${cid} attended without registering`, pc.attended_without_registering, c?.side.attendedWithoutRegistering);
         check(asOf, `${cid} visitors`, pc.visitors, c?.visitors);
         check(asOf, `${cid} registered visitors`, pc.registered_visitors, c?.registeredVisitors);
         check(asOf, `${cid} spend`, pc.spend, c?.spend);
@@ -94,7 +105,9 @@ describe('generated 2026 dataset: nothing from 2025 leaks into the analysis', ()
     const r = simulateReallocation(s, 'K-107', 'K-101', 10000);
     expect(r.net).not.toBeNull();
     expect(r.explanation.join(' ')).toMatch(/default e = [\d.]+: .*radio/);
-    expect(r.explanation.join(' ')).toMatch(/\[radio, default\]/);
+    expect(r.explanation.join(' ')).toMatch(/\[radio, default assumption\]/);
+    const r2 = simulateReallocation(s, 'K-102', 'K-101', 1000);
+    expect(r2.explanation.join(' ')).toMatch(/\[paid_social, assumption \(Slide 1\)\]/);
   });
 
   describe('zero-spend campaign (K-106)', () => {
@@ -109,10 +122,11 @@ describe('generated 2026 dataset: nothing from 2025 leaks into the analysis', ()
       expect(f).toHaveLength(1);
       expect(f[0].severity).toBe('info');
     });
-    it('is taken out of the blended cost benchmark denominator, but not out of non-cost totals', () => {
+    it('blended benchmark = spend of campaigns with spend ÷ visitors attributed to them (no K-106, no walk-ins)', () => {
+      const paid = s.campaigns.filter(c => c.spend > 0);
       expect(s.blended.campaignsExcluded).toEqual(['K-106']);
-      expect(s.blended.cpv).toBeCloseTo(s.totals.spend / (s.totals.visitors - z.visitors), 9);
-      expect(s.blended.cpr).toBeCloseTo(s.totals.spend / (s.totals.registered - z.registered), 9);
+      expect(s.blended.cpv).toBeCloseTo(paid.reduce((a, c) => a + c.spend, 0) / paid.reduce((a, c) => a + c.visitors, 0), 9);
+      expect(s.blended.cpr).toBeCloseTo(paid.reduce((a, c) => a + c.spend, 0) / paid.reduce((a, c) => a + c.registered, 0), 9);
       expect(s.blended.cpv).not.toBeCloseTo(s.totals.cpv!, 6); // the headline cost per visitor keeps every visitor
       expect(s.totals.visitors).toBe(expected.as_of[END].visitors); // K-106 visitors still count in the funnel totals
     });
