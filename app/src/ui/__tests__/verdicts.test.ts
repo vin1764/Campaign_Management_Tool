@@ -25,7 +25,7 @@ describe('verdicts (2025 pins)', () => {
     expect(v.overview).toBe('Missed the visitor goal by 150. Biggest win: get confirmed people to actually come.');
     expect(v.funnel).toBe('Biggest win: get confirmed people to actually come (+348)');
     expect(v.diagnose).toBe('Biggest win: get confirmed people to actually come (+348 visitors).');
-    expect(v.channels).toMatch(/^Campaigns: \d+ to invest more in, \d+ to fix, \d+ to stop/);
+    expect(v.channels).toBe('Campaigns: 5 to invest more in, 1 to fix, 1 to stop.');
     expect(v.signals).toMatch(/predict.* who comes/);
   });
   it('pre-event Overview: on-track/behind from the projection (the projected number sits on the tile, with its marker)', () => {

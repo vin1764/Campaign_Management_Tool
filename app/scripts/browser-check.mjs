@@ -183,7 +183,7 @@ async function checkScreens(label, exp) {
   check(`[${label}] channels: chart ≤ 260px tall, fitted axes (y ends at 100%, starts within 10 points below the lowest rate), two decision zones, average labelled inline, legend chips`, sc.height <= 260 && yTicks.at(-1) === 100 && yTicks[0] > 0
     && (await page.locator('[data-testid="cost-scatter"] .recharts-reference-area').count()) === 2 && (await page.locator('[data-testid="cost-scatter"] svg text').evaluateAll(es => es.some(e => /^Average ₹/.test(e.textContent ?? ''))))
     && (await page.locator('[data-testid="scatter-legend"] .lchip').count()) >= 2 && (await page.locator('[data-testid="cost-scatter"] .ch-sub, [data-testid="cost-scatter"] p.hint').count()) === 0, `${sc.height}px · y ${yTicks.join(',')}`);
-  check(`[${label}] channels: the verdict gives the decisions only (the chart title has the cost fact)`, /^Campaigns: \d+ to invest more in, \d+ to fix, \d+ to stop(, \d+ to keep)?\.$/.test(await text('[data-testid="verdict"] p')) && /costs [\d.]+× the average/.test(await text('[data-testid="cost-scatter"] h3')), await text('[data-testid="verdict"] p'));
+  check(`[${label}] channels: the verdict gives the decisions only (the chart title has the cost fact)`, /^Campaigns: \d+ to [a-z ]+(, \d+ to [a-z ]+)*\.$/.test(await text('[data-testid="verdict"] p')) && !/\b0 to /.test(await text('[data-testid="verdict"] p')) && /costs [\d.]+× the average/.test(await text('[data-testid="cost-scatter"] h3')), await text('[data-testid="verdict"] p'));
   check(`[${label}] channels: table reduced to 6 columns`, (await page.locator('[data-testid="channels-table"] thead th').count()) === 6);
   check(`[${label}] channels: share chart renders`, (await page.locator('[data-testid="share-chart"] .recharts-bar-rectangle').count()) > 0);
   check(`[${label}] channels: simulator shows a net estimate marked as assumption`, (await text('[data-testid="sim-result"]')).includes('Net') && (await page.locator('[data-testid="sim-result"] .mk-assumption').count()) > 0);
@@ -299,8 +299,15 @@ await checkScreens('2026', { visitors: E26.visitors, registrations: E26.registra
   versions: 3, campaigns: Object.keys(E26.per_campaign).length, zeroSpendId: Object.entries(E26.per_campaign).find(([, v]) => v.spend === 0)?.[0], unmapped: 'radio' });
 await shot('05-channels-personas-2026.png', true);
 await alignAudit('2026');
-await go('settings', '[data-testid="settings-save"]');
-check('settings: elasticity and persona mapping are collapsed by default (secondary)', (await page.locator('[data-testid="settings-personas"]').count()) === 0);
+await go('settings', '[data-testid="settings-page"]');
+check('settings: elasticity and persona mapping are collapsed by default (in Advanced)', !(await page.locator('[data-testid="settings-personas"]').isVisible()) && !(await page.locator('[data-testid="settings-advanced"]').evaluate(e => e.open)));
+check('settings: clutter budget — one line under the title, 5 visible rows, no "A" badges, no save bar until something changes', (await page.locator('.settings-page > .set-section .set-row:visible').count()) === 5
+  && (await page.locator('[data-testid="settings-page"] .mk-assumption').count()) === 0 && (await page.locator('[data-testid="settings-bar"]').count()) === 0
+  && (await text('.settings-lede')) === 'These are estimates and rules, not data. Changes apply to every screen and the Copilot.');
+await page.fill('[data-testid="set-expectedShowRate"]', '150');
+check('settings: validation shows inline under the control, in plain words; the save bar appears', (await text('[data-testid="err-expectedShowRate"]')) === 'Must be between 0% and 100%.' && (await page.locator('[data-testid="settings-bar"]').count()) === 1);
+await page.click('[data-testid="settings-discard"]');
+check('settings: Discard hides the bar again', (await page.locator('[data-testid="settings-bar"]').count()) === 0);
 await openDetails();
 await page.click('[data-testid="persona-0-radio"]');
 await page.click('[data-testid="settings-save"]');
@@ -309,7 +316,8 @@ await go('channels', '[data-testid="channels-table"]');
 await page.click('[data-testid="view-personas"]');
 const namesAfter = (await page.locator('[data-testid="persona-table"] tbody td:first-child b').allInnerTexts()).map(x => x.trim());
 check('[2026] settings: mapping the new radio channel to a persona removes "Unmapped" (no code change)', !namesAfter.includes('Unmapped'), namesAfter.join(','));
-await go('settings', '[data-testid="settings-reset"]');
+await go('settings', '[data-testid="settings-page"]');
+await openDetails();
 await page.click('[data-testid="settings-reset"]');
 await go('channels', '[data-testid="channels-table"]');
 await page.click('[data-testid="view-personas"]');
@@ -385,7 +393,7 @@ check('Reset all edits restores 2,050', (await kpi('kpi-visitors')) === 2050);
 // ---- Settings: a stricter STOP rule changes decisions; reset restores them
 const stops = async () => { await go('channels', '[data-testid="channels-table"]'); return (await page.locator('[data-testid="decision"]', { hasText: 'Stop' }).count()); };
 const stopsBefore = await stops();
-await go('settings', '[data-testid="settings-save"]');
+await go('settings', '[data-testid="settings-page"]');
 await page.fill('[data-testid="set-thresholds.stopCostRatio"]', '1.5');
 await page.click('[data-testid="settings-save"]');
 await page.waitForSelector('[data-testid="settings-msg"]');
@@ -395,13 +403,14 @@ const stopsAfter = await stops();
 check('settings: lowering the Stop cost ratio adds Stop decisions', stopsAfter > stopsBefore, `${stopsBefore} → ${stopsAfter}`);
 await page.reload();
 check('settings: survive a reload', (await stops()) === stopsAfter);
-await go('settings', '[data-testid="settings-reset"]');
+await go('settings', '[data-testid="settings-page"]');
+await openDetails();
 await page.click('[data-testid="settings-reset"]');
 check('settings: Reset to defaults restores the decisions', (await stops()) === stopsBefore);
 
 // ---- venue capacity (assumption, empty by default): set it → projection and waitlist leak use it; clear → gone
 check('capacity not set: the waitlist problem says capacity is not in the data', (await problemDetail('leak:waitlist_stuck')).includes('not in the source data'));
-await go('settings', '[data-testid="settings-save"]');
+await go('settings', '[data-testid="settings-page"]');
 await page.fill('[data-testid="set-venueCapacityPerDay"]', '400');
 await page.click('[data-testid="settings-save"]');
 await page.waitForSelector('[data-testid="settings-msg"]');
@@ -409,7 +418,8 @@ await go('overview', '[data-testid="kpi-visitors"]');
 await openDetails();
 check('capacity set: the projection panel states the capacity check (assumption)', (await text('[data-testid="projection"]')).includes('Venue capacity 400/day'));
 check('capacity set: the waitlist problem says whether it binds on the peak day', /capacity (binds|does not bind) on the actual peak day/.test(await problemDetail('leak:waitlist_stuck')));
-await go('settings', '[data-testid="settings-reset"]');
+await go('settings', '[data-testid="settings-page"]');
+await openDetails();
 await page.click('[data-testid="settings-reset"]');
 
 // ---- Bets: two Sample drafts; a new running bet shows its live KPI and a suggestion
@@ -600,7 +610,7 @@ check('odd file: passes validation', (await text('[data-testid="upload-dialog"]'
 await page.click('[data-testid="upload-accept"]');
 await page.waitForFunction(() => document.querySelector('[data-testid="dataset-badge"]')?.textContent?.includes('Uploaded'));
 const oddScreens = [['overview', '[data-testid="kpi-visitors"]'], ['channels', '[data-testid="channels-table"]'], ['diagnose', '[data-testid="bottleneck"]'],
-  ['manage/tasks', '[data-testid="tasks-table"]'], ['manage/campaigns', '[data-testid="campaigns-table"]'], ['manage/bets', '[data-testid="bets"]'], ['manage/edits', '[data-testid="edit-log"]'], ['settings', '[data-testid="settings-save"]']];
+  ['manage/tasks', '[data-testid="tasks-table"]'], ['manage/campaigns', '[data-testid="campaigns-table"]'], ['manage/bets', '[data-testid="bets"]'], ['manage/edits', '[data-testid="edit-log"]'], ['settings', '[data-testid="settings-page"]']];
 const oddBad = [];
 for (const [p, sel] of oddScreens) {
   await go(p, sel);

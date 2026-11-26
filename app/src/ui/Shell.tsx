@@ -37,9 +37,11 @@ export function TopBar({ st, actions, onCopilot, copilotOpen }: { st: AppState; 
         <input type="date" value={asOf} min={range.min} max={range.max} onChange={e => e.target.value && actions.setAsOf(e.target.value)} data-testid="asof"
           title={`Data covers ${range.min} to ${range.max}`} />
         <button className="btn small" onClick={() => step(1)} disabled={asOf >= range.max} aria-label="next day">▶</button>
-        <span className="phase-text" data-testid="phase" title="Where this date falls relative to the fest">{PHASE_LABEL[st.s.phase]}</span>
-        {evStart && evStart >= range.min && evStart <= range.max && <button className="btn small" onClick={() => actions.setAsOf(addDays(evStart, -1))} title="The day before the fest starts">Before the fest</button>}
-        <button className="btn small" onClick={() => actions.setAsOf(range.max)} title="Last day covered by the data">Latest</button>
+        <span className="phase-text" title="Where this date falls relative to the fest">Phase: <b data-testid="phase">{PHASE_LABEL[st.s.phase]}</b></span>
+        <span className="seg jump" role="group" aria-label="Jump to a date" title="Jump to">
+          {evStart && evStart >= range.min && evStart <= range.max && <button onClick={() => actions.setAsOf(addDays(evStart, -1))} title="The day before the fest starts">Before the fest</button>}
+          <button onClick={() => actions.setAsOf(range.max)} title="Last day covered by the data">Latest</button>
+        </span>
       </div>
 
       <div className="group">

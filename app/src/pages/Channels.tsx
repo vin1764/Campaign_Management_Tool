@@ -1,6 +1,6 @@
 // Channels — the campaign owner's job: "how is my channel doing, and what should change?"
 import { Fragment, useMemo, useState } from 'react';
-import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, ReferenceArea, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, Cell, LabelList, ReferenceArea, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from 'recharts';
 import { costAxis, rateAxis } from '../ui/chartAxes';
 import { diagnose, simulateReallocation, type Recommendation, type SimResult } from '../engine/insights';
 import type { CampaignMetrics } from '../engine/metrics';
@@ -9,7 +9,7 @@ import type { AppState } from '../state/useApp';
 import { fmt } from '../ui/format';
 import { Mark, Num } from '../ui/Num';
 import { Card, Info, Verdict } from '../ui/Layout';
-import { channelsVerdict } from '../ui/verdicts';
+import { channelsVerdict, costRatios } from '../ui/verdicts';
 import { decisionLabel, TIP } from '../ui/glossary';
 
 const ROWS = 7;
@@ -141,26 +141,49 @@ function CostScatter({ st, rec }: { st: AppState; rec: Map<string, Recommendatio
   const xa = costAxis([...plotted.map(p => p.x), ...(bench != null ? [bench] : [])]);
   const ya = rateAxis([...plotted.map(p => p.y), fixBelow]);
   const [hover, setHover] = useState<string | null>(null);
-  // every bubble is labelled; labels take the first free spot around their bubble (pass 1 records the bubbles)
-  const placed: { x: number; y: number; w: number; h: number }[] = [];
-  const collect = (props: { x?: number | string; y?: number | string; width?: number | string }) => {
-    const r = Number(props.width ?? 0) / 2;
-    placed.push({ x: Number(props.x) + r, y: Number(props.y) + r, w: 2 * r + 2, h: 2 * r + 2 });
-    return null;
+  // every bubble is labelled. Positions are laid out ONCE for all bubbles (deterministic, independent of render order):
+  // the data are mapped to pixels with the fitted axes and the chart size; each label (biggest bubble first) takes the
+  // best free spot around its bubble, avoiding bubbles, labels already placed, the average line and the plot edges.
+  const M = { top: 18, left: 4 }, YW = 44;
+  const zMax = Math.max(1, ...plotted.map(p => p.z)), zMin = 0;
+  const radius = (z: number) => Math.sqrt((50 + ((z - zMin) / Math.max(1, zMax - zMin)) * 650) / Math.PI);
+  const layoutCache: { key: string; at: Map<string, { dx: number; dy: number; far: boolean }> } = { key: '', at: new Map() };
+  const layout = (W: number, H: number) => {
+    const key = `${W}x${H}`; if (layoutCache.key === key) return layoutCache.at;
+    // W × H = the plot area (what recharts passes as parentViewBox); it starts after the left margin + y axis
+    const L = M.left + YW, R = L + W, T = M.top, B = T + H;
+    const X = (v: number) => L + ((v - xa.domain[0]) / (xa.domain[1] - xa.domain[0])) * (R - L);
+    const Y = (v: number) => B - ((v - ya.domain[0]) / (ya.domain[1] - ya.domain[0])) * (B - T);
+    const boxes: { x: number; y: number; w: number; h: number }[] = plotted.map(p => { const r = radius(p.z); return { x: X(p.x), y: Y(p.y), w: 2 * r + 2, h: 2 * r + 2 }; });
+    const line = bench != null ? X(bench) : null;
+    const at = new Map<string, { dx: number; dy: number; far: boolean }>();
+    for (const p of [...plotted].sort((a, b) => b.z - a.z)) {
+      const cx = X(p.x), cy = Y(p.y), r = radius(p.z), w = p.name.length * 6.2 + 4, h = 13;
+      const tries: [number, number][] = [[0, -r - 6], [0, r + 13], [r + 4 + w / 2, 4], [-r - 4 - w / 2, 4], [0, -r - 20], [0, r + 27], [r + 4 + w / 2, -12], [-r - 4 - w / 2, 18],
+        [r + 8 + w / 2, -26], [-r - 8 - w / 2, 30], [0, -r - 34], [0, r + 41], [r + 10 + w / 2, 24], [-r - 10 - w / 2, -20], [r + 12 + w / 2, -40], [r + 12 + w / 2, 38],
+        [r + 40 + w / 2, 4], [r + 40 + w / 2, -18], [r + 40 + w / 2, 26], [r + 80 + w / 2, 4], [-r - 40 - w / 2, 4]];
+      const outside = (bx: number, by: number) => by - h < T - 14 || by > B - 2 || bx - w / 2 < L + 4 || bx + w / 2 > R;
+      const overlaps = (bx: number, by: number) => boxes.filter(q => Math.abs(q.x - bx) < (q.w + w) / 2 && Math.abs(q.y - (by - 4)) < (q.h + h) / 2).length
+        + (line != null && Math.abs(line - bx) < w / 2 + 3 ? 1 : 0);
+      // a leader line (spots 4+) must not run through a label already placed
+      const labels = boxes.slice(plotted.length);
+      const crosses = (tx: number, ty: number) => { let n = 0; for (let t = 0.15; t <= 0.85; t += 0.1) { const sx = cx + tx * t, sy = cy + ty * t; if (labels.some(q => Math.abs(q.x - sx) < q.w / 2 && Math.abs(q.y - sy) < q.h / 2)) n++; } return n > 0 ? 1 : 0; };
+      let k = 0, best = Infinity;
+      tries.forEach(([tx, ty], i) => { const sc = (outside(cx + tx, cy + ty) ? 1000 : 0) + overlaps(cx + tx, cy + ty) * 10 + (i >= 4 ? crosses(tx, ty) * 6 : 0) + i * 0.1; if (sc < best) { best = sc; k = i; } });
+      const [dx, dy] = tries[k];
+      boxes.push({ x: cx + dx, y: cy + dy - 4, w, h });
+      at.set(p.name, { dx, dy, far: k >= 4 });
+    }
+    layoutCache.key = key; layoutCache.at = at;
+    return at;
   };
   const label = (props: { x?: number | string; y?: number | string; width?: number | string; value?: unknown; parentViewBox?: { width?: number; height?: number } }) => {
-    const cx = Number(props.x) + Number(props.width ?? 0) / 2, cy = Number(props.y) + Number(props.width ?? 0) / 2, r = Number(props.width ?? 0) / 2;
-    const text = String(props.value ?? ''), w = text.length * 6.2 + 4, h = 13;
-    const tries: [number, number][] = [[0, -r - 6], [0, r + 13], [r + 4 + w / 2, 4], [-r - 4 - w / 2, 4], [0, -r - 20], [0, r + 27], [r + 4 + w / 2, -12], [-r - 4 - w / 2, 18], [r + 8 + w / 2, -26], [-r - 8 - w / 2, 30], [0, -r - 34], [0, r + 41]];
-    const W = props.parentViewBox?.width ?? Infinity, H = props.parentViewBox?.height ?? Infinity;
-    const outside = (bx: number, by: number) => by - h < 2 || by > H - 34 || bx - w / 2 < 52 || bx + w / 2 > W - 4;
-    const hit = (bx: number, by: number) => outside(bx, by) || placed.some(q => Math.abs(q.x - bx) < (q.w + w) / 2 && Math.abs(q.y - by) < (q.h + h) / 2);
-    const k = tries.findIndex(([tx, ty]) => !hit(cx + tx, cy + ty));
-    const [dx, dy] = tries[k < 0 ? 0 : k];
-    placed.push({ x: cx + dx, y: cy + dy - 4, w, h });
-    const far = k >= 4;
-    return <g>{far && <line x1={cx} y1={cy} x2={cx + dx} y2={cy + dy + (dy < 0 ? 3 : -11)} stroke="#8a96a5" strokeWidth={1} />}
-      <text x={cx + dx} y={cy + dy} textAnchor="middle" fontSize={11} fill={text === hover ? '#1c2430' : '#3b4656'} fontWeight={text === hover ? 600 : 400}>{text}</text></g>;
+    const r = Number(props.width ?? 0) / 2, cx = Number(props.x) + r, cy = Number(props.y) + r;
+    const text = String(props.value ?? '');
+    const spot = layout(props.parentViewBox?.width ?? 800, props.parentViewBox?.height ?? 240).get(text) ?? { dx: 0, dy: -r - 6, far: false };
+    const ty = cy + spot.dy + (spot.dy < 0 ? 3 : -11), len = Math.hypot(spot.dx, ty - cy) || 1;
+    return <g>{spot.far && <line x1={cx + (spot.dx / len) * r} y1={cy + ((ty - cy) / len) * r} x2={cx + spot.dx} y2={ty} stroke="#8a96a5" strokeWidth={1} />}
+      <text x={cx + spot.dx} y={cy + spot.dy} textAnchor="middle" fontSize={11} fill={text === hover ? '#1c2430' : '#3b4656'} fontWeight={text === hover ? 600 : 400}>{text}</text></g>;
   };
   const present = (['SCALE', 'KEEP', 'FIX', 'STOP'] as const).filter(k => plotted.some(p => p.decision === k));
   const info = `Each bubble is a campaign: ${xName.toLowerCase()} (across) vs ${yName.toLowerCase()} (up); bubble size = spend; colour = decision. `
@@ -190,7 +213,6 @@ function CostScatter({ st, rec }: { st: AppState; rec: Map<string, Recommendatio
           }} />
           <Scatter data={plotted} isAnimationActive={false} onMouseEnter={(d: unknown) => setHover((d as { name?: string })?.name ?? null)} onMouseLeave={() => setHover(null)}>
             {plotted.map(p => <Cell key={p.id} fill={DECISION_COLOR[p.decision]} fillOpacity={0.75} />)}
-            <LabelList dataKey="name" content={collect as never} />
             <LabelList dataKey="name" content={label as never} />
           </Scatter>
         </ScatterChart></ResponsiveContainer></div>
@@ -241,14 +263,18 @@ function ShareChart({ st, by }: { st: AppState; by: 'campaign' | 'persona' }) {
   // one highlight: the row whose spend share most exceeds its outcome share
   const worst = [...data].sort((a, b) => (b.spend - b.outcome) - (a.spend - a.outcome))[0];
   const over = worst && worst.spend - worst.outcome > 0.5 ? worst : null;
-  const title = over ? `${over.name}: ${over.spend.toFixed(0)}% of spend, ${over.outcome.toFixed(0)}% of ${outcome}` : `Spend in line with ${outcome} for every ${by}`;
+  const title = over ? `${over.name}: ${over.spend.toFixed(0)}% spend, ${over.outcome.toFixed(0)}% ${outcome}` : `Spend in line with ${outcome} for every ${by}`;
+  const ya = costAxis(data.flatMap(r => [r.identified, r.outcome, r.spend]));
   return (
     <div className="panel card" data-testid="share-chart">
-      <header className="card-header"><div className="ch-text"><h3>{title}<Info text={`Share of people who gave details, of ${outcome} and of spend, per ${by} (campaign-attributed people only). A ${by} whose ${outcome} share is well below its spend share is buying people who don't come.`} /></h3></div></header>
+      <header className="card-header"><div className="ch-text"><h3>{title}<Info text={`Share of people who gave details, of ${outcome} and of spend, per ${by} (campaign-attributed people only). A ${by} whose ${outcome} share is well below its spend share is buying people who don't come; the red bar is the biggest such gap.`} /></h3></div>
+        <div className="ch-actions"><span className="legend-chips" data-testid="share-legend">
+          <span className="lchip"><i style={{ background: '#c9d3de' }} />Gave details</span><span className="lchip"><i style={{ background: '#1f4e79' }} />{outcome[0].toUpperCase() + outcome.slice(1)}</span>
+          <span className="lchip"><i style={{ background: '#8a96a5' }} />Spend</span>{over && <span className="lchip"><i style={{ background: '#b3261e' }} />Biggest gap</span>}</span></div></header>
       <div className="chart" style={{ height: 240 }}><ResponsiveContainer>
-        <BarChart data={data} margin={{ top: 8, bottom: 40 }}><CartesianGrid stroke="#eef0f3" vertical={false} />
-          <XAxis dataKey="name" fontSize={11} interval={0} angle={-25} textAnchor="end" height={60} /><YAxis fontSize={11} unit="%" />
-          <Tooltip formatter={(v: unknown) => `${Number(v).toFixed(1)}%`} /><Legend verticalAlign="top" height={28} iconSize={10} wrapperStyle={{ fontSize: 12 }} />
+        <BarChart data={data} margin={{ top: 8, left: 16, bottom: 40 }}><CartesianGrid stroke="#eef0f3" vertical={false} />
+          <XAxis dataKey="name" fontSize={11} interval={0} angle={-25} textAnchor="end" height={60} /><YAxis fontSize={11} unit="%" domain={ya.domain} ticks={ya.ticks} width={40} />
+          <Tooltip formatter={(v: unknown) => `${Number(v).toFixed(1)}%`} />
           <Bar dataKey="identified" name="Share of people who gave details" fill="#c9d3de" isAnimationActive={false} />
           <Bar dataKey="outcome" name={`Share of ${outcome}`} fill="#1f4e79" isAnimationActive={false} />
           <Bar dataKey="spend" name="Share of spend" fill="#8a96a5" isAnimationActive={false}>
@@ -259,11 +285,17 @@ function ShareChart({ st, by }: { st: AppState; by: 'campaign' | 'persona' }) {
   );
 }
 
+/** an estimate with a real minus sign (U+2212), never "- 63" */
+const Signed = ({ v }: { v: number }) => (v < 0 ? <>−<Num v={-v} kind="assumption" /></> : <Num v={v} kind="assumption" />);
+
 function Simulator({ st }: { st: AppState }) {
   const { s } = st;
-  const paid = s.campaigns.filter(c => c.spend > 0);
-  const [from, setFrom] = useState(paid[0]?.campaign_id ?? '');
-  const [to, setTo] = useState(s.campaigns.find(c => c.campaign_id !== (paid[0]?.campaign_id ?? ''))?.campaign_id ?? '');
+  // default move: from the most expensive paid campaign (vs the average) to the cheapest other one
+  const ranked = costRatios(s).sort((a, b) => b.ratio - a.ratio);
+  const defFrom = ranked[0]?.c.campaign_id ?? s.campaigns.find(c => c.spend > 0)?.campaign_id ?? '';
+  const defTo = ranked.length > 1 ? ranked[ranked.length - 1].c.campaign_id : s.campaigns.find(c => c.campaign_id !== defFrom)?.campaign_id ?? '';
+  const [from, setFrom] = useState(defFrom);
+  const [to, setTo] = useState(defTo);
   const [amount, setAmount] = useState('10000');
   const result: SimResult | { error: string } | null = useMemo(() => {
     if (!from || !to) return null;
@@ -281,9 +313,9 @@ function Simulator({ st }: { st: AppState }) {
       {result && !('error' in result) && <>
         {result.warning && <div className="msg info">{result.warning}</div>}
         <div className="sim-result" data-testid="sim-result">
-          <div>Visitors lost<b>{result.visitorsLost == null ? 'n/a' : <Num v={-result.visitorsLost} kind="assumption" />}</b></div>
+          <div>Visitors lost<b>{result.visitorsLost == null ? 'n/a' : <Signed v={-result.visitorsLost} />}</b></div>
           <div>Visitors gained<b>{result.visitorsGained == null ? 'n/a' : <Num v={result.visitorsGained} kind="assumption" />}</b></div>
-          <div>Net<b>{result.net == null ? 'n/a' : <Num v={result.net} kind="assumption" />}</b></div>
+          <div>Net<b>{result.net == null ? 'n/a' : <Signed v={result.net} />}</b></div>
         </div>
         <details className="more" data-testid="sim-how"><summary>How this is estimated</summary>
           <ul className="hint" style={{ paddingLeft: 18 }}>{result.explanation.map(x => <li key={x}>{x}</li>)}</ul></details>

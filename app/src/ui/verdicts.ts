@@ -70,11 +70,11 @@ export function moneyTitle(s: Snapshot): string {
 
 export function channelsVerdict(s: Snapshot, recs: Recommendation[]): string {
   const count = (d: string) => recs.filter(r => r.decision === d).length;
-  const parts = [`${count('SCALE')} to invest more in`, `${count('FIX')} to fix`, `${count('STOP')} to stop`];
-  const k = count('KEEP');
-  // the most expensive campaign is the chart's title on the same screen, so the verdict gives the decisions only
+  // biggest group first, zero counts left out; the most expensive campaign is the chart's title on the same screen
   void s;
-  return `Campaigns: ${parts.join(', ')}${k ? `, ${k} to keep` : ''}.`;
+  const parts = ([['SCALE', 'to invest more in'], ['KEEP', 'to keep'], ['FIX', 'to fix'], ['STOP', 'to stop']] as const)
+    .map(([d, w], i) => ({ n: count(d), w, i })).filter(x => x.n > 0).sort((a, b) => b.n - a.n || a.i - b.i);
+  return parts.length ? `Campaigns: ${parts.map(x => `${x.n} ${x.w}`).join(', ')}.` : 'No campaigns at this date.';
 }
 
 export function diagnoseVerdict(strip: BottleneckStep[]): string {
