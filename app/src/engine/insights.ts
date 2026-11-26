@@ -83,8 +83,14 @@ export interface Leak {
   /** 'measured' = the why-text is backed by this data as of the date; 'hypothesis' = not yet measurable */
   evidence: 'measured' | 'hypothesis' | 'structural';
   byCampaign: Record<string, number>;
-  sample: { person_id: string; person_name: string; campaign_name: string | null; detail: string }[];
+  /** first few affected people (for compact displays and the copilot, which gets no full person lists) */
+  sample: LeakPerson[];
+  /** every affected person (for the Diagnose screen's paged list) */
+  people: LeakPerson[];
+  /** campaign id that holds the most affected people (null if they are mostly unattributed) */
+  topCampaignId: string | null;
 }
+export interface LeakPerson { person_id: string; person_name: string; campaign_id: string | null; campaign_name: string | null; detail: string }
 
 export function leaks(ds: Dataset, asOf: string, assumptions?: Partial<Assumptions>): Leak[] {
   const A = withDefaults(assumptions);
@@ -109,8 +115,11 @@ export function leaks(ds: Dataset, asOf: string, assumptions?: Partial<Assumptio
   const mk = (key: Leak['key'], label: string, stage: string, why: string, evidence: Leak['evidence'], action: string, rows: { pid: string; cid: string | null; detail: string }[]): Leak => {
     const byCampaign: Record<string, number> = {};
     for (const r of rows) { const n = r.cid ? (camp.get(r.cid) || r.cid) : 'Unattributed'; byCampaign[n] = (byCampaign[n] || 0) + 1; }
-    return { key, label, stage, count: rows.length, why, evidence, suggestedAction: action, byCampaign,
-      sample: rows.slice(0, 25).map(r => ({ person_id: r.pid, person_name: people.get(r.pid)?.person_name ?? '', campaign_name: r.cid ? camp.get(r.cid) ?? r.cid : null, detail: r.detail })) };
+    const all: LeakPerson[] = rows.map(r => ({ person_id: r.pid, person_name: people.get(r.pid)?.person_name ?? '', campaign_id: r.cid ?? null, campaign_name: r.cid ? camp.get(r.cid) ?? r.cid : null, detail: r.detail }));
+    const byId: Record<string, number> = {};
+    for (const r of rows) if (r.cid) byId[r.cid] = (byId[r.cid] || 0) + 1;
+    const top = Object.entries(byId).sort((a, b) => b[1] - a[1])[0];
+    return { key, label, stage, count: rows.length, why, evidence, suggestedAction: action, byCampaign, sample: all.slice(0, 25), people: all, topCampaignId: top ? top[0] : null };
   };
   /** "X% of <status> registrations attended vs Y% of confirmed" — or an honest "not measurable yet". */
   const statusEvidence = (status: string): { text: string; evidence: Leak['evidence'] } => {

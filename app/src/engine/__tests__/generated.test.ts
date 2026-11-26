@@ -92,7 +92,8 @@ describe('generated 2026 dataset: nothing from 2025 leaks into the analysis', ()
       const text = allText({ s: { ...s, series: [] }, diag, l, lifts: signalLifts(ds, d), ws: seedWorkspace(ds, d).tasks });
       for (const banned of ['2025', 'CampusFest', 'Paid Social', 'Creator Partners', 'Student Referrals', 'College Partnerships',
         'Campus Ambassadors', 'Organic Search', 'Community Groups', 'Meera Iyer', 'Arjun Verma', 'Nisha Rao', 'Dev Malhotra', 'C01', 'C02', 'C03', 'half its', '12–13pp'])
-        expect(text, `${banned} @ ${d}`).not.toContain(banned);
+        // whole-token match: generated ids such as "P-02025" are not the year 2025
+        expect(new RegExp(`(^|[^0-9A-Za-z])${banned.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^0-9A-Za-z])`).test(text), `${banned} @ ${d}`).toBe(false);
     }
   });
 

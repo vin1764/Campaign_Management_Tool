@@ -78,6 +78,30 @@ async function checkScreens(label, exp) {
   const names = (await page.locator('[data-testid="persona-table"] tbody td:first-child b').allInnerTexts()).map(x => x.trim());
   const pt = await text('[data-testid="persona-table"] tbody');
   check(`[${label}] channels: persona view ${exp.unmapped ? 'shows Unmapped' : 'has no Unmapped'}`, exp.unmapped ? names.includes('Unmapped') && pt.includes(exp.unmapped) : !names.includes('Unmapped'), names.join(','));
+
+  // ---- Diagnose
+  await go('diagnose', '[data-testid="bottleneck"]');
+  check(`[${label}] diagnose: weakest bottleneck step highlighted`, (await page.locator('[data-testid="weakest-step"]').count()) >= 1);
+  check(`[${label}] diagnose: flags listed with evidence`, (await page.locator('[data-testid="flags"] tbody tr').count()) > 0);
+  check(`[${label}] diagnose: leak cards`, (await page.locator('[data-testid="leaks"] > .panel').count()) >= 5);
+  check(`[${label}] diagnose: show-up signal lifts table`, (await page.locator('[data-testid="signals"] tbody tr').count()) > 0);
+  const leakWithPeople = page.locator('[data-testid="leaks"] > .panel').filter({ has: page.locator('[data-testid="leak-people"]') }).first();
+  await leakWithPeople.locator('[data-testid="leak-people"]').click();
+  const shown = await leakWithPeople.locator('tbody tr').count();
+  check(`[${label}] diagnose: affected people listed, paged (≤ 20 per page)`, shown > 0 && shown <= 20, String(shown));
+  const asOf = await page.locator('[data-testid="asof"]').inputValue();
+  const plus7 = new Date(Date.parse(asOf + 'T00:00:00Z') + 7 * 86400000).toISOString().slice(0, 10);
+  await leakWithPeople.locator('[data-testid="leak-task"]').click();
+  await page.waitForSelector('[data-testid="task-form"]');
+  const title = await page.locator('[data-testid="task-title"]').inputValue();
+  check(`[${label}] diagnose: Create task pre-fills owner, campaign, KPI and deadline = as-of + 7`,
+    (await page.locator('[data-testid="task-owner"]').inputValue()).length > 0 && (await page.locator('[data-testid="task-due"]').inputValue()) === plus7
+    && (await page.locator('[data-testid="task-kpi"]').inputValue()).length > 0 && title.length > 0, `${title} / due ${await page.locator('[data-testid="task-due"]').inputValue()}`);
+  await page.click('[data-testid="task-save"]');
+  await page.waitForSelector('[data-testid="task-created"]');
+  await go('manage/tasks', '[data-testid="tasks-table"]');
+  const row = page.locator('[data-testid="tasks-table"] tbody tr', { hasText: title }).first();
+  check(`[${label}] diagnose → task appears in Manage, created_by user`, (await row.count()) === 1 && (await row.locator('.badge.user').count()) === 1);
 }
 
 await page.goto(`${BASE}/#/overview`);
@@ -92,6 +116,8 @@ await shot('01-overview-2025.png', true);
 await go('channels', '[data-testid="channels-table"]');
 await page.locator('[data-testid="channels-table"] tbody tr[data-testid^="row-"]').first().click();
 await shot('02-channels-2025.png', true);
+await go('diagnose', '[data-testid="bottleneck"]');
+await shot('02b-diagnose-2025.png', true);
 
 // ---- replay history: pre-event has no visitors and a projected basis
 await go('overview', '[data-testid="kpi-visitors"]');
@@ -115,9 +141,11 @@ await checkScreens('2026', { visitors: E26.visitors, registrations: E26.registra
 await shot('05-channels-personas-2026.png', true);
 await go('overview', '[data-testid="kpi-visitors"]');
 await shot('06-overview-2026.png', true);
+await go('diagnose', '[data-testid="bottleneck"]');
+await shot('06b-diagnose-2026.png', true);
 
 await page.reload();
-await page.waitForSelector('[data-testid="kpi-visitors"]');
+await go('overview', '[data-testid="kpi-visitors"]');
 check('uploaded dataset survives a reload (IndexedDB)', (await badge()).includes('Uploaded') && (await kpi('kpi-visitors')) === E26.visitors);
 await page.getByRole('button', { name: 'Reset to original' }).click();
 await page.waitForFunction(() => document.querySelector('[data-testid="dataset-badge"]')?.textContent?.includes('Original dataset'));

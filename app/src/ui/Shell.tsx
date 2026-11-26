@@ -38,7 +38,7 @@ export function TopBar({ st, actions, onCopilot, copilotOpen }: { st: AppState; 
 
       <div className="group">
         <span className={`pill ${active.kind === 'upload' ? 'upload' : ''}`} data-testid="dataset-badge"
-          title={active.kind === 'upload' ? 'Stored in this browser (IndexedDB). Other browsers still see their own dataset.' : 'The dataset shipped with the app.'}>
+          title={active.kind === 'upload' ? `${active.fileName} — stored in this browser (IndexedDB). Other browsers still see their own dataset.` : 'The dataset shipped with the app.'}>
           {active.kind === 'original' ? 'Original dataset' : `Uploaded: ${active.fileName}, ${new Date(active.uploadedAt!).toLocaleDateString('en-IN')}`}
           {st.ws.edits.length > 0 && <b>· {st.ws.edits.length} edit{st.ws.edits.length === 1 ? '' : 's'}</b>}
         </span>

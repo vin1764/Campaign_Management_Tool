@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Manage } from './pages/Manage';
 import { Channels } from './pages/Channels';
+import { Diagnose } from './pages/Diagnose';
 import { Overview } from './pages/Overview';
-import { Placeholder } from './pages/Placeholder';
 import { useApp } from './state/useApp';
 import { CopilotPanel, Nav, TopBar } from './ui/Shell';
 import { PAGES, type Page } from './ui/nav';
@@ -29,7 +29,7 @@ export default function App() {
         <main>
           {page === 'overview' && <Overview st={st} />}
           {page === 'channels' && <Channels st={st} />}
-          {page === 'diagnose' && <Placeholder title="Diagnose" what="Next step: funnel leaks with people lists, and which pre-event signals predict show-up." />}
+          {page === 'diagnose' && <Diagnose st={st} actions={actions} />}
           {page === 'manage' && <Manage st={st} actions={actions} />}
         </main>
         <CopilotPanel open={copilot} onClose={() => setCopilot(false)} />
