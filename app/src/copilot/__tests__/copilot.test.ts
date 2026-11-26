@@ -336,6 +336,6 @@ describe('cost labels: overall vs benchmark are never mixed up', () => {
     expect(JSON.stringify(o)).not.toMatch(/"cost_per_verified_visitor_inr"/); // no unlabelled overall figure
     const c: any = run(ctx, 'get_campaigns').result;
     expect(c.benchmark_for_decisions_campaign_visitors_only_inr).toBe(bench);
-    expect(c.benchmark_label).toMatch(/benchmark for decisions/);
+    expect(c.benchmark_label).toMatch(/average cost per visitor across paid campaigns/);
   });
 });

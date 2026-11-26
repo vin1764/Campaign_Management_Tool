@@ -151,7 +151,7 @@ describe('generated 2026 dataset: nothing from 2025 leaks into the analysis', ()
       const easy = { ...s.assumptions, thresholds: { ...T, goodShowRate: 0, minShowRate: 0, minRegRate: 0 } };
       const r2 = diagnose(s, easy).recommendations.find(r => r.campaign_id === 'K-106')!;
       expect(r2.decision).toBe('SCALE');
-      expect(r2.reasons.join(' ')).toMatch(/Scale the effort/);
+      expect(r2.reasons.join(' ')).toMatch(/Invest more effort/);
     });
   });
 

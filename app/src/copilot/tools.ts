@@ -39,6 +39,15 @@ const CONCEPTS: { concept: string; pattern: RegExp; examples: string }[] = [
   { concept: 'competitor events', pattern: /competitor/i, examples: 'Did a competing fest pull people away?' },
 ];
 
+/** The words the dashboard uses (the copilot answers in the same words). */
+const PLAIN_WORDS = {
+  identified: 'gave contact details', confirmed: 'confirmed their spot', reached_gate: 'came to the fest', admitted: 'let in (ticket verified)',
+  verified_visitors: 'visitors', show_up_rate: 'turn-up rate', walk_ins: 'walk-ins (came without registering)', side_buckets: 'other visitors',
+  recoverable_visitors: 'could gain (estimate)', leaks: 'where we lose people', benchmark: 'average cost per visitor across paid campaigns',
+  decisions: { SCALE: 'Invest more', KEEP: 'Keep', FIX: 'Fix', STOP: 'Stop' },
+};
+const DECISION_LABEL: Record<string, string> = PLAIN_WORDS.decisions;
+
 export const TOOLS: ToolDef[] = [
   {
     name: 'get_overview',
@@ -65,7 +74,8 @@ export const TOOLS: ToolDef[] = [
           ? { per_day: null, note: 'Not set: venue capacity is not in the source data. It can be set as an assumption in Settings.' }
           : { per_day_assumption: s.assumptions.venueCapacityPerDay, peak_day: s.projection.capacity?.peakDay ?? null, peak_date: s.projection.capacity?.peakDate ?? null, peak_basis: s.projection.capacity?.basis ?? null, binds: s.projection.capacity?.binds ?? null, projection_capped_by: s.projection.capacity?.cappedBy ?? 0 },
         projection: { basis: s.projection.basis, projected_visitors: s.projection.projectedVisitors, projected_registrations: s.projection.projectedRegistrations, projected_spend_inr: s.projection.projectedSpend, days_to_event: s.projection.daysToEvent, assumptions_used: s.projection.assumptionsUsed },
-        definitions: { verified_visitor: 'distinct external person with an admitted + verified check-in on or before the date', identified_via_campaigns: 'external people attributed to a campaign (walk-ins excluded); the base of the funnel and of identified_to_registered_rate', nested_funnel: 'identified (via campaigns) ⊇ registered ⊇ confirmed ⊇ reached gate (confirmed with any check-in) ⊇ admitted (confirmed and verified)' },
+        definitions: { verified_visitor: 'a "visitor": distinct external person let in with a verified ticket on or before the date', identified_via_campaigns: '"gave contact details": external people attributed to a campaign (walk-ins excluded); the base of the funnel and of identified_to_registered_rate', nested_funnel: 'gave contact details ⊇ registered ⊇ confirmed their spot ⊇ came to the fest (confirmed with any check-in) ⊇ let in (confirmed, ticket verified)', show_up_rate: '"turn-up rate": registrants who came and were let in ÷ registrations' },
+        plain_words: PLAIN_WORDS,
       };
     },
   },
@@ -100,7 +110,7 @@ export const TOOLS: ToolDef[] = [
             spend_share: r2(c.spendShare), visitor_share: r2(c.visitorShare), registration_share: r2(c.regShare),
             registrations_last_window: c.regsLast7, registrations_previous_window: c.regsPrev7, momentum: post ? null : r2(c.momentum),
             cost_vs_benchmark: vsBench,
-            decision: r.decision, reasons: r.reasons,
+            decision: r.decision, decision_label: DECISION_LABEL[r.decision], reasons: r.reasons,
           };
         }),
         share_denominators: { total_net_spend_inr: s.totals.spend, campaign_attributed_verified_visitors: s.campaigns.reduce((a, c) => a + c.visitors, 0), campaign_attributed_registrations: s.campaigns.reduce((a, c) => a + c.registered, 0), note: 'spend_share = net_spend_inr / total_net_spend_inr; visitor_share = verified_visitors / campaign_attributed_verified_visitors (walk-ins excluded); registration_share likewise.' },

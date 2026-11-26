@@ -15,12 +15,12 @@ describe('2025 (latest)', () => {
   it('show-up merged across the flagged campaigns, the largest other leak, the worst-cost campaign; no goal-gap item', () => {
     const a = run(ds25, '2025-04-20');
     expect(a.map(x => x.text)).toEqual([
-      'Fix show-up on Paid Social and Creator Partners: 50% of registrants came',
+      'Fix turn-up on Paid Social and Creator Partners: 50% of registrants came',
       'Started registration, never finished: 275 people',
-      'Stop or cut Creator Partners: cost per verified visitor ₹337, 2.4× the benchmark',
+      'Stop or cut Creator Partners: cost per visitor ₹337, 2.4× the average',
     ]);
     expect(a[0].draft.description).toMatch(/Campaigns: Paid Social, Creator Partners/);
-    expect(a[0].detail).toMatch(/up to \+348 visitors/);
+    expect(a[0].detail).toMatch(/could gain \+348 visitors/);
   });
 });
 

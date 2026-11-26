@@ -33,7 +33,7 @@ export interface BetKpiDef { key: BetKpiKey; label: string; unit: 'share' | 'inr
 
 export const BET_KPIS: BetKpiDef[] = [
   { key: 'show_up_rate', label: 'Show-up rate (registered visitors ÷ registrations)', unit: 'share', better: 'higher' },
-  { key: 'reg_rate', label: 'Identified → registered rate', unit: 'share', better: 'higher' },
+  { key: 'reg_rate', label: 'Gave details → registered rate', unit: 'share', better: 'higher' },
   { key: 'confirmed_rate', label: 'Registered → confirmed rate', unit: 'share', better: 'higher' },
   { key: 'cost_per_visitor', label: 'Cost per verified visitor', unit: 'inr', better: 'lower' },
   { key: 'cost_per_registration', label: 'Cost per registration', unit: 'inr', better: 'lower' },

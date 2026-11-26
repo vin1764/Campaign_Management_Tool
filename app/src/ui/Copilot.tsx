@@ -15,8 +15,8 @@ type Status = { kind: 'checking' } | { kind: 'ready'; model: string } | { kind: 
 
 /** Tools in plain words (Sources). */
 const TOOL_LABEL: Record<string, string> = {
-  get_overview: 'Overview figures', get_campaigns: 'Campaign table', diagnose: 'Diagnosis (bottleneck and flags)', get_leaks: 'Leaks',
-  get_signal_lifts: 'Show-up signals', simulate_reallocation: 'Budget simulator', query: 'Data query', calculate: 'Calculator',
+  get_overview: 'Overview figures', get_campaigns: 'Campaign table', diagnose: 'Diagnosis (biggest win and flags)', get_leaks: 'Where we lose people',
+  get_signal_lifts: 'Signals that predict who comes', simulate_reallocation: 'Budget simulator', query: 'Data query', calculate: 'Calculator',
   get_schema: 'What the data contains', list_tasks: 'Tasks', list_bets: 'Bets', propose_task: 'Task proposal',
 };
 
@@ -195,7 +195,7 @@ export function CopilotPanel({ open, onClose, st, actions }: { open: boolean; on
   return (
     <aside className={`copilot ${open ? '' : 'closed'}`} aria-hidden={!open} data-testid="copilot">
       <header>
-        <h3>Copilot <span className="hint" title="Answers use the selected dataset and as-of date">· as of {st.asOf}</span></h3>
+        <h3>Copilot <span className="hint" title="Answers use the selected dataset and the Data up to date">· data up to {st.asOf}</span></h3>
         {st.active.kind === 'upload' && <span className="chip-upload" data-testid="copilot-upload-chip" title={st.active.fileName}>Uploaded data</span>}
         <span className="spacer" />
         {turns.length > 0 && <button className="btn small icon" title="New chat" aria-label="New chat" data-testid="new-chat"

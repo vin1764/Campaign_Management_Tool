@@ -53,11 +53,11 @@ export function targetProgress(s: Snapshot): TargetProgress[] {
   };
   const pre = s.phase === 'pre-event';
   return [
-    row('visitors', 'Verified visitors', s.totals.visitors, t?.unique_external_visitors_goal ?? null, evEnd, eventDaysLeft,
+    row('visitors', 'Visitors', s.totals.visitors, t?.unique_external_visitors_goal ?? null, evEnd, eventDaysLeft,
       pre ? null : avg(p => p.visitors), 0, 0, pre ? s.projection.projectedVisitors : null),
     // goals with a deadline count only what happened before it (the event opening); later arrivals are reported separately
     row('registered', 'Registrations', D.registeredBefore, t?.registration_goal ?? null, evStart, preDays, avg(p => p.newRegs), D.registeredAfter),
-    row('identified', 'Identified external people', D.identifiedBefore, t?.identified_external_people_goal ?? null, evStart, preDays, avg(p => p.newIdentified), D.identifiedAfter, D.identifiedAfterWalkIns),
+    row('identified', 'Gave contact details', D.identifiedBefore, t?.identified_external_people_goal ?? null, evStart, preDays, avg(p => p.newIdentified), D.identifiedAfter, D.identifiedAfterWalkIns),
   ];
 }
 
@@ -97,11 +97,11 @@ export function funnelSteps(s: Snapshot): FunnelStep[] {
     { key: 'clicks', label: 'Clicks', value: T.clicks, unit: 'events' },
     { key: 'sessions', label: 'Landing-page sessions', value: T.sessions, unit: 'events' },
     { key: 'starts', label: 'Form starts', value: T.starts, unit: 'events' },
-    { key: 'identified', label: 'Identified (via campaigns)', value: F.identified, unit: 'people', note: 'units change here: events are not people, so no drop % is shown. Walk-ins are not in the funnel; they are a side bucket.' },
+    { key: 'identified', label: 'Gave contact details', value: F.identified, unit: 'people', note: 'units change here: events are not people, so no drop % is shown. Walk-ins are not in the funnel; they are a side bucket.' },
     { key: 'registered', label: 'Registered', value: F.registered, unit: 'people' },
-    { key: 'confirmed', label: 'Confirmed', value: F.confirmed, unit: 'people' },
-    { key: 'reachedGate', label: 'Reached the gate', value: F.reachedGate, unit: 'people', note: 'confirmed AND any check-in record' },
-    { key: 'admitted', label: 'Admitted (verified)', value: F.admitted, unit: 'people', note: 'confirmed AND admitted + verified' },
+    { key: 'confirmed', label: 'Confirmed their spot', value: F.confirmed, unit: 'people' },
+    { key: 'reachedGate', label: 'Came to the fest', value: F.reachedGate, unit: 'people', note: 'confirmed and any check-in record at the gate' },
+    { key: 'admitted', label: 'Let in (ticket verified)', value: F.admitted, unit: 'people', note: 'confirmed, let in and ticket verified' },
   ];
   // before the event, stages after "confirmed" have not happened yet: no value, no drop % (not a 0 / 100 % drop)
   const pre = s.phase === 'pre-event';
@@ -181,10 +181,10 @@ export function outcomeShares(s: Snapshot, by: 'campaign' | 'persona'): { outcom
 /** Two different "cost per verified visitor" figures exist on purpose. One wording for the UI and the copilot. */
 export const COST_LABELS = {
   overall: 'all visitors incl. walk-ins',
-  benchmark: 'campaign visitors only, benchmark for decisions',
-  explain: 'Overall = all net spend ÷ every verified visitor, including walk-ins who came without any campaign. '
-    + 'Benchmark = net spend of campaigns that have spend ÷ only the visitors attributed to those campaigns (walk-ins and zero-spend campaigns excluded); '
-    + 'SCALE / KEEP / FIX / STOP compare each campaign with this benchmark. The two differ by design.',
+  benchmark: 'average cost per visitor across paid campaigns',
+  explain: 'Overall = all net spend ÷ every visitor, including walk-ins who came without any campaign. '
+    + 'Average across paid campaigns = net spend of campaigns that have spend ÷ only the visitors those campaigns brought (walk-ins and zero-spend campaigns excluded); '
+    + 'Invest more / Keep / Fix / Stop compare each campaign with this average. The two differ by design.',
 };
 
 /** Default Channels order: decision severity (STOP, FIX, KEEP, SCALE), then cost per outcome (highest first; n/a last).

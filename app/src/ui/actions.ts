@@ -18,7 +18,7 @@ const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1
 const range = (xs: number[]) => { const a = Math.min(...xs), b = Math.max(...xs); return fmt(a, 'pct') === fmt(b, 'pct') ? fmt(a, 'pct') : `${fmt(a, 'pct')}–${fmt(b, 'pct')}`; };
 /** which campaign flag kind belongs to which funnel step */
 const STEP_FLAG: Record<string, { kind: string; rate: (c: Snapshot['campaigns'][number]) => number | null; says: string }> = {
-  'Reached the gate': { kind: 'show-up bottleneck', rate: c => c.showRate, says: 'of registrants came' },
+  Came: { kind: 'show-up bottleneck', rate: c => c.showRate, says: 'of registrants came' },
   Registered: { kind: 'conversion bottleneck', rate: c => c.regRate, says: 'of identified people registered' },
 };
 
@@ -32,7 +32,7 @@ export function weekActions(s: Snapshot, strip: BottleneckStep[], leaks: Leak[],
     const map = STEP_FLAG[t.to];
     const fl = map ? flags.filter(f => f.kind === map.kind && f.campaign_id) : [];
     const camps = fl.map(f => s.campaigns.find(c => c.campaign_id === f.campaign_id)!).filter(Boolean);
-    const plus = t.recoverable == null ? '' : `up to +${fmt(Math.round(t.recoverable))} visitors if ${stepName(t)} matched ${t.best?.campaign_name ?? 'the best campaign'} (upper bound, assumption)`;
+    const plus = t.recoverable == null ? '' : `could gain +${fmt(Math.round(t.recoverable))} visitors by matching ${t.best?.campaign_name ?? 'the best channel'} (est.)`;
     if (camps.length && map) {
       const names = camps.map(c => c.campaign_name);
       const rates = camps.map(map.rate).filter((x): x is number => x != null);
@@ -65,11 +65,11 @@ export function weekActions(s: Snapshot, strip: BottleneckStep[], leaks: Leak[],
   const worst = costRatios(s).filter(r => ['STOP', 'FIX'].includes(dec.get(r.c.campaign_id) ?? '')).sort((a, b) => b.ratio - a.ratio)[0];
   if (worst) {
     const d = dec.get(worst.c.campaign_id)!;
-    const metric = s.phase === 'pre-event' ? 'cost per registration' : 'cost per verified visitor';
+    const metric = s.phase === 'pre-event' ? 'cost per registration' : 'cost per visitor';
     const flag = flags.find(f => f.kind === 'inefficient spend' && f.campaign_id === worst.c.campaign_id);
-    const text = `${d === 'STOP' ? 'Stop or cut' : 'Fix'} ${worst.c.campaign_name}: ${metric} ${fmt(worst.cost, 'inr')}, ${worst.ratio.toFixed(1)}× the benchmark`;
+    const text = `${d === 'STOP' ? 'Stop or cut' : 'Fix'} ${worst.c.campaign_name}: ${metric} ${fmt(worst.cost, 'inr')}, ${worst.ratio.toFixed(1)}× the average`;
     out.push({
-      key: `cost:${worst.c.campaign_id}`, text, detail: `Decision ${d} under the current rules (thresholds are assumptions).`,
+      key: `cost:${worst.c.campaign_id}`, text, detail: `Decision: ${d === 'STOP' ? 'Stop' : 'Fix'} under the current rules (thresholds are editable).`,
       draft: flag ? { ...taskDraftFromFlag(flag, s, me), title: text } : { title: text, description: text, campaign_id: worst.c.campaign_id, owner: worst.c.owner_name || me,
         due: addDays(s.asOf, 7), status: 'todo', priority: 'P0', kpi: metric, kpi_target: null, evidence: text },
     });

@@ -9,6 +9,7 @@ import { fmt } from '../ui/format';
 import { Mark, Num } from '../ui/Num';
 import { Details, Verdict } from '../ui/Layout';
 import { channelsVerdict } from '../ui/verdicts';
+import { decisionLabel, TIP } from '../ui/glossary';
 
 type Col = { key: string; label: string; get: (c: CampaignMetrics, r?: Recommendation) => number | string | null; title?: string };
 
@@ -35,9 +36,9 @@ export function Channels({ st }: { st: AppState }) {
   const cols: Col[] = [
     { key: 'name', label: 'Campaign', get: c => c.campaign_name },
     { key: 'spend', label: 'Spend', get: c => c.spend },
-    { key: 'outcome', label: outName, get: c => (post ? c.visitors : c.registered), title: post ? 'verified visitors attributed to the campaign' : 'registrations attributed to the campaign' },
+    { key: 'outcome', label: outName, get: c => (post ? c.visitors : c.registered), title: post ? 'visitors this campaign brought' : 'registrations this campaign brought' },
     { key: 'cost', label: post ? 'Cost / visitor' : 'Cost / registration', get: c => costOf(c) },
-    { key: 'show', label: 'Show-up', get: c => c.showRate, title: 'registered visitors ÷ registrations' },
+    { key: 'show', label: 'Turn-up rate', get: c => c.showRate, title: TIP.turnUp },
     { key: 'decision', label: 'Decision', get: (_c, r) => ['STOP', 'FIX', 'KEEP', 'SCALE'].indexOf(r?.decision ?? 'KEEP') },
   ];
   const rows = useMemo(() => {
@@ -87,12 +88,12 @@ export function Channels({ st }: { st: AppState }) {
                       <td className="r"><Num v={post ? c.visitors : c.registered} /></td>
                       <td className="r"><CostCell v={costOf(c)} spend={c.spend} pre={!post} n={post ? c.visitors : c.registered} /></td>
                       <td className="r">{c.showRate == null ? <span className="hint">{post ? 'n/a' : 'n/a — before event'}</span> : <Num v={c.showRate} f="pct" />}</td>
-                      <td className="r"><span className={`decision ${r.decision}`} data-testid="decision">{r.decision}</span> <span className="hint">{open === c.campaign_id ? '▴' : '▾'}</span></td>
+                      <td className="r"><span className={`decision ${r.decision}`} data-testid="decision" title={r.decision}>{decisionLabel(r.decision)}</span> <span className="hint">{open === c.campaign_id ? '▴' : '▾'}</span></td>
                     </tr>
                     {open === c.campaign_id && (
                       <tr className="expand"><td colSpan={6}>
-                        <b>Why {r.decision}:</b> {r.reasons.join(' ')}
-                        {' '}<span className="hint">({r.metricUsed}: {r.value == null ? 'n/a' : fmt(r.value, 'inr')} vs benchmark {r.benchmark == null ? 'n/a' : fmt(r.benchmark, 'inr')}; rule thresholds are assumptions<Mark kind="assumption" />)</span>
+                        <b>Why “{decisionLabel(r.decision)}”:</b> {r.reasons.join(' ')}
+                        {' '}<span className="hint">({r.metricUsed}: {r.value == null ? 'n/a' : fmt(r.value, 'inr')} vs the average {r.benchmark == null ? 'n/a' : fmt(r.benchmark, 'inr')} across paid campaigns; rule thresholds are editable<Mark kind="assumption" />)</span>
                         <dl className="facts">
                           <div><dt>Channel · persona</dt><dd>{c.channel} · {persona}<Mark kind="assumption" note="persona mapping" /></dd></div>
                           <div><dt>Funnel</dt><dd>identified <Num v={c.identified} /> → registered <Num v={c.registered} /> → confirmed <Num v={c.funnel.confirmed} /> → reached gate <Num v={c.funnel.reachedGate} /> → admitted <Num v={c.funnel.admitted} /></dd></div>
@@ -107,7 +108,7 @@ export function Channels({ st }: { st: AppState }) {
             </tbody>
           </table>
           <Details id="channels-notes" summary="How decisions and costs are compared">
-            <p className="hint" data-testid="channels-benchmark">Decisions compare each campaign's {d.recommendations[0]?.metricUsed ?? 'cost per outcome'} with the benchmark ({COST_LABELS.benchmark}){' '}
+            <p className="hint" data-testid="channels-benchmark">Decisions compare each campaign's {d.recommendations[0]?.metricUsed ?? 'cost per outcome'} with the {COST_LABELS.benchmark}{' '}
               <Num v={post ? s.blended.cpv : s.blended.cpr} f="inr" note={COST_LABELS.explain} /> — not the same as the Overview's cost per visitor ({COST_LABELS.overall}). Thresholds are editable assumptions (Settings).
               Email/engagement rates use each interaction's own campaign: {s.engagementAttribution}</p>
           </Details>
@@ -134,7 +135,7 @@ function CostScatter({ st, rec }: { st: AppState; rec: Map<string, Recommendatio
   const pts = s.campaigns.map(c => ({ id: c.campaign_id, name: c.campaign_name, x: post ? c.cpv : c.cpr, y: post ? c.showRate : c.regRate, z: Math.max(0, c.spend), decision: rec.get(c.campaign_id)?.decision ?? 'KEEP' }));
   const plotted = pts.filter(p => p.x != null && p.y != null && Number.isFinite(p.x) && Number.isFinite(p.y)) as { id: string; name: string; x: number; y: number; z: number; decision: string }[];
   const left = pts.filter(p => !plotted.includes(p as never));
-  const yName = post ? 'Show-up rate' : 'Registration rate';
+  const yName = post ? 'Turn-up rate' : 'Registration rate';
   const title = scatterTitle(plotted, bench, post);
   // labels only on outliers (not SCALE, cheapest, most expensive, best and worst rate) and the hovered bubble
   const [hover, setHover] = useState<string | null>(null);
@@ -169,21 +170,21 @@ function CostScatter({ st, rec }: { st: AppState; rec: Map<string, Recommendatio
   };
   return (
     <div className="panel card" data-testid="cost-scatter">
-      <header><h3>{title}</h3><span className="hint">Bubble = spend · colour = decision · dashed line = decision benchmark · hover a bubble for its details{bench != null ? ` (${fmt(bench, 'inr')})` : ''}</span></header>
+      <header><h3>{title}</h3><span className="hint">Bubble = spend · colour = decision · dashed line = average cost across paid campaigns · hover a bubble for its details{bench != null ? ` (${fmt(bench, 'inr')})` : ''}</span></header>
       {plotted.length ? <div className="chart" style={{ height: 300 }}><ResponsiveContainer>
         <ScatterChart margin={{ top: 24, right: 30, bottom: 20, left: 10 }}>
           <CartesianGrid stroke="#eef0f3" />
-          <XAxis type="number" dataKey="x" name={post ? 'Cost per verified visitor' : 'Cost per registration'} tickFormatter={(v: number) => fmt(v, 'inr')} fontSize={11}
+          <XAxis type="number" dataKey="x" name={post ? 'Cost per visitor' : 'Cost per registration'} tickFormatter={(v: number) => fmt(v, 'inr')} fontSize={11}
             domain={[0, (max: number) => Math.ceil(max * 1.15)]}
-            label={{ value: post ? 'Cost per verified visitor →' : 'Cost per registration →', position: 'insideBottom', offset: -10, fontSize: 11 }} />
+            label={{ value: post ? 'Cost per visitor →' : 'Cost per registration →', position: 'insideBottom', offset: -10, fontSize: 11 }} />
           <YAxis type="number" dataKey="y" name={yName} tickFormatter={(v: number) => fmt(v, 'pct')} fontSize={11} domain={[0, 1]} label={{ value: `${yName} →`, angle: -90, position: 'insideLeft', fontSize: 11 }} />
           <ZAxis type="number" dataKey="z" range={[60, 900]} name="Spend" />
           {bench != null && <ReferenceLine x={bench} stroke="#5d6b7c" strokeDasharray="5 4" />}
           <Tooltip cursor={false} content={({ active, payload }) => {
             const p = active && payload?.[0]?.payload as (typeof plotted)[number] | undefined;
             if (!p) return null;
-            return <div className="tip" data-testid="scatter-tip"><b>{p.name}</b><div>{post ? 'Cost per verified visitor' : 'Cost per registration'} {fmt(p.x, 'inr')}{bench ? ` (${(p.x / bench).toFixed(1)}× benchmark)` : ''}</div>
-              <div>{yName} {fmt(p.y, 'pct1')} · spend {fmt(p.z, 'inr')}</div><div>Decision <span className={`decision ${p.decision}`}>{p.decision}</span></div></div>;
+            return <div className="tip" data-testid="scatter-tip"><b>{p.name}</b><div>{post ? 'Cost per visitor' : 'Cost per registration'} {fmt(p.x, 'inr')}{bench ? ` (${(p.x / bench).toFixed(1)}× the average)` : ''}</div>
+              <div>{yName} {fmt(p.y, 'pct1')} · spend {fmt(p.z, 'inr')}</div><div>Decision <span className={`decision ${p.decision}`}>{decisionLabel(p.decision)}</span></div></div>;
           }} />
           <Scatter data={plotted} isAnimationActive={false} onMouseEnter={(d: unknown) => setHover((d as { name?: string })?.name ?? null)} onMouseLeave={() => setHover(null)}>
             {plotted.map(p => <Cell key={p.id} fill={DECISION_COLOR[p.decision]} fillOpacity={0.75} />)}
@@ -199,10 +200,10 @@ function CostScatter({ st, rec }: { st: AppState; rec: Map<string, Recommendatio
 
 /** "<cheapest> gets the most for the money; <most expensive> costs N× the benchmark" — computed. */
 function scatterTitle(pts: { name: string; x: number; y: number }[], bench: number | null, post: boolean): string {
-  if (pts.length < 2 || bench == null || !(bench > 0)) return post ? 'Cost per visitor vs show-up, by campaign' : 'Cost per registration vs registration rate, by campaign';
+  if (pts.length < 2 || bench == null || !(bench > 0)) return post ? 'Cost per visitor vs turn-up rate, by campaign' : 'Cost per registration vs registration rate, by campaign';
   const byCost = [...pts].sort((a, b) => a.x - b.x);
   const lo = byCost[0], hi = byCost[byCost.length - 1];
-  return `${hi.name} costs ${(hi.x / bench).toFixed(1)}× the benchmark; ${lo.name} only ${(lo.x / bench).toFixed(1)}×`;
+  return `${hi.name} costs ${(hi.x / bench).toFixed(1)}× the average; ${lo.name} only ${(lo.x / bench).toFixed(1)}×`;
 }
 
 function PersonaTable({ st }: { st: AppState }) {
@@ -235,7 +236,8 @@ function PersonaTable({ st }: { st: AppState }) {
 }
 
 function ShareChart({ st, by }: { st: AppState; by: 'campaign' | 'persona' }) {
-  const { outcome, rows } = useMemo(() => outcomeShares(st.s, by), [st.s, by]);
+  const { outcome: outcomeRaw, rows } = useMemo(() => outcomeShares(st.s, by), [st.s, by]);
+  const outcome = outcomeRaw === 'verified visitors' ? 'visitors' : outcomeRaw;
   const data = rows.map(r => ({ name: r.name, identified: (r.identifiedShare ?? 0) * 100, outcome: (r.outcomeShare ?? 0) * 100, spend: (r.spendShare ?? 0) * 100 }));
   // one highlight: the row whose spend share most exceeds its outcome share
   const worst = [...data].sort((a, b) => (b.spend - b.outcome) - (a.spend - a.outcome))[0];
@@ -243,12 +245,12 @@ function ShareChart({ st, by }: { st: AppState; by: 'campaign' | 'persona' }) {
   const title = over ? `${over.name} takes ${over.spend.toFixed(0)}% of spend but brings ${over.outcome.toFixed(0)}% of ${outcome}` : `Spend share is in line with ${outcome} share for every ${by}`;
   return (
     <div className="panel" data-testid="share-chart">
-      <header><h3>{title}</h3><span className="hint">Share of identified, {outcome} and spend per {by}; campaign-attributed people only</span></header>
+      <header><h3>{title}</h3><span className="hint">Share of people who gave details, {outcome} and spend per {by}; campaign-attributed people only</span></header>
       <div className="chart" style={{ height: 280 }}><ResponsiveContainer>
         <BarChart data={data} margin={{ bottom: 40 }}><CartesianGrid stroke="#eef0f3" vertical={false} />
           <XAxis dataKey="name" fontSize={11} interval={0} angle={-25} textAnchor="end" height={60} /><YAxis fontSize={11} unit="%" />
           <Tooltip formatter={(v: unknown) => `${Number(v).toFixed(1)}%`} /><Legend verticalAlign="top" />
-          <Bar dataKey="identified" name="Share of identified" fill="#c9d3de" isAnimationActive={false} />
+          <Bar dataKey="identified" name="Share of people who gave details" fill="#c9d3de" isAnimationActive={false} />
           <Bar dataKey="outcome" name={`Share of ${outcome}`} fill="#1f4e79" isAnimationActive={false} />
           <Bar dataKey="spend" name="Share of spend" fill="#8a96a5" isAnimationActive={false}>
             {data.map(r => <Cell key={r.name} fill={over && r.name === over.name ? '#b3261e' : '#8a96a5'} />)}

@@ -1,11 +1,14 @@
 // Diagnose — growth lead + campaign owners: "where are we losing people, and what do we do about it this week?"
 import { useMemo, useState } from 'react';
-import { BOTTLENECK_NOTE, bottleneckStrip, taskDraftFromFlag, taskDraftFromLeak } from '../engine/diagnosis';
+import { bottleneckStrip, taskDraftFromFlag, taskDraftFromLeak } from '../engine/diagnosis';
 import { diagnose, leaks as computeLeaks, signalLifts, type Leak } from '../engine/insights';
 import { addTask, type TaskDraft } from '../engine/workspace';
 import type { Actions, AppState } from '../state/useApp';
 import { peopleNames } from '../ui/nav';
 import { Mark, Num } from '../ui/Num';
+import { FunnelTable } from '../ui/FunnelTable';
+import { FUNNEL_SUB, KIND_LABEL, TIP, VERDICT_LABEL } from '../ui/glossary';
+import { funnelSteps } from '../engine/overview';
 import { ActionList, ActionRow, Details, Verdict } from '../ui/layout';
 import { diagnoseVerdict, flagsTitle, funnelTitle, leaksTitle, signalsSummary } from '../ui/verdicts';
 import { TaskForm } from './manage/TaskForm';
@@ -19,6 +22,7 @@ export function Diagnose({ st, actions }: { st: AppState; actions: Actions }) {
   const { s, ds, asOf } = st;
   const d = useMemo(() => diagnose(s), [s]);
   const strip = useMemo(() => bottleneckStrip(s), [s]);
+  const steps = useMemo(() => funnelSteps(s), [s]);
   const leaks = useMemo(() => computeLeaks(ds, asOf, s.assumptions), [ds, asOf, s.assumptions]);
   const lifts = useMemo(() => signalLifts(ds, asOf, s.assumptions), [ds, asOf, s.assumptions]);
   const [draft, setDraft] = useState<TaskDraft | null>(null);
@@ -63,28 +67,18 @@ export function Diagnose({ st, actions }: { st: AppState; actions: Actions }) {
       )}
 
       <div className="panel" data-testid="bottleneck">
-        <header><h3>{funnelTitle(strip)}</h3><span className="hint">Steps ranked by visitors recoverable if the step matched its best campaign — not by raw rate. Campaign-identified people only.</span></header>
-        <div className="strip" style={{ gridTemplateColumns: `repeat(${strip.length}, minmax(0, 1fr))` }}>
-          {strip.map(x => (
-            <div key={x.to} className={`step ${x.top ? 'weakest' : ''}`} data-testid={x.top ? 'top-step' : 'bottleneck-step'}>
-              <span className="hint">{x.from} → {x.to}</span>
-              <b>{x.rate == null ? 'n/a' : <Num v={x.rate} f="pct" />}</b>
-              <span className="hint">{x.best ? <>best: {x.best.campaign_name} <Num v={x.best.rate} f="pct" /> · gap <Num v={x.gap} f="pct1" /></> : `no campaign with ≥ ${s.assumptions.bottleneckMinPeople} people at this step`}</span>
-              <span className="recover">{x.recoverable == null ? 'n/a' : <>+<Num v={x.recoverable} kind="assumption" note={`${BOTTLENECK_NOTE}${x.downstreamAssumed ? ' Uses the expected show-up assumption.' : ''}`} /> visitors if this step matched the best campaign</>}</span>
-              <span className="hint">{x.note}{x.top ? ' · biggest recoverable' : ''}</span>
-            </div>))}
-        </div>
-        <p className="hint">{BOTTLENECK_NOTE}</p>
+        <header className="card-header"><div className="ch-text"><h3>{funnelTitle(strip)}</h3><div className="ch-sub">{FUNNEL_SUB} Could gain is an estimate for each step alone; the steps can't be added up.</div></div></header>
+        <FunnelTable steps={steps} strip={strip} detail minPeople={s.assumptions.bottleneckMinPeople} />
       </div>
 
       <div className="panel" data-testid="flags">
-        <header><h3>{flagsTitle(d.flags)}</h3><span className="hint">Grouped by campaign, highest severity first. Thresholds are assumptions<Mark kind="assumption" /> (Settings).</span></header>
+        <header><h3>{flagsTitle(d.flags)}</h3><span className="hint">Grouped by campaign, highest severity first. Thresholds are editable in Settings<Mark kind="assumption" />.</span></header>
         <ActionList testid="flag-list">
           {flagGroups.map(([g, fs]) => (
             <div key={g}>
               <div className="ar-group">{g}</div>
               {fs.map((f, i) => (
-                <ActionRow key={i} testid="flag-row" lead={<span className={`sev ${f.severity}`}>{f.severity}</span>} title={f.message} sub={`${f.kind} · ${f.evidence}`}
+                <ActionRow key={i} testid="flag-row" lead={<span className={`sev ${f.severity}`}>{f.severity}</span>} title={f.message} sub={`${KIND_LABEL[f.kind] ?? f.kind} · ${f.evidence}`}
                   actions={<button className="btn" onClick={() => open(taskDraftFromFlag(f, s, st.me))} data-testid="flag-task">Create task</button>} />))}
             </div>))}
           {!d.flags.length && <p className="empty">No flags at this date.</p>}
@@ -93,19 +87,19 @@ export function Diagnose({ st, actions }: { st: AppState; actions: Actions }) {
       </div>
 
       <div className="panel" data-testid="leaks-panel">
-        <header><h3>{leaksTitle(leaks)}</h3><span className="hint">People already reached, lost between stages — largest first. Open a row for the full explanation and the people.</span></header>
+        <header><h3>{leaksTitle(leaks)}</h3><span className="hint">People we had already reached, lost between steps — largest first. Open a row for the full explanation and the people.</span></header>
         <div data-testid="leaks" className="leaklist action-list">
           {[...leaks].sort((a, b) => b.count - a.count).map(l => <LeakCard key={l.key} l={l} onTask={() => open(taskDraftFromLeak(l, s, st.me))} />)}
         </div>
       </div>
 
       <div className="panel" data-testid="signals-panel">
-        <header><h3>{signalsSummary(lifts)}</h3><span className="hint">Show-up signals: do registrants who did X before the event show up more? Check-ins up to {asOf}.</span></header>
+        <header><h3>{signalsSummary(lifts)}</h3><span className="hint">Do registrants who did X before the fest come more often? Based on check-ins up to {asOf}.</span></header>
         <Details id="diagnose-signals" summary="Signal table">
         <div data-testid="signals">
         {!lifts.length ? <p className="hint">Not measurable yet: {s.totals.visitors === 0 ? `no verified admissions exist on or before ${asOf}.` : 'no pre-event engagement records in this data.'}</p> : (
           <table className="grid">
-            <thead><tr><th>Signal (before the event)</th><th className="r">With: people</th><th className="r">With: show-up</th><th className="r">Without: people</th><th className="r">Without: show-up</th><th className="r">Lift</th><th>Verdict</th></tr></thead>
+            <thead><tr><th>Signal (before the fest)</th><th className="r">With: people</th><th className="r" title={TIP.turnUp}>With: turn-up rate</th><th className="r">Without: people</th><th className="r" title={TIP.turnUp}>Without: turn-up rate</th><th className="r">Lift</th><th>Verdict</th></tr></thead>
             <tbody>
               {lifts.filter(l => l.verdict !== 'not testable').map(l => {
                 const weak = l.verdict === 'too few people to judge' || l.verdict === 'insufficient data';
@@ -115,7 +109,7 @@ export function Diagnose({ st, actions }: { st: AppState; actions: Actions }) {
                     <td className="r"><Num v={l.withSignal.n} /></td><td className="r"><Num v={l.withSignal.showRate} f="pct" /></td>
                     <td className="r"><Num v={l.without.n} /></td><td className="r"><Num v={l.without.showRate} f="pct" /></td>
                     <td className="r">{l.liftPP == null ? 'n/a' : <><Num v={l.liftPP} f="dec1" /> pp</>}</td>
-                    <td>{l.verdict}{weak && <span className="badge seed" title={`fewer than ${s.assumptions.signalMinPeople} people on one side (assumption)`}>weak evidence</span>}</td>
+                    <td>{VERDICT_LABEL[l.verdict] ?? l.verdict}{weak && <span className="badge seed" title={`fewer than ${s.assumptions.signalMinPeople} people on one side (assumption)`}>weak evidence</span>}</td>
                   </tr>);
               })}
             </tbody>

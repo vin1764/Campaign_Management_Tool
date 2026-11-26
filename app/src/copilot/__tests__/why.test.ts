@@ -34,14 +34,14 @@ function scripted(write: (r: Record<string, any>) => string): Transport {
 
 /** The answer rule 14 asks for, every number copied from a tool result. */
 const twoPart = (r: Record<string, any>) => {
-  const gate = r.diagnose.bottleneck.find((b: any) => /Reached the gate/.test(b.step));
+  const gate = r.diagnose.bottleneck.find((b: any) => /→ Came$/.test(b.step));
   const worst = r.get_campaigns.campaigns.filter((c: any) => c.show_up_rate != null).sort((a: any, b: any) => a.show_up_rate - b.show_up_rate)[0];
   const sig = r.get_signal_lifts.signals.find((s: any) => s.verdict === 'predicts show-up') ?? r.get_signal_lifts.signals[0];
   const missing = r.get_schema.not_in_data.find((x: any) => /show up/.test(x.concept)) ?? r.get_schema.not_in_data[0];
   return [
     `What the data shows (correlates, not causes):`,
-    `- Show-up is lost at Confirmed → Reached the gate: ${n(gate.people_lost)} confirmed people never reached the gate (rate ${pct(gate.rate)}).`,
-    `- ${worst.name} has the lowest show-up: ${pct(worst.show_up_rate)}.`,
+    `- People are lost at Confirmed → Came: ${n(gate.people_lost)} confirmed people never reached the gate (rate ${pct(gate.rate)}).`,
+    `- ${worst.name} has the lowest turn-up rate: ${pct(worst.show_up_rate)}.`,
     `- Registrants who did "${sig.signal}" showed up at ${pct(sig.with_signal_show_up)} vs ${pct(sig.without_show_up)} without it.`,
     `What the data cannot establish: the reason itself. It does not record ${missing.concept}, so no field says why people stayed away.`,
     `Assumption: a reminder from the person who acquired them would raise show-up. Test it: send it to half of ${worst.name}'s confirmed registrants and measure show-up against the other half.`,
@@ -52,7 +52,7 @@ describe('"why" answers: two parts, on the asked stage', () => {
   it('the system prompt carries the rule', () => {
     expect(SYSTEM_PROMPT).toMatch(/"WHY" QUESTIONS/);
     expect(SYSTEM_PROMPT).toMatch(/What the data cannot establish/);
-    expect(SYSTEM_PROMPT).toMatch(/Confirmed → Reached the gate first/);
+    expect(SYSTEM_PROMPT).toMatch(/Confirmed → Came first/);
   });
 
   it.each([['2025', () => src25], ['2026 generated', generated]] as const)('a compliant two-part answer passes every check, grounded in tool results (%s)', async (_n, get) => {
@@ -72,8 +72,8 @@ describe('"why" answers: two parts, on the asked stage', () => {
     expect(failed1).toEqual(expect.arrayContaining(['why: correlates from the data (labelled, grounded, with numbers)', 'why: hypothesis labelled Assumption, with how to test it']));
     expect(s1.pass).toBe(false);
     const wrongStage = (r: Record<string, any>) => {
-      const reg = r.diagnose.bottleneck.find((b: any) => /Identified → Registered/.test(b.step));
-      return `What the data shows: Identified → Registered loses ${n(reg.people_lost)} people (${pct(reg.rate)}).\n` + twoPart(r);
+      const reg = r.diagnose.bottleneck.find((b: any) => /Gave details → Registered/.test(b.step));
+      return `What the data shows: Gave details → Registered loses ${n(reg.people_lost)} people (${pct(reg.rate)}).\n` + twoPart(r);
     };
     const s2 = scoreTurn(q15, ctx, (await runTurn({ question: q15.question, history: [], ctx, transport: scripted(wrongStage), busyRetries: 0 })).turn);
     expect(s2.checks.find(c => c.name.startsWith('why: stays on the asked stage'))?.pass).toBe(false);

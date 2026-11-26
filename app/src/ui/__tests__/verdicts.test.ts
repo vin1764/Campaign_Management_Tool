@@ -21,16 +21,16 @@ const all = (ds: ReturnType<typeof buildDataset>, d: string) => {
 describe('verdicts (2025 pins)', () => {
   it('post-event Overview: the goal result and the biggest fixable leak', () => {
     const v = all(ds25, '2025-04-20');
-    expect(v.overview).toBe('Missed the visitor goal by 150 (2,050 of 2,200). The biggest fixable leak is show-up: 515 people lost.');
-    expect(v.funnel).toBe('Show-up is the biggest fixable leak');
-    expect(v.diagnose).toBe('Fix show-up first: up to +348 visitors if it matched Campus Ambassadors (upper bound, assumption).');
-    expect(v.channels).toMatch(/^Campaigns: \d+ to scale, \d+ to fix, \d+ to stop/);
-    expect(v.signals).toMatch(/predict/);
+    expect(v.overview).toBe('Missed the visitor goal by 150 (2,050 of 2,200). Biggest win: 515 confirmed people didn\'t come.');
+    expect(v.funnel).toBe('Biggest win: get more confirmed people to actually come (+348)');
+    expect(v.diagnose).toBe('Biggest win: get more confirmed people to actually come. Could gain +348 visitors by matching Campus Ambassadors (est.).');
+    expect(v.channels).toMatch(/^Campaigns: \d+ to invest more in, \d+ to fix, \d+ to stop/);
+    expect(v.signals).toMatch(/predict.* who comes/);
   });
   it('pre-event Overview: on-track/behind from the projection, marked as an assumption', () => {
     const v = all(ds25, '2025-04-11');
-    expect(v.overview).toMatch(/^(On track for|Behind) the visitor goal on projection \(assumption\): 2,150 of 2,200\./);
-    expect(v.overview).toMatch(/registration: 700 people lost/);
+    expect(v.overview).toMatch(/^(On track for|Behind) the visitor goal on projection \(est\.\): 2,150 of 2,200\./);
+    expect(v.overview).toMatch(/Biggest win: 700 people who gave details didn't register/);
   });
 });
 

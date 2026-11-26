@@ -24,8 +24,8 @@ export interface EvalCase {
 
 /** How each funnel stage is talked about, to check that a "why" answer starts with the stage that was asked. */
 export const STAGE_WORDS = {
-  'show-up': /reached the gate|confirmed\s*(→|->|to)\s*reached|show.?up|turn(ed)? up|came to the event|attend/i,
-  registration: /\bidentified\s*(→|->|to)\s*registered\b|\bnot registering\b|\bnever finished\b|\bform (start|abandon)/i,
+  'show-up': /reached the gate|confirmed\s*(→|->|to)\s*(reached|came)|show.?up|turn(ed)?.?up|came to the (event|fest)|didn.t come|attend/i,
+  registration: /\b(identified|gave details)\s*(→|->|to)\s*registered\b|\bnot registering\b|\bnever finished\b|\bform (start|abandon)|didn.t register/i,
   confirmation: /\bregistered\s*(→|->|to)\s*confirmed\b|\bunconfirmed\b|\bwaitlist/i,
 } as const;
 

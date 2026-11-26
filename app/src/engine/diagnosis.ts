@@ -28,10 +28,10 @@ export interface BottleneckStep {
 
 type StageKey = 'identified' | 'registered' | 'confirmed' | 'reachedGate' | 'admitted';
 const STEPS: [StageKey, StageKey, string, string, string][] = [
-  ['identified', 'registered', 'Identified', 'Registered', 'completed a registration'],
-  ['registered', 'confirmed', 'Registered', 'Confirmed', 'status confirmed at the date'],
-  ['confirmed', 'reachedGate', 'Confirmed', 'Reached the gate', 'any check-in record (show-up)'],
-  ['reachedGate', 'admitted', 'Reached the gate', 'Admitted', 'admitted + verified'],
+  ['identified', 'registered', 'Gave details', 'Registered', 'completed a registration'],
+  ['registered', 'confirmed', 'Registered', 'Confirmed', 'confirmed their spot at the date'],
+  ['confirmed', 'reachedGate', 'Confirmed', 'Came', 'any check-in record at the gate'],
+  ['reachedGate', 'admitted', 'Came', 'Let in', 'let in with the ticket verified'],
 ];
 
 /** Nested-funnel steps ranked by RECOVERABLE VISITORS, not raw rate. Before the event, post-event steps are excluded. */
@@ -56,7 +56,7 @@ export function bottleneckStrip(s: Snapshot): BottleneckStep[] {
     else { downstreamAssumed = true; downstream = (b === 'registered' ? (r(F.confirmed, F.registered) ?? 0) : 1) * A.expectedShowRate; }
     const recoverable = gap != null && downstream != null ? entering * gap * downstream : null;
     return { from, to, entering, exiting, rate, best, gap, downstream, downstreamAssumed, recoverable, top: false, weakest: false,
-      note: `${note}${downstreamAssumed ? '; downstream show-up is the expected-show-up assumption (event not started)' : ''}` };
+      note: `${note}${downstreamAssumed ? '; after this step, turn-up uses the expected turn-up assumption (the fest has not started)' : ''}` };
   });
   const withN = steps.filter(x => x.recoverable != null && x.recoverable > 0);
   const maxN = withN.length ? Math.max(...withN.map(x => x.recoverable!)) : null;
@@ -65,7 +65,7 @@ export function bottleneckStrip(s: Snapshot): BottleneckStep[] {
   return steps.map(x => ({ ...x, top: maxN != null && x.recoverable === maxN, weakest: minRate != null && x.rate === minRate }));
 }
 
-export const BOTTLENECK_NOTE = '+N = people entering the step × (best campaign rate − overall rate) × conversion from that step to admitted. Each +N is an upper bound for that step alone; the values are not additive.';
+export const BOTTLENECK_NOTE = 'Could gain = people entering the step × (best channel rate − overall rate) × conversion from that step to let in. An estimate for that step alone; the steps can\'t be added up.';
 
 const ownerOf = (s: Snapshot, campaignId: string | null, fallback: string) =>
   (campaignId && s.campaigns.find(c => c.campaign_id === campaignId)?.owner_name) || fallback;
@@ -87,12 +87,12 @@ export function taskDraftFromLeak(leak: Leak, s: Snapshot, me: string): TaskDraf
 }
 
 const FLAG_KPI: Record<string, string> = {
-  'show-up bottleneck': 'show-up rate (registered visitors ÷ registrations)',
-  'conversion bottleneck': 'identified → registered rate',
+  'show-up bottleneck': 'turn-up rate (registrants let in ÷ registrations)',
+  'conversion bottleneck': 'gave details → registered rate',
   'momentum drop': 'registrations per week',
-  'inefficient spend': 'cost per outcome vs blended benchmark',
+  'inefficient spend': 'cost per outcome vs the average across paid campaigns',
   'budget pacing': 'share of budget used vs share of calendar elapsed',
-  'goal gap': 'verified visitors vs goal',
+  'goal gap': 'visitors vs goal',
   'no spend recorded': 'spend recorded for this campaign',
 };
 

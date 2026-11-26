@@ -1,14 +1,14 @@
 // Building blocks of the clarity-first layout: one verdict line per screen, at most four tiles, and collapsed
 // "Details" for secondary content (open/closed remembered per browser).
 import { useState, type ReactNode } from 'react';
+import { PHASE_LABEL } from './glossary';
 
-const PHASE_LABEL = { 'pre-event': 'Pre-event', 'event-days': 'Event days', 'post-event': 'Post-event' } as const;
 
 export function Verdict({ text, asOf, phase, testid = 'verdict' }: { text: ReactNode; asOf: string; phase: keyof typeof PHASE_LABEL; testid?: string }) {
   return (
     <div className="verdict" data-testid={testid}>
       <p>{text}</p>
-      <span className="when">As of {asOf} (IST) · <span className={`phase ${phase}`} data-testid="phase">{PHASE_LABEL[phase]}</span></span>
+      <span className="when">Data up to {asOf} · <span className={`phase ${phase}`} data-testid="phase">{PHASE_LABEL[phase]}</span></span>
     </div>
   );
 }

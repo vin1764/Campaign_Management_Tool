@@ -34,7 +34,7 @@ describe.each([['2025', ds25], ['2026 generated', ds26]] as const)('the no-show 
     for (const d of [start, end]) {
       const F = snapshot(ds, d).totals.funnel;
       expect(noShow(ds, d)!.count).toBe(F.confirmed - F.reachedGate);
-      expect(noShow(ds, d)!.stage).toBe('Confirmed → Reached the gate');
+      expect(noShow(ds, d)!.stage).toBe('Confirmed → Came');
     }
   });
   it('its why is computed from the signals that differ between people who came and who didn\'t; it says the reason is not recorded', () => {
@@ -50,7 +50,7 @@ describe('2025: Diagnose is consistent again', () => {
   it('the no-show leak (515) is the largest and the Leaks title names it', () => {
     const l = leaks(ds25, '2025-04-20');
     expect(noShow(ds25, '2025-04-20')!.count).toBe(515);
-    expect(leaksTitle(l)).toBe('Confirmed but never came (no-show): the largest leak, 515 people');
+    expect(leaksTitle(l)).toBe('Where we lose people: most at "Confirmed but never came (no-show)" (515)');
     // the other leaks are unchanged by the addition
     expect(l.find(x => x.key === 'form_abandon')!.count).toBe(275);
   });

@@ -100,6 +100,28 @@ All rules come from the dataset's own "Read me" and "Field guide" sheets, plus p
 | **Bottleneck** | Ranked by **recoverable visitors**, not raw rate: for each step, +N = people entering × (best campaign's rate − overall rate) × conversion from the next stage to admitted. Only campaigns with ≥ `bottleneckMinPeople` (assumption, 50) people at the step can be "best". Each +N is an upper bound for that step alone; the values are not additive. Before the event, only the pre-event steps are ranked. |
 | **Projection** | Before the event: registration run-rate × expected show-up (assumption) + walk-in share (assumption). From the event's start: actuals. |
 
+### Glossary: the words on screen
+
+The screens and the copilot use plain words (`app/src/ui/glossary.ts`; system prompt rule 16). The precise definition is in the table above and in each label's tooltip. Only words changed; no number or rule changed.
+
+| On screen | Precise term |
+|---|---|
+| Gave contact details | Identified (campaign-identified) |
+| Registered | Registration |
+| Confirmed their spot | Confirmed |
+| Came to the fest | Reached the gate (confirmed and any check-in) |
+| Let in (ticket verified) | Admitted (confirmed, admitted + verified) |
+| Visitors | Verified visitors |
+| Walk-ins (came without registering) / Other visitors | Walk-ins / side buckets |
+| Turn-up rate | Show-up rate (registered verified visitors ÷ registrations). Note: the rate is per registration, not per confirmed person; the tooltip says so. |
+| Could gain … (est.) | Recoverable visitors: an upper bound for that step alone; the steps can't be added up (the funnel is strictly nested) |
+| Where we lose people | Leaks |
+| Average cost per visitor across paid campaigns | Blended cost benchmark |
+| Invest more / Keep / Fix / Stop | SCALE / KEEP / FIX / STOP (the codes stay in the tooltip and the copilot's tool output) |
+| Data up to <date> · Before / During / After the fest | As-of date · pre-event / event days / post-event |
+| est. (tooltip "Estimate based on an editable assumption") | The assumption marker |
+| Gave details → Registered, Registered → Confirmed, Confirmed → Came, Came → Let in | The four funnel steps |
+
 <!-- PART 1: research, prioritization framework, assumptions and detailed calculations (funnel math, base vs stretch target) go here. -->
 
 ## How "nothing hard-coded" is proven

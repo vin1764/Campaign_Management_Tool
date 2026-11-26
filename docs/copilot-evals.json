@@ -237,7 +237,7 @@
         },
         {
           "tool": "diagnose",
-          "path": "bottleneck[step=Confirmed → Reached the gate].people_lost"
+          "path": "bottleneck[step=Confirmed → Came].people_lost"
         }
       ],
       "expect_why": {
@@ -484,7 +484,7 @@
       "expect": [
         {
           "tool": "diagnose",
-          "path": "bottleneck[step=Identified → Registered].people_lost"
+          "path": "bottleneck[step=Gave details → Registered].people_lost"
         }
       ],
       "expect_why": {

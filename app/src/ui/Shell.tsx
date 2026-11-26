@@ -31,12 +31,12 @@ export function TopBar({ st, actions, onCopilot, copilotOpen }: { st: AppState; 
       <div className="brand"><b>Growth Center</b><span>{String(st.ds.event.event_name ?? 'Event')}</span></div>
 
       <div className="group" title="Every number is computed as of the end of this day (IST). Range comes from the dataset's history.">
-        <span className="label">As of</span>
+        <span className="label">Data up to</span>
         <button className="btn small" onClick={() => step(-1)} disabled={asOf <= range.min} aria-label="previous day">◀</button>
         <input type="date" value={asOf} min={range.min} max={range.max} onChange={e => e.target.value && actions.setAsOf(e.target.value)} data-testid="asof"
           title={`Data covers ${range.min} to ${range.max}`} />
         <button className="btn small" onClick={() => step(1)} disabled={asOf >= range.max} aria-label="next day">▶</button>
-        {evStart && evStart >= range.min && evStart <= range.max && <button className="btn small" onClick={() => actions.setAsOf(addDays(evStart, -1))} title="Day before the event starts">Pre-event</button>}
+        {evStart && evStart >= range.min && evStart <= range.max && <button className="btn small" onClick={() => actions.setAsOf(addDays(evStart, -1))} title="The day before the fest starts">Before the fest</button>}
         <button className="btn small" onClick={() => actions.setAsOf(range.max)} title="Last day covered by the data">Latest</button>
       </div>
 
@@ -122,7 +122,7 @@ export function Nav({ page, go }: { page: Page; go: (p: Page) => void }) {
   return (
     <nav className="nav">
       {PAGES.map(p => <button key={p.id} className={page === p.id ? 'active' : ''} onClick={() => go(p.id)}>{p.label}</button>)}
-      <div className="legend" data-testid="legend">Numbers are computed from the data (hover one for its source). <Mark kind="assumption" /> = assumption or plan.</div>
+      <div className="legend" data-testid="legend">Numbers are computed from the data (hover one for its source). <Mark kind="assumption" /> = estimate based on an editable assumption.</div>
     </nav>
   );
 }

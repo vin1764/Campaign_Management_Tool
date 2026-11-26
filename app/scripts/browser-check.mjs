@@ -56,7 +56,7 @@ const shot = async (name, full = false) => { if (full) await page.evaluate(() =>
 const go = async (hash, sel) => { await page.goto(`${BASE}/#/${hash}`); await page.waitForSelector(sel); };
 /** numbers in the side-bucket panel: admitted, 3 buckets, total */
 // collapsed "Details" sections render their content only when opened; the Data menu groups Upload / Download / Reset
-const openDetails = async () => { for (let i = 0; i < 20 && (await page.locator('details.more:not([open]) > summary').count()); i++) await page.locator('details.more:not([open]) > summary').first().click(); };
+const openDetails = async () => { for (let i = 0; i < 60 && (await page.locator('details.more:not([open]) > summary').count()); i++) { const sm = page.locator('details.more:not([open]) > summary').first(); await sm.scrollIntoViewIfNeeded(); await sm.click(); await page.waitForTimeout(30); } };
 const closeDetails = async () => { for (let i = 0; i < 20 && (await page.locator('details.more[open] > summary').count()); i++) await page.locator('details.more[open] > summary').first().click(); await page.evaluate(() => { const m = document.querySelector('main'); if (m) m.scrollTop = 0; }); };
 const dataMenu = async () => { if (!(await page.locator('[data-testid="data-menu-list"]').count())) await page.click('[data-testid="data-menu"]'); };
 const resetOriginal = async () => { await dataMenu(); await page.click('[data-testid="reset-original"]'); };
@@ -129,15 +129,15 @@ async function checkScreens(label, exp) {
   check(`[${label}] overview: verified visitors`, (await kpi('kpi-visitors')) === exp.visitors, String(await kpi('kpi-visitors')));
   check(`[${label}] overview: registrations`, (await kpi('kpi-registered')) === exp.registrations);
   check(`[${label}] overview: one computed verdict line and at most 4 tiles`, (await page.locator('[data-testid="verdict"]').count()) === 1 && (await page.locator('.tiles > .tile').count()) <= 4 && !/NaN|undefined/.test(await text('[data-testid="verdict"]')), await text('[data-testid="verdict"]'));
-  check(`[${label}] overview: the funnel highlights exactly one step (the biggest fixable leak) in red`, (await page.locator('[data-testid="funnel"] .barrow.hot').count()) === 1);
+  check(`[${label}] overview: the funnel highlights exactly one step (the biggest fixable leak) in red`, (await page.locator('[data-testid="funnel"] tr.hot').count()) === 1 && (await text('[data-testid="funnel"]')).includes('Highlighted = the step where matching our best channel would add the most visitors'));
   check(`[${label}] overview: no "D" badges; "A" only on assumptions`, (await page.locator('main .mk-data').count()) === 0);
   await openDetails();
   const acts = await page.locator('[data-testid="week-action"] .ar-title').allInnerTexts();
   check(`[${label}] overview: "Do this week" = up to 3 computed actions, no goal-gap / status item`, acts.length > 0 && acts.length <= 3 && !acts.some(a => /goal/i.test(a)), acts.map(a => a.split('\n')[0]).join(' | '));
-  if (label === '2025') check('[2025] overview: the first action merges show-up across the flagged campaigns', /^Fix show-up on .+ and .+: \d+% of registrants came/.test(acts[0] ?? ''), acts[0]);
+  if (label === '2025') check('[2025] overview: the first action merges show-up across the flagged campaigns', /^Fix turn-up on .+ and .+: \d+% of registrants came/.test(acts[0] ?? ''), acts[0]);
   check(`[${label}] overview: identified counts only people identified by the deadline`, (await kpi('target-identified')) === exp.identified, String(await kpi('target-identified')));
   if (exp.identifiedAfter) check(`[${label}] overview: identified card shows the deadline split with walk-ins`, (await text('[data-testid="split-identified"]')).replace(/[DA]/g, '').includes(`+${exp.identifiedAfter.toLocaleString('en-IN')} walk-ins at the gate`), await text('[data-testid="split-identified"]'));
-  check(`[${label}] overview: funnel identified is "via campaigns"`, (await text('[data-testid="funnel"]')).includes('Identified (via campaigns)'));
+  check(`[${label}] overview: funnel uses the plain step names, no jargon`, (await text('[data-testid="funnel"]')).includes('Gave contact details') && (await text('[data-testid="funnel"]')).includes('Confirmed → Came') && !/strictly nested|recoverable|upper bound/i.test(await text('main')));
   check(`[${label}] overview: phase badge`, (await page.locator('[data-testid="phase"]').textContent()) === exp.phase);
   check(`[${label}] overview: target version in force`, (await text('[data-testid="target-version"]')) === exp.targetVersion);
   const side = await sideNumbers();
@@ -150,8 +150,8 @@ async function checkScreens(label, exp) {
   await go('channels', '[data-testid="channels-table"]');
   check(`[${label}] channels: default order is decision severity, then cost`, (await text('[data-testid="default-sort"]')).includes('decision severity'));
   const decs = await page.locator('[data-testid="decision"]').allInnerTexts();
-  const sev = decs.map(d => ['STOP', 'FIX', 'KEEP', 'SCALE'].findIndex(k => d.includes(k)));
-  check(`[${label}] channels: rows go STOP → FIX → KEEP → SCALE`, sev.every((v, i) => i === 0 || v >= sev[i - 1]), decs.join(','));
+  const sev = decs.map(d => ['Stop', 'Fix', 'Keep', 'Invest more'].indexOf(d.trim()));
+  check(`[${label}] channels: rows go Stop → Fix → Keep → Invest more (plain labels)`, sev.every(v => v >= 0) && sev.every((v, i) => i === 0 || v >= sev[i - 1]), decs.join(','));
   check(`[${label}] channels: one row per campaign`, (await page.locator('[data-testid="channels-table"] tbody tr[data-testid^="row-"]').count()) === exp.campaigns);
   check(`[${label}] channels: every row has a decision badge`, (await page.locator('[data-testid="decision"]').count()) === exp.campaigns);
   await page.locator('[data-testid="channels-table"] tbody tr[data-testid^="row-"]').first().click();
@@ -175,18 +175,18 @@ async function checkScreens(label, exp) {
 
   // ---- Diagnose
   await go('diagnose', '[data-testid="bottleneck"]');
-  check(`[${label}] diagnose: verdict names the top recoverable step and its +N`, /^Fix .+ first: up to \+[\d,]+ visitors/.test(await text('[data-testid="verdict"] p')), await text('[data-testid="verdict"] p'));
-  if (label === '2025') check('[2025] diagnose: the Leaks title names the no-show leak (consistent with the bottleneck)', (await text('[data-testid="leaks-panel"] h3')).startsWith('Confirmed but never came (no-show): the largest leak, 515 people'), await text('[data-testid="leaks-panel"] h3'));
+  check(`[${label}] diagnose: verdict names the top recoverable step and its +N`, /^Biggest win: .+\. Could gain \+[\d,]+ visitors/.test(await text('[data-testid="verdict"] p')), await text('[data-testid="verdict"] p'));
+  if (label === '2025') check('[2025] diagnose: the Leaks title names the no-show leak (consistent with the bottleneck)', (await text('[data-testid="leaks-panel"] h3')).startsWith('Where we lose people: most at "Confirmed but never came (no-show)" (515)'), await text('[data-testid="leaks-panel"] h3'));
   check(`[${label}] diagnose: leaks ranked largest first`, await page.locator('[data-testid="leaks"] .leakrow .cnt').allInnerTexts().then(v => v.map(x => num(x)).every((x, i, a) => i === 0 || x <= a[i - 1])));
   check(`[${label}] diagnose: at most 5 flags visible until "show all"`, (await page.locator('[data-testid="flag-row"]').count()) <= 5);
   check(`[${label}] diagnose: signals collapsed by default with a computed one-line summary`, (await page.locator('[data-testid="signals"]').count()) === 0 && /predict|signal|measurable|judge/i.test(await text('[data-testid="signals-panel"] h3')));
   await openDetails();
-  check(`[${label}] diagnose: bottleneck step with the most recoverable visitors highlighted`, (await page.locator('[data-testid="top-step"]').count()) === 1 && /\+[\d,]+\s*A?\s*visitors/.test(await text('[data-testid="top-step"]')), await text('[data-testid="top-step"]'));
-  check(`[${label}] diagnose: +N values labelled upper bounds, not additive`, /upper bound/i.test(await text('[data-testid="bottleneck"]')) && /not additive|don.t add|do not add/i.test(await text('[data-testid="bottleneck"]')));
+  check(`[${label}] diagnose: bottleneck step with the most recoverable visitors highlighted`, (await page.locator('[data-testid="top-step"]').count()) === 1 && /\+[\d,]+\s*(est\.)?/.test(await text('[data-testid="top-step"]')), await text('[data-testid="top-step"]'));
+  check(`[${label}] diagnose: Could gain values labelled estimates that can't be added up`, /estimate/i.test(await text('[data-testid="bottleneck"]')) && /can.t be added up/i.test(await text('[data-testid="bottleneck"]')));
   if (exp.untestable) check(`[${label}] diagnose: untestable signals listed in one line`, /not testable/i.test(await text('[data-testid="untestable-signals"]')));
   check(`[${label}] diagnose: flags listed with evidence`, (await page.locator('[data-testid="flag-row"]').count()) > 0);
   check(`[${label}] diagnose: leak cards`, (await page.locator('[data-testid="leaks"] > .panel').count()) >= 5);
-  check(`[${label}] diagnose: show-up signal lifts table`, (await page.locator('[data-testid="signals"] tbody tr').count()) > 0);
+  check(`[${label}] diagnose: signal lifts table`, (await page.locator('[data-testid="signals"] tbody tr').count()) > 0, (await text('[data-testid="signals-panel"]')).slice(0, 300));
   const leakWithPeople = page.locator('[data-testid="leaks"] > .panel').filter({ has: page.locator('[data-testid="leak-people"]') }).first();
   await leakWithPeople.locator('[data-testid="leak-people"]').click();
   const shown = await leakWithPeople.locator('tbody tr').count();
@@ -228,7 +228,7 @@ await page.reload();
 await page.waitForSelector('[data-testid="kpi-visitors"]');
 
 
-await checkScreens('2025', { visitors: 2050, registrations: 2800, identified: 3500, identifiedAfter: 125, untestable: true, phase: 'Post-event', targetVersion: lastTarget25.target_version,
+await checkScreens('2025', { visitors: 2050, registrations: 2800, identified: 3500, identifiedAfter: 125, untestable: true, phase: 'After the fest', targetVersion: lastTarget25.target_version,
   admitted: 1925, awc: 0, awr: 0, walkIns: 125, versions: 2, campaigns: campaigns25.length, unmapped: null });
 await go('overview', '[data-testid="kpi-visitors"]');
 await alignAudit('2025');
@@ -244,14 +244,14 @@ await shot('02b-diagnose-2025.png', true);
 
 // ---- replay history: pre-event has no visitors and a projected basis
 await go('overview', '[data-testid="kpi-visitors"]');
-await page.getByRole('button', { name: 'Pre-event' }).click();
-await page.waitForFunction(() => document.querySelector('[data-testid="phase"]')?.textContent === 'Pre-event');
+await page.getByRole('button', { name: 'Before the fest' }).click();
+await page.waitForFunction(() => document.querySelector('[data-testid="phase"]')?.textContent === 'Before the fest');
 await openDetails();
 check('as-of replay: pre-event shows 0 visitors and a projected basis', (await kpi('kpi-visitors')) === 0 && (await text('[data-testid="projection"]')).includes('projected'));
 check('as-of replay: pre-event visitors card shows projected vs goal (assumption)', (await text('[data-testid="visitors-projected"]')).includes('event not started yet') && (await page.locator('[data-testid="visitors-projected"] .mk-assumption').count()) === 1);
 check('as-of replay: stages after confirmed say "not yet — event starts"', ((await text('[data-testid="funnel"]')).match(/not yet — event starts/g) ?? []).length === 2);
 await go('diagnose', '[data-testid="bottleneck"]');
-check('as-of replay: pre-event bottleneck excludes post-event steps', (await page.locator('[data-testid="bottleneck"] .step').count()) === 2 && !/gate|Admitted/.test(await text('[data-testid="bottleneck"]')), await text('[data-testid="bottleneck"]'));
+check('as-of replay: pre-event bottleneck excludes post-event steps', (await page.locator('[data-testid="bottleneck"] .step').count()) === 2 && !/→ Came|→ Let in/.test(await text('[data-testid="bottleneck"] tbody')) && ((await text('[data-testid="bottleneck"] tbody')).match(/not yet/g) ?? []).length === 2, await text('[data-testid="bottleneck"]'));
 await go('overview', '[data-testid="kpi-visitors"]');
 await closeDetails();
 await shot('03-overview-2025-pre-event.png', true);
@@ -265,7 +265,7 @@ await shot('04-upload-dialog.png');
 await page.click('[data-testid="upload-accept"]');
 await page.waitForFunction(() => document.querySelector('[data-testid="dataset-badge"]')?.textContent?.includes('Uploaded'));
 check('as-of range follows the uploaded dataset', (await page.locator('[data-testid="asof"]').getAttribute('max')) === D26[D26.length - 1]);
-await checkScreens('2026', { visitors: E26.visitors, registrations: E26.registrations, identified: E26.by_deadline.identified_before, identifiedAfter: E26.by_deadline.identified_after_walk_ins, phase: 'Post-event', targetVersion: E26.target_version,
+await checkScreens('2026', { visitors: E26.visitors, registrations: E26.registrations, identified: E26.by_deadline.identified_before, identifiedAfter: E26.by_deadline.identified_after_walk_ins, phase: 'After the fest', targetVersion: E26.target_version,
   admitted: E26.funnel.admitted, awc: E26.side.attended_without_confirming, awr: E26.side.attended_without_registering, walkIns: E26.side.walk_ins,
   versions: 3, campaigns: Object.keys(E26.per_campaign).length, zeroSpendId: Object.entries(E26.per_campaign).find(([, v]) => v.spend === 0)?.[0], unmapped: 'radio' });
 await shot('05-channels-personas-2026.png', true);
@@ -353,7 +353,7 @@ await go('overview', '[data-testid="kpi-visitors"]');
 check('Reset all edits restores 2,050', (await kpi('kpi-visitors')) === 2050);
 
 // ---- Settings: a stricter STOP rule changes decisions; reset restores them
-const stops = async () => { await go('channels', '[data-testid="channels-table"]'); return (await page.locator('[data-testid="decision"]', { hasText: 'STOP' }).count()); };
+const stops = async () => { await go('channels', '[data-testid="channels-table"]'); return (await page.locator('[data-testid="decision"]', { hasText: 'Stop' }).count()); };
 const stopsBefore = await stops();
 await go('settings', '[data-testid="settings-save"]');
 await page.fill('[data-testid="set-thresholds.stopCostRatio"]', '1.5');
@@ -362,7 +362,7 @@ await page.waitForSelector('[data-testid="settings-msg"]');
 await closeDetails();
 await shot('09-settings.png', true);
 const stopsAfter = await stops();
-check('settings: lowering the STOP cost ratio adds STOP decisions', stopsAfter > stopsBefore, `${stopsBefore} → ${stopsAfter}`);
+check('settings: lowering the Stop cost ratio adds Stop decisions', stopsAfter > stopsBefore, `${stopsBefore} → ${stopsAfter}`);
 await page.reload();
 check('settings: survive a reload', (await stops()) === stopsAfter);
 await go('settings', '[data-testid="settings-reset"]');
@@ -425,8 +425,8 @@ await workingText(retried);
 check('copilot: "Sources" shows the tools in plain words and which model replied', (await retried.locator('[data-testid="model-line"]').innerText()).includes('scripted-fake') && /Overview figures/.test(await retried.locator('[data-testid="sources"]').innerText()));
 check('copilot: "✓ Numbers checked" badge with the plain tooltip', (await retried.locator('[data-testid="grounded"]').innerText()).includes('Numbers checked') && /matches the dashboard/.test(await retried.locator('[data-testid="grounded"]').getAttribute('title')));
 const bub = await retried.locator('.bubble-user').boundingBox(), chatBox = await page.locator('[data-testid="copilot"] .chat').boundingBox();
-check('copilot: your question is a right-aligned bubble; no per-message dataset line; header "Copilot · as of"', bub.x + bub.width > chatBox.x + chatBox.width - 40 && bub.width < chatBox.width * 0.85
-  && !/Original dataset, as of/.test(await retried.innerText()) && /Copilot\s*· as of \d{4}-\d{2}-\d{2}/.test(await page.locator('[data-testid="copilot"] header h3').innerText()));
+check('copilot: your question is a right-aligned bubble; no per-message dataset line; header "Copilot · data up to"', bub.x + bub.width > chatBox.x + chatBox.width - 40 && bub.width < chatBox.width * 0.85
+  && !/Original dataset, as of/.test(await retried.innerText()) && /Copilot\s*· data up to \d{4}-\d{2}-\d{2}/.test(await page.locator('[data-testid="copilot"] header h3').innerText()));
 check('copilot: starter chips hidden after the first question, behind "Suggested questions"', (await page.locator('[data-testid="starter"]').count()) === 0 && (await page.locator('[data-testid="show-starters"]').count()) === 1);
 await shot('14-copilot-busy-retry.png');
 await page.click('[data-testid="new-chat"]');
@@ -525,7 +525,7 @@ await page.click('[data-testid="howto-open"]');
 await page.waitForSelector('[data-testid="howto"]');
 const howto = await text('[data-testid="howto"]');
 check('How to test this: lists what can be changed and four checks, with no numbers in the checks',
-  ['Upload', 'Download data', 'Data edits', 'Settings', 'As of', 'Reset to original'].every(k => howto.includes(k)) && (await page.locator('[data-testid="howto"] ol li').count()) === 4
+  ['Upload', 'Download data', 'Data edits', 'Settings', 'Data up to', 'Reset to original'].every(k => howto.includes(k)) && (await page.locator('[data-testid="howto"] ol li').count()) === 4
   && !/\d/.test(await page.locator('[data-testid="howto"] ol').innerText()));
 await shot('16-how-to-test.png');
 await page.click('[data-testid="howto-close"]');
@@ -579,7 +579,7 @@ for (const [p, sel] of oddScreens) {
   const body = await page.locator('main').innerText();
   if ((await page.locator('[data-testid="view-crash"]').count()) > 0 || /\bNaN\b|Infinity|undefined/.test(body)) oddBad.push(p);
 }
-await page.getByRole('button', { name: 'Pre-event' }).click();
+await page.getByRole('button', { name: 'Before the fest' }).click();
 await go('overview', '[data-testid="kpi-visitors"]');
 if (/\bNaN\b|Infinity|undefined/.test(await page.locator('main').innerText())) oddBad.push('overview pre-event');
 check('odd file: every screen renders with no crash, NaN, Infinity or "undefined" (also pre-event)', oddBad.length === 0, oddBad.join(','));

@@ -128,7 +128,7 @@ export function leaks(ds: Dataset, asOf: string, assumptions?: Partial<Assumptio
   /** "X% of <status> registrations attended vs Y% of confirmed" — or an honest "not measurable yet". */
   const statusEvidence = (status: string): { text: string; evidence: Leak['evidence'] } => {
     const o = outcome.byStatus[status];
-    if (!outcome.measurable) return { text: `Show-up of ${status} registrations can't be measured yet: no verified admissions exist on or before ${asOf}.`, evidence: 'hypothesis' };
+    if (!outcome.measurable) return { text: `Turn-up of ${status} registrations can't be measured yet: no verified admissions exist on or before ${asOf}.`, evidence: 'hypothesis' };
     if (!o || !o.registrations) return { text: `No registrations are ${status} at this date.`, evidence: 'measured' };
     return { text: `Measured to ${asOf}: ${o.attended} of ${o.registrations} ${status} registrations attended (${pct(o.showRate)})${conf?.registrations ? ` vs ${pct(conf.showRate)} of confirmed` : ''}.`, evidence: 'measured' };
   };
@@ -136,7 +136,7 @@ export function leaks(ds: Dataset, asOf: string, assumptions?: Partial<Assumptio
   // 1. Started the form, never finished (identified people only — anonymous starts can't be recovered)
   const starters = new Map<string, Row>();
   for (const i of inter) if (i.event_type === 'registration_start' && ext(i.person_id) && !regPeople.has(String(i.person_id))) starters.set(String(i.person_id), i);
-  out.push(mk('form_abandon', 'Started registration, never finished', 'Identified → Registered',
+  out.push(mk('form_abandon', 'Started registration, never finished', 'Gave details → Registered',
     'These people started the form after giving us an identity, so they can be contacted directly; anonymous form starts cannot.', 'structural',
     'Send a one-tap resume link (WhatsApp/SMS) within 24h; review form length.',
     [...starters.values()].map(i => ({ pid: String(i.person_id), cid: cidOf(i.person_id), detail: `form started ${istDate(i.occurred_at)}` }))));
@@ -174,7 +174,7 @@ export function leaks(ds: Dataset, asOf: string, assumptions?: Partial<Assumptio
   const admitted = new Set(chk.filter(x => x.result === 'admitted' && x.verification === 'verified').map(x => String(x.person_id)));
   const gate = new Map<string, Row>();
   for (const x of chk) if (!(x.result === 'admitted' && x.verification === 'verified') && !admitted.has(String(x.person_id))) gate.set(String(x.person_id), x);
-  out.push(mk('gate_failure', 'Turned up but not admitted (denied / pending / unverified scan)', 'Arrived → Admitted',
+  out.push(mk('gate_failure', 'Came but not let in (denied / pending / unverified scan)', 'Came → Let in',
     'A scan record means the person was at the gate. Losing them there is an operations failure, not a marketing one.', 'structural',
     'Staff a manual-verification desk; pre-verify IDs on WhatsApp the day before.',
     [...gate.values()].map(x => ({ pid: String(x.person_id), cid: cidOf(x.person_id), detail: `${x.result}/${x.verification} at ${String(x.occurred_at).slice(0, 16)}` }))));
@@ -193,11 +193,11 @@ export function leaks(ds: Dataset, asOf: string, assumptions?: Partial<Assumptio
     const noValue = lifts.filter(l => l.verdict === 'no predictive value');
     const sig = (l: SignalLift) => `"${l.signal}" (${pct(l.withSignal.showRate)} came with it vs ${pct(l.without.showRate)} without)`;
     const why = `${rows.length} of ${confirmed.length} confirmed people had no check-in record by ${asOf}. `
-      + (predictive.length ? `People who came differ from those who didn't in: ${predictive.slice(0, 3).map(sig).join('; ')}.` : 'No pre-event signal clearly separates people who came from those who didn\'t in this data.')
+      + (predictive.length ? `People who came differ from those who didn't in: ${predictive.slice(0, 3).map(sig).join('; ')}.` : 'No signal before the fest clearly separates people who came from those who didn\'t in this data.')
       + (noValue.length ? ` No difference: ${noValue.map(l => `"${l.signal}"`).join(', ')}.` : '')
       + ' These are correlates; why people stayed away is not recorded (no no-show reason field).';
     const target = predictive.length ? `confirmed people without "${predictive[0].signal}"` : 'confirmed people';
-    out.push(mk('confirmed_no_show', 'Confirmed but never came (no-show)', 'Confirmed → Reached the gate', why, 'measured',
+    out.push(mk('confirmed_no_show', 'Confirmed but never came (no-show)', 'Confirmed → Came', why, 'measured',
       `For the next event day or edition: a personal reminder from the person who acquired them 1–2 days before, starting with ${target}; ask no-shows one question (why) to learn the reason.`, rows));
   }
 
@@ -218,17 +218,17 @@ export function leaks(ds: Dataset, asOf: string, assumptions?: Partial<Assumptio
       intentTypes = A.defaultIntentSignals;
       evidence = 'hypothesis';
       why = (lifts.length
-        ? `Check-ins to ${asOf} show no engagement signal that clearly predicts show-up (${lifts.map(l => `"${l.signal}": ${l.verdict}`).join(', ')}).`
+        ? `Check-ins to ${asOf} show no engagement signal that clearly predicts who comes (${lifts.map(l => `"${l.signal}": ${l.verdict}`).join(', ')}).`
         : !outcome.measurable
-          ? `No verified admissions exist on or before ${asOf}, so which signals predict show-up can't be measured yet.`
-          : `No pre-event engagement records exist in this data, so which signals predict show-up can't be measured.`)
+          ? `No verified admissions exist on or before ${asOf}, so which signals predict who comes can't be measured yet.`
+          : `No pre-event engagement records exist in this data, so which signals predict who comes can't be measured.`)
         + ` Using the assumed intent signals (${intentTypes.map(signalLabel).join(', ')}) — a hypothesis, editable in assumptions.`;
     }
     const intentSet = new Set(intentTypes);
     const intent = new Set(inter.filter(i => intentSet.has(String(i.event_type))).map(i => String(i.person_id)));
     const rows = regs.filter(r => (st.get(r.registration_id)?.status ?? 'interested') === 'confirmed' && !intent.has(String(r.person_id)) && !admitted.has(String(r.person_id)))
-      .map(r => ({ pid: String(r.person_id), cid: cidOf(r.person_id), detail: `confirmed, not yet admitted, none of: ${intentTypes.map(signalLabel).join(' / ')}` }));
-    out.push(mk('no_intent_confirmed', 'Confirmed but no intent signal (no-show risk)', 'Confirmed → Attended', why, evidence,
+      .map(r => ({ pid: String(r.person_id), cid: cidOf(r.person_id), detail: `confirmed, not yet let in, none of: ${intentTypes.map(signalLabel).join(' / ')}` }));
+    out.push(mk('no_intent_confirmed', 'Confirmed but no intent signal (no-show risk)', 'Confirmed → Came', why, evidence,
       'Target these with squad/plan-your-day content and reminders from their acquirer, not generic email.', rows));
   }
   return out;
@@ -245,11 +245,11 @@ export function diagnose(s: Snapshot, assumptions?: Partial<Assumptions>): { fla
   const post = s.phase !== 'pre-event';
   // benchmark = campaigns with spend > 0 only (a campaign without spend has no cost to compare)
   const blended = post ? s.blended.cpv : s.blended.cpr;
-  const metricName = post ? 'cost per verified visitor' : 'cost per registration';
+  const metricName = post ? 'cost per visitor' : 'cost per registration';
   /** show-up / conversion / momentum problems — the non-cost evidence */
   const nonCostIssues = (c: CampaignMetrics): string[] => {
     const issues: string[] = [];
-    if (post && c.showRate != null && c.showRate < T0.minShowRate) issues.push(`show-up only ${pct(c.showRate)}`);
+    if (post && c.showRate != null && c.showRate < T0.minShowRate) issues.push(`turn-up rate only ${pct(c.showRate)}`);
     if (c.regRate != null && c.regRate < T0.minRegRate) issues.push(`identified→registered ${pct(c.regRate)} < ${pct(T0.minRegRate)}`);
     if (c.momentum != null && c.momentum <= T0.momentumDrop && !post) issues.push(`registrations down ${pct(-c.momentum)} window-on-window`);
     return issues;
@@ -264,30 +264,30 @@ export function diagnose(s: Snapshot, assumptions?: Partial<Assumptions>): { fla
 
     if (c.spend <= 0) {
       // No cost → cost rules cannot apply. Decide on show-up / conversion only; SCALE here means effort, not budget.
-      reasons.push('No spend recorded: cost per outcome is not available, so the cost rules do not apply; decided on show-up and conversion only.');
+      reasons.push('No spend recorded: cost per outcome is not available, so the cost rules do not apply; decided on turn-up and registration only.');
       const issues = nonCostIssues(c);
       if (issues.length) { decision = 'FIX'; reasons.push(...issues.map(sentence)); }
       else if (post && c.showRate != null && c.showRate >= T0.goodShowRate && c.regRate != null && c.regRate >= T0.minRegRate) {
         decision = 'SCALE';
-        reasons.push(`Show-up ${pct(c.showRate)} ≥ ${pct(T0.goodShowRate)} and identified→registered ${pct(c.regRate)} ≥ ${pct(T0.minRegRate)}.`,
-          'Scale the effort (people, partners); there is no cost-to-outcome evidence yet to justify a budget.');
-      } else reasons.push(post ? `Show-up ${pct(c.showRate)}, identified→registered ${pct(c.regRate)}: within normal range.` : `Identified→registered ${pct(c.regRate)}; show-up is not observable before the event.`);
+        reasons.push(`Turn-up rate ${pct(c.showRate)} ≥ ${pct(T0.goodShowRate)} and gave details → registered ${pct(c.regRate)} ≥ ${pct(T0.minRegRate)}.`,
+          'Invest more effort (people, partners); there is no cost-per-visitor evidence yet to justify a budget.');
+      } else reasons.push(post ? `Turn-up rate ${pct(c.showRate)}, gave details → registered ${pct(c.regRate)}: within normal range.` : `Gave details → registered ${pct(c.regRate)}; turn-up can't be seen before the fest.`);
       return rec();
     }
 
     const ratio = v != null && blended ? v / blended : null;
     if (ratio != null && ratio >= T0.stopCostRatio && (!post || (c.showRate ?? 1) < T0.minShowRate)) {
-      decision = 'STOP'; reasons.push(`${metricName} ${inr(v)} is ${ratio.toFixed(1)}× the blended ${inr(blended)}.`);
+      decision = 'STOP'; reasons.push(`${metricName} ${inr(v)} is ${ratio.toFixed(1)}× the average ${inr(blended)} across paid campaigns.`);
       if (post) reasons.push(`Only ${pct(c.showRate)} of its registrants showed up (floor ${pct(T0.minShowRate)}).`);
     } else if (ratio != null && ratio <= T0.scaleCostRatio && (!post || (c.showRate ?? 0) >= T0.goodShowRate)) {
-      decision = 'SCALE'; reasons.push(`${metricName} ${inr(v)} is ${ratio.toFixed(2)}× blended — among the cheapest outcomes.`);
-      if (post) reasons.push(`Show-up ${pct(c.showRate)} ≥ ${pct(T0.goodShowRate)}.`);
+      decision = 'SCALE'; reasons.push(`${metricName} ${inr(v)} is ${ratio.toFixed(2)}× the average across paid campaigns — among the cheapest.`);
+      if (post) reasons.push(`Turn-up rate ${pct(c.showRate)} ≥ ${pct(T0.goodShowRate)}.`);
     } else {
       const issues = nonCostIssues(c);
-      if (ratio != null && ratio > T0.fixCostRatio) issues.push(`${metricName} ${ratio.toFixed(1)}× blended`);
-      if (v == null) issues.push(`spend ${inr(c.spend)} with no ${post ? 'verified visitors' : 'registrations'} to show for it`);
+      if (ratio != null && ratio > T0.fixCostRatio) issues.push(`${metricName} ${ratio.toFixed(1)}× the average`);
+      if (v == null) issues.push(`spend ${inr(c.spend)} with no ${post ? 'visitors' : 'registrations'} to show for it`);
       if (issues.length) { decision = 'FIX'; reasons.push(...issues.map(sentence)); }
-      else reasons.push(`Within normal range (${metricName} ${inr(v)}, ${ratio?.toFixed(2) ?? 'n/a'}× blended).`);
+      else reasons.push(`Within normal range (${metricName} ${inr(v)}, ${ratio?.toFixed(2) ?? 'n/a'}× the average).`);
     }
     return rec();
   });
@@ -295,16 +295,16 @@ export function diagnose(s: Snapshot, assumptions?: Partial<Assumptions>): { fla
   for (const c of s.campaigns) {
     if (c.spend <= 0)
       flags.push({ campaign_id: c.campaign_id, campaign_name: c.campaign_name, severity: 'info', kind: 'no spend recorded', message: `${c.campaign_name}: no spend recorded — cost metrics are not available.`,
-        evidence: `Net spend to date ${inr(c.spend)}; ${c.registered} registration(s), ${c.visitors} verified visitor(s). Excluded from the blended cost benchmark.` });
+        evidence: `Net spend to date ${inr(c.spend)}; ${c.registered} registration(s), ${c.visitors} verified visitor(s). Excluded from the average cost across paid campaigns.` });
     if (post && c.showRate != null && c.showRate < T0.minShowRate)
       flags.push({ campaign_id: c.campaign_id, campaign_name: c.campaign_name, severity: 'high', kind: 'show-up bottleneck', message: `${c.campaign_name}: ${pct(1 - c.showRate)} of its registrants never came.`, evidence: `${c.registeredVisitors}/${c.registered} registrants attended (${pct(c.showRate)}).` });
     if (c.regRate != null && c.regRate < T0.minRegRate && c.identified >= T0.minIdentifiedForFlag)
-      flags.push({ campaign_id: c.campaign_id, campaign_name: c.campaign_name, severity: 'medium', kind: 'conversion bottleneck', message: `${c.campaign_name}: identified people are not registering.`, evidence: `${c.registered}/${c.identified} identified → registered (${pct(c.regRate)}).` });
+      flags.push({ campaign_id: c.campaign_id, campaign_name: c.campaign_name, severity: 'medium', kind: 'conversion bottleneck', message: `${c.campaign_name}: people who gave details are not registering.`, evidence: `${c.registered}/${c.identified} who gave details registered (${pct(c.regRate)}).` });
     if (!post && c.momentum != null && c.momentum <= T0.momentumDrop && c.regsPrev7 >= T0.minPrevRegsForMomentumFlag)
       flags.push({ campaign_id: c.campaign_id, campaign_name: c.campaign_name, severity: 'medium', kind: 'momentum drop', message: `${c.campaign_name}: registrations slowing.`, evidence: `${c.regsLast7} in the last ${A.momentumWindowDays} days vs ${c.regsPrev7} in the ${A.momentumWindowDays} days before.` });
     const v = val(c);
     if (v != null && blended && v / blended >= T0.inefficientCostRatio)
-      flags.push({ campaign_id: c.campaign_id, campaign_name: c.campaign_name, severity: 'high', kind: 'inefficient spend', message: `${c.campaign_name}: expensive per outcome.`, evidence: `${metricName} ${inr(v)} vs blended ${inr(blended)}; ${pct(c.spendShare)} of spend.` });
+      flags.push({ campaign_id: c.campaign_id, campaign_name: c.campaign_name, severity: 'high', kind: 'inefficient spend', message: `${c.campaign_name}: expensive per outcome.`, evidence: `${metricName} ${inr(v)} vs the average ${inr(blended)}; ${pct(c.spendShare)} of spend.` });
   }
   // budget pacing
   const ev0 = s.series[0]?.date; const evStart = s.eventDays[0] ?? istDate(s.event.event_starts_at);
@@ -322,7 +322,7 @@ export function diagnose(s: Snapshot, assumptions?: Partial<Assumptions>): { fla
 
   const T = s.totals;
   const bottleneck = [
-    { stage: 'Identified → Registered', rate: T.regRate, note: 'identity captured to completed registration' },
+    { stage: 'Gave details → Registered', rate: T.regRate, note: 'identity captured to completed registration' },
     { stage: 'Registered → Confirmed', rate: T.registered ? T.confirmed / T.registered : null, note: 'latest status as of date' },
     { stage: 'Registered → Attended', rate: T.showRate, note: post ? 'verified admission' : 'not observable before the event' },
   ];
@@ -370,7 +370,7 @@ export function simulateReallocation(s: Snapshot, fromId: string, toId: string, 
   else { gained = null; warnings.push(`${t.campaign_name} has no spend recorded, so there is no observed cost-to-outcome point to extrapolate from; the gain cannot be estimated from this data.`); }
 
   const defaults = elasticityTable(s, A).filter(x => x.source === 'default');
-  const basis = post ? 'actual verified visitors' : `registrations × ${pct(A.expectedShowRate)} assumed show-up`;
+  const basis = post ? 'actual visitors' : `registrations × ${pct(A.expectedShowRate)} assumed turn-up`;
   return {
     from: f.campaign_name, to: t.campaign_name, amount: amt,
     visitorsLost: Math.round(lost), visitorsGained: gained == null ? null : Math.round(gained), net: gained == null ? null : Math.round(gained - lost),

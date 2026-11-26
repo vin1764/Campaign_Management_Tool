@@ -16,7 +16,7 @@ import { TOOLS, type ToolContext } from '../../copilot/tools';
 import { seedWorkspace } from '../workspace';
 import { clone, fixture, generated, repoFile } from './helpers';
 import { weekActions } from '../../ui/actions';
-import { channelsVerdict, diagnoseVerdict, flagsTitle, funnelTitle, leaksTitle, moneyTitle, overviewVerdict, signalsSummary } from '../../ui/verdicts';
+import { channelsVerdict, diagnoseVerdict, flagsTitle, funnelTitle, leaksTitle, moneyTitle, overviewVerdict, signalsSummary, words } from '../../ui/verdicts';
 
 const src25 = JSON.parse(readFileSync(repoFile('app/public/data/source.json'), 'utf8')) as SourcePack;
 
@@ -79,6 +79,7 @@ function exercise(p: SourcePack): void {
     };
     for (const v of [...out.verdicts, ...out.week.map(x => x.text)]) expect(v, v).not.toMatch(/undefined|null\b|NaN|Infinity/);
     expect(out.week.length).toBeLessThanOrEqual(3);
+    for (const v of out.verdicts.slice(0, 3)) expect(words(v), `${d}: ${v}`).toBeLessThanOrEqual(25);
     const ctx = { ds, s, asOf: d, ws: seedWorkspace(ds, d), datasetLabel: 'fuzz' } as unknown as ToolContext;
     const tools = Object.fromEntries(TOOLS.filter(t => !['propose_task', 'calculate', 'query'].includes(t.name)).map(t => [t.name, t.run(ctx, {})]));
     BAD.length = 0; scan(out, d); scan(tools, `${d}.tools`);
