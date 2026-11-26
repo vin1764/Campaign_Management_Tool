@@ -9,6 +9,7 @@ Same sheet names / columns / types as the attendee Field guide, but deliberately
   * three target versions
   * planted exact duplicate rows (import-retry copies) in six sheets
   * traps: internal people with registrations + admissions under a campaign, staff/test admissions,
+    identified-but-unregistered people admitted at the gate (attributed via first touch),
     denied / pending / admitted-but-unverified scans, re-entry scans, cancelled people who still come,
     registrations re-attributed to a different campaign than first touch.
 
@@ -150,6 +151,12 @@ def main():
                     add_inter(p, cid, seen + dt.timedelta(minutes=rng.randint(2, 600)), "registration_start", "Started the registration form.")
                 if brochure:
                     add_inter(p, cid, rand_between(seen, EVENT_START - dt.timedelta(hours=1)), "brochure_download", "Downloaded the brochure.")
+                # trap: identified but never registered, turns up at the gate (check-in carries no campaign / registration)
+                u = rng.random()
+                if u < 0.03:
+                    add_scan(p, None, None, day_time(rng.choice(EVENT_DAYS)), "admitted", "verified")
+                elif u < 0.04:
+                    add_scan(p, None, None, day_time(rng.choice(EVENT_DAYS)), "denied", "verified")
                 continue
             # registration (3% re-attributed to the referral campaign)
             reg_cid = "K-104" if cid != "K-104" and rng.random() < 0.03 else cid

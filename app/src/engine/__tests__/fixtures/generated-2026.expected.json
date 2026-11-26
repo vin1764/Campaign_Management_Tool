@@ -6,75 +6,89 @@
         "2026-02-28",
         "2026-03-01"
       ],
-      "identified_external": 451,
+      "identified_external": 458,
       "net_spend": 21600.0,
       "per_campaign": {
         "K-101": {
+          "confirmed": 52,
           "cost_per_visitor": null,
-          "identified": 141,
-          "identified_registered": 61,
-          "registered": 61,
+          "identified": 142,
+          "reached_gate": 0,
+          "registered": 75,
+          "registered_visitors": 0,
           "spend": 4500.0,
           "visitors": 0
         },
         "K-102": {
+          "confirmed": 30,
           "cost_per_visitor": null,
-          "identified": 156,
-          "identified_registered": 50,
-          "registered": 47,
+          "identified": 155,
+          "reached_gate": 0,
+          "registered": 51,
+          "registered_visitors": 0,
           "spend": 15100.0,
           "visitors": 0
         },
         "K-103": {
+          "confirmed": 5,
           "cost_per_visitor": null,
-          "identified": 41,
-          "identified_registered": 9,
-          "registered": 9,
+          "identified": 46,
+          "reached_gate": 0,
+          "registered": 8,
+          "registered_visitors": 0,
           "spend": 0.0,
           "visitors": 0
         },
         "K-104": {
+          "confirmed": 1,
           "cost_per_visitor": null,
-          "identified": 7,
-          "identified_registered": 0,
-          "registered": 3,
+          "identified": 8,
+          "reached_gate": 0,
+          "registered": 4,
+          "registered_visitors": 0,
           "spend": 0.0,
           "visitors": 0
         },
         "K-105": {
+          "confirmed": 21,
           "cost_per_visitor": null,
-          "identified": 72,
-          "identified_registered": 33,
-          "registered": 33,
+          "identified": 80,
+          "reached_gate": 0,
+          "registered": 32,
+          "registered_visitors": 0,
           "spend": 2000.0,
           "visitors": 0
         },
         "K-106": {
+          "confirmed": 3,
           "cost_per_visitor": null,
-          "identified": 34,
-          "identified_registered": 9,
-          "registered": 9,
+          "identified": 27,
+          "reached_gate": 0,
+          "registered": 7,
+          "registered_visitors": 0,
           "spend": 0.0,
           "visitors": 0
         },
         "K-107": {
+          "confirmed": 0,
           "cost_per_visitor": null,
           "identified": 0,
-          "identified_registered": 0,
+          "reached_gate": 0,
           "registered": 0,
+          "registered_visitors": 0,
           "spend": 0.0,
           "visitors": 0
         }
       },
       "phase": "pre-event",
       "registered_visitors": 0,
-      "registrations": 162,
+      "registrations": 177,
       "show_up_rate": null,
       "status_counts": {
-        "cancelled": 7,
-        "confirmed": 104,
-        "interested": 37,
-        "waitlisted": 14
+        "cancelled": 11,
+        "confirmed": 112,
+        "interested": 41,
+        "waitlisted": 13
       },
       "target_version": "Launch v1",
       "visitors": 0,
@@ -92,75 +106,89 @@
         "2026-02-28",
         "2026-03-01"
       ],
-      "identified_external": 2164,
+      "identified_external": 2179,
       "net_spend": 204100.0,
       "per_campaign": {
         "K-101": {
+          "confirmed": 250,
           "cost_per_visitor": null,
-          "identified": 457,
-          "identified_registered": 350,
-          "registered": 341,
+          "identified": 454,
+          "reached_gate": 0,
+          "registered": 346,
+          "registered_visitors": 0,
           "spend": 30200.0,
           "visitors": 0
         },
         "K-102": {
+          "confirmed": 227,
           "cost_per_visitor": null,
-          "identified": 566,
-          "identified_registered": 314,
+          "identified": 542,
+          "reached_gate": 0,
           "registered": 302,
+          "registered_visitors": 0,
           "spend": 75500.0,
           "visitors": 0
         },
         "K-103": {
+          "confirmed": 162,
           "cost_per_visitor": null,
-          "identified": 329,
-          "identified_registered": 234,
-          "registered": 224,
+          "identified": 325,
+          "reached_gate": 0,
+          "registered": 234,
+          "registered_visitors": 0,
           "spend": 22000.0,
           "visitors": 0
         },
         "K-104": {
+          "confirmed": 176,
           "cost_per_visitor": null,
-          "identified": 269,
-          "identified_registered": 196,
-          "registered": 234,
+          "identified": 302,
+          "reached_gate": 0,
+          "registered": 232,
+          "registered_visitors": 0,
           "spend": 3300.0,
           "visitors": 0
         },
         "K-105": {
+          "confirmed": 78,
           "cost_per_visitor": null,
-          "identified": 228,
-          "identified_registered": 121,
-          "registered": 118,
+          "identified": 231,
+          "reached_gate": 0,
+          "registered": 112,
+          "registered_visitors": 0,
           "spend": 3600.0,
           "visitors": 0
         },
         "K-106": {
+          "confirmed": 66,
           "cost_per_visitor": null,
           "identified": 145,
-          "identified_registered": 88,
-          "registered": 86,
+          "reached_gate": 0,
+          "registered": 89,
+          "registered_visitors": 0,
           "spend": 0.0,
           "visitors": 0
         },
         "K-107": {
+          "confirmed": 49,
           "cost_per_visitor": null,
-          "identified": 170,
-          "identified_registered": 66,
-          "registered": 64,
+          "identified": 180,
+          "reached_gate": 0,
+          "registered": 72,
+          "registered_visitors": 0,
           "spend": 69500.0,
           "visitors": 0
         }
       },
       "phase": "pre-event",
       "registered_visitors": 0,
-      "registrations": 1369,
+      "registrations": 1387,
       "show_up_rate": null,
       "status_counts": {
-        "cancelled": 134,
-        "confirmed": 1014,
-        "interested": 141,
-        "waitlisted": 80
+        "cancelled": 131,
+        "confirmed": 1008,
+        "interested": 170,
+        "waitlisted": 78
       },
       "target_version": "Final push v3",
       "visitors": 0,
@@ -178,85 +206,99 @@
         "2026-02-28",
         "2026-03-01"
       ],
-      "identified_external": 2537,
+      "identified_external": 2533,
       "net_spend": 239000.0,
       "per_campaign": {
         "K-101": {
-          "cost_per_visitor": 161.53846153846155,
-          "identified": 520,
-          "identified_registered": 434,
-          "registered": 421,
+          "confirmed": 307,
+          "cost_per_visitor": 160.76555023923444,
+          "identified": 506,
+          "reached_gate": 214,
+          "registered": 423,
+          "registered_visitors": 208,
           "spend": 33600.0,
-          "visitors": 208
+          "visitors": 209
         },
         "K-102": {
-          "cost_per_visitor": 786.5546218487395,
-          "identified": 620,
-          "identified_registered": 387,
-          "registered": 371,
+          "confirmed": 274,
+          "cost_per_visitor": 813.9130434782609,
+          "identified": 609,
+          "reached_gate": 126,
+          "registered": 367,
+          "registered_visitors": 107,
           "spend": 93600.0,
-          "visitors": 119
+          "visitors": 115
         },
         "K-103": {
-          "cost_per_visitor": 168.45637583892616,
-          "identified": 380,
-          "identified_registered": 327,
-          "registered": 313,
+          "confirmed": 234,
+          "cost_per_visitor": 160.89743589743588,
+          "identified": 368,
+          "reached_gate": 161,
+          "registered": 316,
+          "registered_visitors": 156,
           "spend": 25100.0,
-          "visitors": 149
+          "visitors": 156
         },
         "K-104": {
-          "cost_per_visitor": 21.686746987951807,
-          "identified": 300,
-          "identified_registered": 262,
-          "registered": 316,
+          "confirmed": 245,
+          "cost_per_visitor": 21.55688622754491,
+          "identified": 347,
+          "reached_gate": 168,
+          "registered": 317,
+          "registered_visitors": 167,
           "spend": 3600.0,
-          "visitors": 166
+          "visitors": 167
         },
         "K-105": {
-          "cost_per_visitor": 76.36363636363636,
-          "identified": 260,
-          "identified_registered": 162,
-          "registered": 156,
+          "confirmed": 94,
+          "cost_per_visitor": 71.1864406779661,
+          "identified": 259,
+          "reached_gate": 63,
+          "registered": 138,
+          "registered_visitors": 55,
           "spend": 4200.0,
-          "visitors": 55
+          "visitors": 59
         },
         "K-106": {
+          "confirmed": 91,
           "cost_per_visitor": null,
-          "identified": 180,
-          "identified_registered": 123,
+          "identified": 176,
+          "reached_gate": 58,
           "registered": 121,
+          "registered_visitors": 49,
           "spend": 0.0,
-          "visitors": 50
+          "visitors": 53
         },
         "K-107": {
-          "cost_per_visitor": 3586.3636363636365,
-          "identified": 210,
-          "identified_registered": 105,
-          "registered": 102,
+          "confirmed": 68,
+          "cost_per_visitor": 2922.222222222222,
+          "identified": 205,
+          "reached_gate": 28,
+          "registered": 98,
+          "registered_visitors": 24,
           "spend": 78900.0,
-          "visitors": 22
+          "visitors": 27
         }
       },
       "phase": "event-days",
-      "registered_visitors": 769,
-      "registrations": 1800,
-      "show_up_rate": 0.4272222222222222,
+      "registered_visitors": 766,
+      "registrations": 1780,
+      "show_up_rate": 0.4303370786516854,
       "status_counts": {
-        "cancelled": 168,
-        "confirmed": 1330,
-        "interested": 195,
-        "waitlisted": 107
+        "cancelled": 162,
+        "confirmed": 1313,
+        "interested": 205,
+        "waitlisted": 100
       },
       "target_version": "Final push v3",
-      "visitors": 836,
+      "visitors": 849,
       "visitors_by_event_day": {
-        "2026-02-27": 511,
+        "2026-02-27": 545,
         "2026-02-28": 509,
         "2026-03-01": 0
       },
-      "visitors_multi_day": 184,
-      "walkin_visitors": 67
+      "visitors_multi_day": 205,
+      "walkin_visitors": 63
     },
     "2026-03-10": {
       "event_days": [
@@ -268,80 +310,94 @@
       "net_spend": 244400.0,
       "per_campaign": {
         "K-101": {
-          "cost_per_visitor": 132.80632411067194,
-          "identified": 520,
-          "identified_registered": 434,
-          "registered": 421,
+          "confirmed": 307,
+          "cost_per_visitor": 131.25,
+          "identified": 506,
+          "reached_gate": 265,
+          "registered": 423,
+          "registered_visitors": 254,
           "spend": 33600.0,
-          "visitors": 253
+          "visitors": 256
         },
         "K-102": {
-          "cost_per_visitor": 677.3049645390071,
-          "identified": 620,
-          "identified_registered": 387,
-          "registered": 371,
+          "confirmed": 274,
+          "cost_per_visitor": 672.5352112676056,
+          "identified": 609,
+          "reached_gate": 164,
+          "registered": 367,
+          "registered_visitors": 130,
           "spend": 95500.0,
-          "visitors": 141
+          "visitors": 142
         },
         "K-103": {
-          "cost_per_visitor": 145.1776649746193,
-          "identified": 380,
-          "identified_registered": 327,
-          "registered": 313,
+          "confirmed": 234,
+          "cost_per_visitor": 137.5,
+          "identified": 368,
+          "reached_gate": 215,
+          "registered": 316,
+          "registered_visitors": 207,
           "spend": 28600.0,
-          "visitors": 197
+          "visitors": 208
         },
         "K-104": {
+          "confirmed": 245,
           "cost_per_visitor": 17.647058823529413,
-          "identified": 300,
-          "identified_registered": 262,
-          "registered": 316,
+          "identified": 347,
+          "reached_gate": 209,
+          "registered": 317,
+          "registered_visitors": 204,
           "spend": 3600.0,
           "visitors": 204
         },
         "K-105": {
-          "cost_per_visitor": 61.76470588235294,
-          "identified": 260,
-          "identified_registered": 162,
-          "registered": 156,
+          "confirmed": 94,
+          "cost_per_visitor": 56.0,
+          "identified": 259,
+          "reached_gate": 83,
+          "registered": 138,
+          "registered_visitors": 68,
           "spend": 4200.0,
-          "visitors": 68
+          "visitors": 75
         },
         "K-106": {
+          "confirmed": 91,
           "cost_per_visitor": null,
-          "identified": 180,
-          "identified_registered": 123,
+          "identified": 176,
+          "reached_gate": 79,
           "registered": 121,
+          "registered_visitors": 65,
           "spend": 0.0,
-          "visitors": 64
+          "visitors": 71
         },
         "K-107": {
-          "cost_per_visitor": 2720.689655172414,
-          "identified": 210,
-          "identified_registered": 105,
-          "registered": 102,
+          "confirmed": 68,
+          "cost_per_visitor": 2076.315789473684,
+          "identified": 205,
+          "reached_gate": 39,
+          "registered": 98,
+          "registered_visitors": 34,
           "spend": 78900.0,
-          "visitors": 29
+          "visitors": 38
         }
       },
       "phase": "post-event",
-      "registered_visitors": 956,
-      "registrations": 1800,
-      "show_up_rate": 0.5311111111111111,
+      "registered_visitors": 962,
+      "registrations": 1780,
+      "show_up_rate": 0.5404494382022472,
       "status_counts": {
-        "cancelled": 168,
-        "confirmed": 1330,
-        "interested": 195,
-        "waitlisted": 107
+        "cancelled": 162,
+        "confirmed": 1313,
+        "interested": 205,
+        "waitlisted": 100
       },
       "target_version": "Final push v3",
-      "visitors": 1051,
+      "visitors": 1089,
       "visitors_by_event_day": {
-        "2026-02-27": 511,
+        "2026-02-27": 545,
         "2026-02-28": 509,
-        "2026-03-01": 531
+        "2026-03-01": 552
       },
-      "visitors_multi_day": 404,
+      "visitors_multi_day": 416,
       "walkin_visitors": 95
     }
   },

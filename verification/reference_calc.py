@@ -11,7 +11,9 @@ Rules applied (quoted/paraphrased from the Field guide):
   * Identified external people: distinct person_id with person_type == external and first_seen_at <= cutoff.
   * Registrations: distinct external people with a registration created at or before the cutoff.
   * Only admitted + verified check-ins establish attendance; targets apply to distinct EXTERNAL visitors.
-  * In registrations campaign_id is the recorded acquisition source -> per-campaign registrations/visitors use it.
+  * One campaign per person for the whole per-campaign funnel (product decision): the campaign_id on the person's
+    earliest registration at or before the date if they registered, otherwise their first-touch campaign (People).
+    Identified, registered, confirmed, reached gate and visitors per campaign all use this one mapping.
   * Spend: net marketing_spend_inr (negatives are vendor credits) on activity_date <= the selected date.
 
 Usage:
@@ -94,17 +96,26 @@ def compute(event, t, as_of):
     tv = targets[pd.to_datetime(targets["effective_at"]) <= cut].sort_values("effective_at")
     target_version = None if tv.empty else str(tv.iloc[-1]["target_version"])
 
+    # ONE campaign per person for every stage: registration campaign if registered by the date, else first-touch campaign
+    first_touch = {pid: (None if pd.isna(c) else c) for pid, c in zip(people["person_id"], people["first_campaign_id"])}
     reg_campaign = dict(zip(r["person_id"], r["campaign_id"]))
+    def campaign_of(pid):
+        return reg_campaign[pid] if pid in reg_campaign else first_touch.get(pid)
+    scanned = set(chk.loc[(pd.to_datetime(chk["occurred_at"]) <= cut) & chk["person_id"].isin(external), "person_id"])
+    confirmed_people = set(r.loc[r["status"] == "confirmed", "person_id"])
+    identified_ids = set(identified["person_id"])
     per_campaign = {}
     for cid in t["Campaigns"]["campaign_id"]:
-        cv = sum(1 for p in reg_visitors if reg_campaign.get(p) == cid)
+        members = {p for p in external if campaign_of(p) == cid}
+        cv = len(members & visitors)
         cs = float(dd.loc[dd["campaign_id"] == cid, "marketing_spend_inr"].fillna(0).sum())
         per_campaign[str(cid)] = {
-            "identified": int((identified["first_campaign_id"] == cid).sum()),
-            # same cohort: of the people this campaign first identified, how many registered (under any campaign)
-            "identified_registered": int(identified.loc[identified["first_campaign_id"] == cid, "person_id"].isin(registered_people).sum()),
-            "registered": int((r["campaign_id"] == cid).sum()),
+            "identified": len(members & identified_ids),
+            "registered": len(members & registered_people),
+            "confirmed": len(members & confirmed_people),
+            "reached_gate": len(members & scanned),
             "visitors": cv,
+            "registered_visitors": len(members & reg_visitors),
             "spend": cs,
             # undefined before the event, with no visitors, or with no positive spend recorded (no spend row is not zero cost)
             "cost_per_visitor": None if phase == "pre-event" or cv == 0 or cs <= 0 else cs / cv,

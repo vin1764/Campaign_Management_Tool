@@ -129,8 +129,8 @@ export function calculate(expr: string): { expression: string; result: number } 
   };
   const post = (v: number): number => { if (peek() === '%') { i++; return v / 100; } return v; };
   const power = (): number => { const b = factor(); if (peek() === '^') { i++; return Math.pow(b, power()); } return b; };
-  const term = (): number => { let v = power(); while (peek() === '*' || peek() === '/') { const op = s[i++]; const r = power(); v = op === '*' ? v * r : v / r; } return v; };
+  const term = (): number => { let v = power(); while (peek() === '*' || peek() === '/') { const op = s[i++]; const r = power(); if (op === '/' && r === 0) throw new Error('division by zero'); v = op === '*' ? v * r : v / r; } return v; };
   const expr0 = (): number => { let v = term(); while (peek() === '+' || peek() === '-') { const op = s[i++]; const r = term(); v = op === '+' ? v + r : v - r; } return v; };
-  try { const v = expr0(); if (i !== s.length) throw new Error('unexpected input'); return { expression: expr, result: Math.round(v * 1e6) / 1e6 }; }
+  try { const v = expr0(); if (i !== s.length) throw new Error('unexpected input'); if (!Number.isFinite(v)) throw new Error('result is not a finite number'); return { expression: expr, result: Math.round(v * 1e6) / 1e6 }; }
   catch (e: any) { return { error: `Could not evaluate: ${e.message}` }; }
 }

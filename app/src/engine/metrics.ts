@@ -9,11 +9,16 @@ export interface CampaignMetrics {
   planned_start_at: string; planned_end_at: string; target_audience: string; objective: string;
   spend: number; impressions: number; clicks: number; ctr: number | null; reported_reach_sum: number;
   sessions: number; registration_starts: number;
+  /** Funnel stages all use ONE campaign per person (see attributionAsOf), so each stage is a subset of people of the stage before. */
   identified: number;
-  /** of the people this campaign first identified, how many registered (any campaign) — regRate's numerator */
-  identifiedRegistered: number;
-  /** registrations whose recorded acquisition source is this campaign */
+  /** registered people attributed to this campaign (= registrations whose recorded source is this campaign) */
   registered: number;
+  /** attributed external people with any check-in record (admitted, denied or pending) */
+  reachedGate: number;
+  /** attributed verified visitors who had a registration (show-up numerator) */
+  registeredVisitors: number;
+  /** attributed verified visitors whose status was not 'confirmed' at the date (incl. unregistered) — off the straight funnel path */
+  visitorsNotConfirmed: number;
   confirmed: number; cancelled: number; waitlisted: number; interested: number;
   visitors: number;
   regRate: number | null; confirmedRate: number | null; cancelRate: number | null; showRate: number | null;
@@ -52,6 +57,10 @@ export interface Snapshot {
     identified: number; identifiedAllTypes: number; registered: number;
     confirmed: number; cancelled: number; waitlisted: number; interested: number;
     visitors: number; registeredVisitors: number; walkinVisitors: number; unattributedVisitors: number;
+    /** distinct external people with any check-in record */
+    reachedGate: number;
+    /** external identified people attributed to some campaign (excludes walk-ins and other unattributed identities) */
+    identifiedAttributed: number;
     admissionEvents: number; nonExternalAdmittedPeople: number; deniedEvents: number; pendingEvents: number;
     /** verified visitors per event day, for every day in the Event sheet's range */
     visitorsByDay: { date: string; visitors: number }[];
@@ -70,6 +79,8 @@ export interface Snapshot {
     cpl: number | null; cpr: number | null; cpv: number | null;
   };
   campaigns: CampaignMetrics[];
+  /** cost benchmarks for decisions: total spend / total outcomes, with campaigns that have no positive spend removed from the denominator; null if no spend */
+  blended: { cpl: number | null; cpr: number | null; cpv: number | null; campaignsIncluded: string[]; campaignsExcluded: string[] };
   series: DayPoint[];
   projection: Projection;
   notes: string[];
@@ -115,6 +126,31 @@ export function statusAsOf(ds: Dataset, asOf: string): Map<string, Row> {
   return m;
 }
 
+/** Earliest registration (then lowest id) per EXTERNAL person at or before the date — independent of row order. */
+export function registrationsAsOf(ds: Dataset, asOf: string): Map<string, Row> {
+  const c = cutoffMs(asOf);
+  const types = personTypes(ds);
+  const regs = ds.tables.registrations.filter(r => ts(r.registered_at) <= c && types.get(String(r.person_id)) === 'external');
+  regs.sort((a, b) => ts(a.registered_at) - ts(b.registered_at) || String(a.registration_id).localeCompare(String(b.registration_id)));
+  const m = new Map<string, Row>();
+  for (const r of regs) if (!m.has(String(r.person_id))) m.set(String(r.person_id), r);
+  return m;
+}
+
+/** ONE campaign per person for the whole funnel, as of the date:
+ *  registered → the campaign recorded on their (earliest) registration; otherwise → their first-touch campaign (People).
+ *  null = unattributed (e.g. walk-ins). Check-in campaign_id is not used. */
+export function attributionAsOf(ds: Dataset, asOf: string, regByPerson: Map<string, Row> = registrationsAsOf(ds, asOf)): Map<string, string | null> {
+  const m = new Map<string, string | null>();
+  for (const p of ds.tables.people) {
+    const pid = String(p.person_id);
+    const reg = regByPerson.get(pid);
+    const cid = reg ? reg.campaign_id : p.first_campaign_id;
+    m.set(pid, cid == null || cid === '' ? null : String(cid));
+  }
+  return m;
+}
+
 export function personTypes(ds: Dataset): Map<string, string> {
   return new Map(ds.tables.people.map(p => [String(p.person_id), String(p.person_type)]));
 }
@@ -138,11 +174,9 @@ export function snapshot(ds: Dataset, asOf: string, assumptions: Partial<Assumpt
   const peopleExt = peopleAll.filter(p => p.person_type === 'external');
 
   // ---- registrations (external people only; one registration per person in source, but count distinct people anyway)
-  const regs = ds.tables.registrations.filter(r => ts(r.registered_at) <= c && isExt(r.person_id));
-  const regByPerson = new Map<string, Row>();
-  // if a person has several registrations, the earliest (then lowest id) is theirs — independent of row order
-  const regsSorted = [...regs].sort((a, b) => ts(a.registered_at) - ts(b.registered_at) || String(a.registration_id).localeCompare(String(b.registration_id)));
-  for (const r of regsSorted) if (!regByPerson.has(String(r.person_id))) regByPerson.set(String(r.person_id), r);
+  const regByPerson = registrationsAsOf(ds, asOf);
+  const attr = attributionAsOf(ds, asOf, regByPerson);
+  const campaignOf = (pid: string) => attr.get(pid) ?? null;
   const status = statusAsOf(ds, asOf);
   const statusOf = (rid: string) => status.get(rid)?.status ?? 'interested';
 
@@ -150,22 +184,19 @@ export function snapshot(ds: Dataset, asOf: string, assumptions: Partial<Assumpt
   const chk = ds.tables.checkins.filter(x => ts(x.occurred_at) <= c);
   const verified = chk.filter(x => x.result === 'admitted' && x.verification === 'verified');
   const visitorDays = new Map<string, Set<string>>();
-  const visitorCampaign = new Map<string, string | null>();
   const nonExt = new Set<string>();
   for (const x of verified) {
     const pid = String(x.person_id);
     if (!isExt(pid)) { nonExt.add(pid); continue; }
     if (!visitorDays.has(pid)) visitorDays.set(pid, new Set());
     visitorDays.get(pid)!.add(istDate(x.occurred_at));
-    // attribution = recorded acquisition source of the person's registration (same as check-in campaign_id in source)
-    const reg = regByPerson.get(pid);
-    if (!visitorCampaign.has(pid) || (reg && !visitorCampaign.get(pid))) visitorCampaign.set(pid, reg ? reg.campaign_id : (x.campaign_id || null));
   }
+  const scannedExt = new Set(chk.filter(x => isExt(x.person_id)).map(x => String(x.person_id)));
   const visitors = visitorDays.size;
   const registeredVisitors = [...visitorDays.keys()].filter(p => regByPerson.has(p)).length;
   const touch = new Map(ds.tables.people.map(p => [String(p.person_id), p.first_touch_source]));
   const walkins = [...visitorDays.keys()].filter(p => !regByPerson.has(p) && touch.get(p) === 'walk_in').length;
-  const unattributed = [...visitorCampaign.values()].filter(v => !v).length;
+  const unattributed = [...visitorDays.keys()].filter(p => !campaignOf(p)).length;
   // per event day — as many days as the Event sheet spans
   const evDaySet = new Set(evDays);
   const byDay = new Map(evDays.map(d => [d, 0]));
@@ -181,7 +212,7 @@ export function snapshot(ds: Dataset, asOf: string, assumptions: Partial<Assumpt
   // ---- status counts
   const sc = { confirmed: 0, cancelled: 0, waitlisted: 0, interested: 0 } as Record<string, number>;
   for (const r of regByPerson.values()) sc[statusOf(r.registration_id)] = (sc[statusOf(r.registration_id)] || 0) + 1;
-  const confirmedPeople = new Set([...regByPerson.values()].filter(r => statusOf(r.registration_id) === 'confirmed').map(r => r.person_id));
+  const confirmedPeople = new Set([...regByPerson.values()].filter(r => statusOf(r.registration_id) === 'confirmed').map(r => String(r.person_id)));
   const confirmedVisitors = [...visitorDays.keys()].filter(p => confirmedPeople.has(p)).length;
 
   // ---- marketing
@@ -198,14 +229,14 @@ export function snapshot(ds: Dataset, asOf: string, assumptions: Partial<Assumpt
     const dd = daily.filter(d => d.campaign_id === id);
     const cSpend = sum(dd, 'marketing_spend_inr');
     const impressions = sum(dd, 'impressions'), clicks = sum(dd, 'clicks');
-    const idPeople = peopleExt.filter(p => p.first_campaign_id === id);
-    const identified = idPeople.length;
-    // same-cohort conversion: of the people this campaign first identified, how many registered (under any campaign)
-    const identifiedRegistered = idPeople.filter(p => regByPerson.has(String(p.person_id))).length;
-    const cRegs = [...regByPerson.values()].filter(r => r.campaign_id === id);
+    const identified = peopleExt.filter(p => campaignOf(String(p.person_id)) === id).length;
+    const cRegs = [...regByPerson.values()].filter(r => campaignOf(String(r.person_id)) === id);
+    const cVisitorIds = [...visitorDays.keys()].filter(p => campaignOf(p) === id);
+    const cVisitors = cVisitorIds.length;
+    const cRegVisitors = cVisitorIds.filter(p => regByPerson.has(p)).length;
+    const reachedGate = [...scannedExt].filter(p => campaignOf(p) === id).length;
     const st = { confirmed: 0, cancelled: 0, waitlisted: 0, interested: 0 } as Record<string, number>;
     for (const r of cRegs) st[statusOf(r.registration_id)] = (st[statusOf(r.registration_id)] || 0) + 1;
-    const cVisitors = [...visitorCampaign.entries()].filter(([, v]) => v === id).length;
     const ci = inter.filter(i => i.campaign_id === id);
     const distinct = (t: string) => new Set(ci.filter(i => i.event_type === t).map(i => i.person_id)).size;
     const regDate = (r: Row) => istDate(r.registered_at);
@@ -217,19 +248,31 @@ export function snapshot(ds: Dataset, asOf: string, assumptions: Partial<Assumpt
       planned_start_at: cm.planned_start_at, planned_end_at: cm.planned_end_at, target_audience: cm.target_audience, objective: cm.objective,
       spend: cSpend, impressions, clicks, ctr: div(clicks, impressions), reported_reach_sum: sum(dd, 'reported_reach'),
       sessions: sum(dd, 'landing_page_sessions'), registration_starts: sum(dd, 'registration_starts'),
-      identified, identifiedRegistered, registered: cRegs.length,
+      identified, registered: cRegs.length, reachedGate, registeredVisitors: cRegVisitors,
+      visitorsNotConfirmed: cVisitorIds.filter(p => !confirmedPeople.has(p)).length,
       confirmed: st.confirmed || 0, cancelled: st.cancelled || 0, waitlisted: st.waitlisted || 0, interested: st.interested || 0,
       visitors: cVisitors,
-      regRate: div(identifiedRegistered, identified), confirmedRate: div(st.confirmed || 0, cRegs.length), cancelRate: div(st.cancelled || 0, cRegs.length),
-      showRate: phase === 'pre-event' ? null : div(cVisitors, cRegs.length),
+      regRate: div(cRegs.length, identified), confirmedRate: div(st.confirmed || 0, cRegs.length), cancelRate: div(st.cancelled || 0, cRegs.length),
+      showRate: phase === 'pre-event' ? null : div(cRegVisitors, cRegs.length),
       cpl: cost(cSpend, identified), cpr: cost(cSpend, cRegs.length), cpv: phase === 'pre-event' ? null : cost(cSpend, cVisitors),
       emailSent, emailOpened, emailClicked, optedOut: distinct('opted_out'), questions: distinct('event_question_submitted'), brochures: distinct('brochure_download'),
       emailOpenRate: div(emailOpened, emailSent), emailClickRate: div(emailClicked, emailSent),
       regsLast7, regsPrev7, momentum: regsPrev7 > 0 ? regsLast7 / regsPrev7 - 1 : null,
-      spendShare: div(cSpend, totalSpend), visitorShare: null,
+      spendShare: cSpend >= 0 ? div(cSpend, totalSpend) : null, visitorShare: null,
     } as CampaignMetrics;
   });
-  campaigns.forEach(cm => { cm.visitorShare = div(cm.visitors, registeredVisitors); });
+  const attributedVisitors = campaigns.reduce((a, cm) => a + cm.visitors, 0);
+  campaigns.forEach(cm => { cm.visitorShare = div(cm.visitors, attributedVisitors); });
+  // decision benchmarks: overall spend over overall outcomes, except that campaigns with no positive spend are taken out
+  // of the denominator (they have no cost to compare). Unattributed outcomes such as walk-ins stay in, as before.
+  const unpaid = campaigns.filter(cm => cm.spend <= 0);
+  const minus = (total: number, f: (cm: CampaignMetrics) => number) => total - unpaid.reduce((a, cm) => a + f(cm), 0);
+  const blended = {
+    cpl: cost(spend, minus(peopleExt.length, cm => cm.identified)),
+    cpr: cost(spend, minus(regByPerson.size, cm => cm.registered)),
+    cpv: phase === 'pre-event' ? null : cost(spend, minus(visitors, cm => cm.visitors)),
+    campaignsIncluded: campaigns.filter(cm => cm.spend > 0).map(cm => cm.campaign_id), campaignsExcluded: unpaid.map(cm => cm.campaign_id),
+  };
 
   // ---- daily series
   const start = istDate(ev.history_start);
@@ -295,9 +338,9 @@ export function snapshot(ds: Dataset, asOf: string, assumptions: Partial<Assumpt
   const regList = [...regByPerson.values()];
   const agree = regList.filter(r => String(r.campaign_id ?? '') === String(firstCampaign.get(String(r.person_id)) ?? '')).length;
   const attributionAgreement = div(agree, regList.length);
-  notes.push(`Campaign attribution = recorded acquisition source on the registration. ${attributionAgreement == null ? 'No registrations yet to compare with first-touch campaign.'
-    : attributionAgreement === 1 ? 'It matches the person\'s first-touch campaign for every registration in this data.'
-    : `It matches the person's first-touch campaign for ${(attributionAgreement * 100).toFixed(1)}% of registrations (${regList.length - agree} differ).`} Visitors without a registration are unattributed.`);
+  notes.push(`Campaign attribution: one campaign per person across the whole funnel — the campaign on their registration if they registered, otherwise their first-touch campaign; people with neither (e.g. walk-ins) are unattributed. ${attributionAgreement == null ? 'No registrations yet to compare.'
+    : attributionAgreement === 1 ? 'For every registration in this data the registration campaign equals the first-touch campaign.'
+    : `For ${(attributionAgreement * 100).toFixed(1)}% of registrations the registration campaign equals the first-touch campaign; ${regList.length - agree} registered people are counted under their registration campaign at every stage.`}`);
   if (outside > 0) notes.push(`${outside} verified visitor(s) were admitted only on dates outside the Event sheet's days (${evStartDate} to ${evEndDate}); they are counted as visitors but not in any event day.`);
   notes.push('Reach / impressions / clicks / sessions are anonymous event counts — summing them does not give unique people.');
 
@@ -307,6 +350,7 @@ export function snapshot(ds: Dataset, asOf: string, assumptions: Partial<Assumpt
       identified: peopleExt.length, identifiedAllTypes: peopleAll.length, registered: regByPerson.size,
       confirmed: sc.confirmed || 0, cancelled: sc.cancelled || 0, waitlisted: sc.waitlisted || 0, interested: sc.interested || 0,
       visitors, registeredVisitors, walkinVisitors: walkins, unattributedVisitors: unattributed,
+      reachedGate: scannedExt.size, identifiedAttributed: peopleExt.filter(p => campaignOf(String(p.person_id))).length,
       admissionEvents: verified.length, nonExternalAdmittedPeople: nonExt.size,
       deniedEvents: chk.filter(x => x.result === 'denied').length, pendingEvents: chk.filter(x => x.result === 'pending').length,
       visitorsByDay, visitorsMultiDay: multiDay, visitorsOutsideEventDays: outside,
@@ -320,6 +364,6 @@ export function snapshot(ds: Dataset, asOf: string, assumptions: Partial<Assumpt
       confirmedShowRate: phase === 'pre-event' ? null : div(confirmedVisitors, sc.confirmed || 0),
       cpl: cost(spend, peopleExt.length), cpr: cost(spend, regByPerson.size), cpv: phase === 'pre-event' ? null : cost(spend, visitors),
     },
-    campaigns, series, projection, notes,
+    campaigns, blended, series, projection, notes,
   };
 }

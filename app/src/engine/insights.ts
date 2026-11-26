@@ -1,6 +1,6 @@
 import { cutoffMs, daysBetween, eventDays, istDate, ts, type Dataset, type Row } from './data';
 import { elasticityFor, withDefaults, type Assumptions } from './config';
-import { personTypes, snapshot, statusAsOf, type CampaignMetrics, type Snapshot } from './metrics';
+import { attributionAsOf, personTypes, registrationsAsOf, snapshot, statusAsOf, type CampaignMetrics, type Snapshot } from './metrics';
 import { EVENT_TYPES } from './schema';
 
 // Every "why" sentence in this file is either (a) computed from the active dataset as of the snapshot date, or
@@ -29,10 +29,7 @@ export function showUpByStatus(ds: Dataset, asOf: string): { measurable: boolean
   const measurable = visitors.size > 0;
   const st = statusAsOf(ds, asOf);
   const byStatus: Record<string, StatusOutcome> = {};
-  const seen = new Set<string>();
-  for (const r of ds.tables.registrations) {
-    if (!(ts(r.registered_at) <= c) || !ext(r.person_id) || seen.has(String(r.person_id))) continue;
-    seen.add(String(r.person_id));
+  for (const r of registrationsAsOf(ds, asOf).values()) {
     const s = st.get(r.registration_id)?.status ?? 'interested';
     const o = (byStatus[s] ??= { status: s, registrations: 0, attended: 0, showRate: null });
     o.registrations++;
@@ -96,8 +93,12 @@ export function leaks(ds: Dataset, asOf: string, assumptions?: Partial<Assumptio
   const ext = (p: any) => types.get(String(p)) === 'external';
   const people = new Map(ds.tables.people.map(p => [String(p.person_id), p]));
   const camp = new Map(ds.tables.campaigns.map(x => [x.campaign_id, x.campaign_name]));
-  const regs = ds.tables.registrations.filter(r => ts(r.registered_at) <= c && ext(r.person_id));
-  const regPeople = new Set(regs.map(r => String(r.person_id)));
+  const regByPerson = registrationsAsOf(ds, asOf);
+  const regs = [...regByPerson.values()];
+  const regPeople = new Set(regByPerson.keys());
+  // same one-campaign-per-person attribution as the funnel
+  const attr = attributionAsOf(ds, asOf, regByPerson);
+  const cidOf = (pid: unknown) => attr.get(String(pid)) ?? null;
   const inter = ds.tables.interactions.filter(i => ts(i.occurred_at) <= c);
   const st = statusAsOf(ds, asOf);
   const days = eventDays(ds.event);
@@ -125,7 +126,7 @@ export function leaks(ds: Dataset, asOf: string, assumptions?: Partial<Assumptio
   out.push(mk('form_abandon', 'Started registration, never finished', 'Identified → Registered',
     'These people started the form after giving us an identity, so they can be contacted directly; anonymous form starts cannot.', 'structural',
     'Send a one-tap resume link (WhatsApp/SMS) within 24h; review form length.',
-    [...starters.values()].map(i => ({ pid: String(i.person_id), cid: i.campaign_id, detail: `form started ${istDate(i.occurred_at)}` }))));
+    [...starters.values()].map(i => ({ pid: String(i.person_id), cid: cidOf(i.person_id), detail: `form started ${istDate(i.occurred_at)}` }))));
 
   // 2-4. Registration status leaks
   const wl: any[] = [], stale: any[] = [], canc: any[] = [];
@@ -133,9 +134,9 @@ export function leaks(ds: Dataset, asOf: string, assumptions?: Partial<Assumptio
     const h = st.get(r.registration_id); const s = h?.status ?? 'interested';
     const since = h ? istDate(h.effective_at) : istDate(r.registered_at);
     const d = daysBetween(since, asOf);
-    if (s === 'waitlisted') wl.push({ pid: String(r.person_id), cid: r.campaign_id, detail: `waitlisted since ${since} (${d}d)` });
-    if (s === 'interested' && d >= A.staleUnconfirmedDays) stale.push({ pid: String(r.person_id), cid: r.campaign_id, detail: `unconfirmed for ${d}d` });
-    if (s === 'cancelled') canc.push({ pid: String(r.person_id), cid: r.campaign_id, detail: `cancelled ${since}` });
+    if (s === 'waitlisted') wl.push({ pid: String(r.person_id), cid: cidOf(r.person_id), detail: `waitlisted since ${since} (${d}d)` });
+    if (s === 'interested' && d >= A.staleUnconfirmedDays) stale.push({ pid: String(r.person_id), cid: cidOf(r.person_id), detail: `unconfirmed for ${d}d` });
+    if (s === 'cancelled') canc.push({ pid: String(r.person_id), cid: cidOf(r.person_id), detail: `cancelled ${since}` });
   }
   const w = statusEvidence('waitlisted');
   out.push(mk('waitlist_stuck', 'Stuck on waitlist', 'Registered → Confirmed',
@@ -158,7 +159,7 @@ export function leaks(ds: Dataset, asOf: string, assumptions?: Partial<Assumptio
   out.push(mk('gate_failure', 'Turned up but not admitted (denied / pending / unverified scan)', 'Arrived → Admitted',
     'A scan record means the person was at the gate. Losing them there is an operations failure, not a marketing one.', 'structural',
     'Staff a manual-verification desk; pre-verify IDs on WhatsApp the day before.',
-    [...gate.values()].map(x => ({ pid: String(x.person_id), cid: x.campaign_id || null, detail: `${x.result}/${x.verification} at ${String(x.occurred_at).slice(0, 16)}` }))));
+    [...gate.values()].map(x => ({ pid: String(x.person_id), cid: cidOf(x.person_id), detail: `${x.result}/${x.verification} at ${String(x.occurred_at).slice(0, 16)}` }))));
 
   // 6. Until the last event day ends: confirmed registrants not yet admitted, with no intent signal (no-show risk).
   //    Which signals count as "intent" is measured from check-ins to date when possible; otherwise it is a stated hypothesis.
@@ -186,7 +187,7 @@ export function leaks(ds: Dataset, asOf: string, assumptions?: Partial<Assumptio
     const intentSet = new Set(intentTypes);
     const intent = new Set(inter.filter(i => intentSet.has(String(i.event_type))).map(i => String(i.person_id)));
     const rows = regs.filter(r => (st.get(r.registration_id)?.status ?? 'interested') === 'confirmed' && !intent.has(String(r.person_id)) && !admitted.has(String(r.person_id)))
-      .map(r => ({ pid: String(r.person_id), cid: r.campaign_id, detail: `confirmed, not yet admitted, none of: ${intentTypes.map(signalLabel).join(' / ')}` }));
+      .map(r => ({ pid: String(r.person_id), cid: cidOf(r.person_id), detail: `confirmed, not yet admitted, none of: ${intentTypes.map(signalLabel).join(' / ')}` }));
     out.push(mk('no_intent_confirmed', 'Confirmed but no intent signal (no-show risk)', 'Confirmed → Attended', why, evidence,
       'Target these with squad/plan-your-day content and reminders from their acquirer, not generic email.', rows));
   }
@@ -202,14 +203,39 @@ export function diagnose(s: Snapshot, assumptions?: Partial<Assumptions>): { fla
   const T0 = A.thresholds;
   const flags: Flag[] = [];
   const post = s.phase !== 'pre-event';
-  const blended = post ? s.totals.cpv : s.totals.cpr;
+  // benchmark = campaigns with spend > 0 only (a campaign without spend has no cost to compare)
+  const blended = post ? s.blended.cpv : s.blended.cpr;
   const metricName = post ? 'cost per verified visitor' : 'cost per registration';
+  /** show-up / conversion / momentum problems — the non-cost evidence */
+  const nonCostIssues = (c: CampaignMetrics): string[] => {
+    const issues: string[] = [];
+    if (post && c.showRate != null && c.showRate < T0.minShowRate) issues.push(`show-up only ${pct(c.showRate)}`);
+    if (c.regRate != null && c.regRate < T0.minRegRate) issues.push(`identified→registered ${pct(c.regRate)} < ${pct(T0.minRegRate)}`);
+    if (c.momentum != null && c.momentum <= T0.momentumDrop && !post) issues.push(`registrations down ${pct(-c.momentum)} window-on-window`);
+    return issues;
+  };
+  const sentence = (x: string) => x[0].toUpperCase() + x.slice(1) + '.';
   const val = (c: CampaignMetrics) => (post ? c.cpv : c.cpr);
 
   const recs: Recommendation[] = s.campaigns.map(c => {
     const v = val(c); const reasons: string[] = []; let decision: Recommendation['decision'] = 'KEEP';
+    const rec = () => ({ campaign_id: c.campaign_id, campaign_name: c.campaign_name, decision, reasons, metricUsed: metricName, value: v, benchmark: blended });
+    if (c.spend <= 0 && c.registered === 0) { reasons.push('No spend and no registrations yet.'); return rec(); }
+
+    if (c.spend <= 0) {
+      // No cost → cost rules cannot apply. Decide on show-up / conversion only; SCALE here means effort, not budget.
+      reasons.push('No spend recorded: cost per outcome is not available, so the cost rules do not apply; decided on show-up and conversion only.');
+      const issues = nonCostIssues(c);
+      if (issues.length) { decision = 'FIX'; reasons.push(...issues.map(sentence)); }
+      else if (post && c.showRate != null && c.showRate >= T0.goodShowRate && c.regRate != null && c.regRate >= T0.minRegRate) {
+        decision = 'SCALE';
+        reasons.push(`Show-up ${pct(c.showRate)} ≥ ${pct(T0.goodShowRate)} and identified→registered ${pct(c.regRate)} ≥ ${pct(T0.minRegRate)}.`,
+          'Scale the effort (people, partners); there is no cost-to-outcome evidence yet to justify a budget.');
+      } else reasons.push(post ? `Show-up ${pct(c.showRate)}, identified→registered ${pct(c.regRate)}: within normal range.` : `Identified→registered ${pct(c.regRate)}; show-up is not observable before the event.`);
+      return rec();
+    }
+
     const ratio = v != null && blended ? v / blended : null;
-    if (c.spend <= 0 && c.registered === 0) return { campaign_id: c.campaign_id, campaign_name: c.campaign_name, decision: 'KEEP', reasons: ['No spend and no registrations yet.'], metricUsed: metricName, value: v, benchmark: blended };
     if (ratio != null && ratio >= T0.stopCostRatio && (!post || (c.showRate ?? 1) < T0.minShowRate)) {
       decision = 'STOP'; reasons.push(`${metricName} ${inr(v)} is ${ratio.toFixed(1)}× the blended ${inr(blended)}.`);
       if (post) reasons.push(`Only ${pct(c.showRate)} of its registrants showed up (floor ${pct(T0.minShowRate)}).`);
@@ -217,22 +243,21 @@ export function diagnose(s: Snapshot, assumptions?: Partial<Assumptions>): { fla
       decision = 'SCALE'; reasons.push(`${metricName} ${inr(v)} is ${ratio.toFixed(2)}× blended — among the cheapest outcomes.`);
       if (post) reasons.push(`Show-up ${pct(c.showRate)} ≥ ${pct(T0.goodShowRate)}.`);
     } else {
-      const issues: string[] = [];
-      if (post && c.showRate != null && c.showRate < T0.minShowRate) issues.push(`show-up only ${pct(c.showRate)}`);
-      if (c.regRate != null && c.regRate < T0.minRegRate) issues.push(`identified→registered ${pct(c.regRate)} < ${pct(T0.minRegRate)}`);
-      if (c.momentum != null && c.momentum <= T0.momentumDrop && !post) issues.push(`registrations down ${pct(-c.momentum)} window-on-window`);
+      const issues = nonCostIssues(c);
       if (ratio != null && ratio > T0.fixCostRatio) issues.push(`${metricName} ${ratio.toFixed(1)}× blended`);
-      if (v == null && c.spend > 0) issues.push(`spend ${inr(c.spend)} with no ${post ? 'verified visitors' : 'registrations'} to show for it`);
-      if (issues.length) { decision = 'FIX'; reasons.push(...issues.map(x => x[0].toUpperCase() + x.slice(1) + '.')); }
-      else if (c.spend > 0) reasons.push(`Within normal range (${metricName} ${inr(v)}, ${ratio?.toFixed(2) ?? 'n/a'}× blended).`);
+      if (v == null) issues.push(`spend ${inr(c.spend)} with no ${post ? 'verified visitors' : 'registrations'} to show for it`);
+      if (issues.length) { decision = 'FIX'; reasons.push(...issues.map(sentence)); }
+      else reasons.push(`Within normal range (${metricName} ${inr(v)}, ${ratio?.toFixed(2) ?? 'n/a'}× blended).`);
     }
-    if (c.spend <= 0) reasons.push(`No spend recorded, so cost per outcome is undefined and cost rules (SCALE/STOP) cannot apply; ${c.registered} registration(s).`);
-    return { campaign_id: c.campaign_id, campaign_name: c.campaign_name, decision, reasons, metricUsed: metricName, value: v, benchmark: blended };
+    return rec();
   });
 
   for (const c of s.campaigns) {
+    if (c.spend <= 0)
+      flags.push({ campaign_id: c.campaign_id, campaign_name: c.campaign_name, severity: 'info', kind: 'no spend recorded', message: `${c.campaign_name}: no spend recorded — cost metrics are not available.`,
+        evidence: `Net spend to date ${inr(c.spend)}; ${c.registered} registration(s), ${c.visitors} verified visitor(s). Excluded from the blended cost benchmark.` });
     if (post && c.showRate != null && c.showRate < T0.minShowRate)
-      flags.push({ campaign_id: c.campaign_id, campaign_name: c.campaign_name, severity: 'high', kind: 'show-up bottleneck', message: `${c.campaign_name}: ${pct(1 - c.showRate)} of its registrants never came.`, evidence: `${c.visitors}/${c.registered} registrants attended (${pct(c.showRate)}).` });
+      flags.push({ campaign_id: c.campaign_id, campaign_name: c.campaign_name, severity: 'high', kind: 'show-up bottleneck', message: `${c.campaign_name}: ${pct(1 - c.showRate)} of its registrants never came.`, evidence: `${c.registeredVisitors}/${c.registered} registrants attended (${pct(c.showRate)}).` });
     if (c.regRate != null && c.regRate < T0.minRegRate && c.identified >= T0.minIdentifiedForFlag)
       flags.push({ campaign_id: c.campaign_id, campaign_name: c.campaign_name, severity: 'medium', kind: 'conversion bottleneck', message: `${c.campaign_name}: identified people are not registering.`, evidence: `${c.registered}/${c.identified} identified → registered (${pct(c.regRate)}).` });
     if (!post && c.momentum != null && c.momentum <= T0.momentumDrop && c.regsPrev7 >= T0.minPrevRegsForMomentumFlag)
@@ -243,7 +268,9 @@ export function diagnose(s: Snapshot, assumptions?: Partial<Assumptions>): { fla
   }
   // budget pacing
   const ev0 = s.series[0]?.date; const evStart = s.eventDays[0] ?? istDate(s.event.event_starts_at);
-  if (s.totals.budget && ev0) {
+  if (s.totals.budget === 0 && s.totals.spend > 0)
+    flags.push({ campaign_id: null, campaign_name: 'All campaigns', severity: 'high', kind: 'budget pacing', message: 'Spend recorded against a zero approved budget.', evidence: `${inr(s.totals.spend)} spent; the target version in force approves ${inr(0)}.` });
+  if (s.totals.budget != null && s.totals.budget > 0 && ev0) {
     const elapsed = Math.min(1, daysBetween(ev0, s.asOf) / Math.max(1, daysBetween(ev0, evStart)));
     const used = s.totals.spend / s.totals.budget;
     if (used - elapsed > T0.budgetOverPacePP) flags.push({ campaign_id: null, campaign_name: 'All campaigns', severity: 'medium', kind: 'budget pacing', message: 'Spend is running ahead of the calendar.', evidence: `${pct(used)} of budget used with ${pct(elapsed)} of the campaign window elapsed.` });

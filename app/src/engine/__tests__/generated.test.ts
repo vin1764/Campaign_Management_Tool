@@ -48,9 +48,11 @@ describe('generated 2026 dataset: TS engine == independent Python reference', ()
       for (const [cid, pc] of Object.entries<any>(e.per_campaign)) {
         const c = s.campaigns.find(x => x.campaign_id === cid);
         check(asOf, `${cid} identified`, pc.identified, c?.identified);
-        check(asOf, `${cid} identified→registered (cohort)`, pc.identified_registered, c?.identifiedRegistered);
         check(asOf, `${cid} registered`, pc.registered, c?.registered);
+        check(asOf, `${cid} confirmed`, pc.confirmed, c?.confirmed);
+        check(asOf, `${cid} reached gate`, pc.reached_gate, c?.reachedGate);
         check(asOf, `${cid} visitors`, pc.visitors, c?.visitors);
+        check(asOf, `${cid} registered visitors`, pc.registered_visitors, c?.registeredVisitors);
         check(asOf, `${cid} spend`, pc.spend, c?.spend);
         check(asOf, `${cid} cost per visitor`, pc.cost_per_visitor, c?.cpv ?? null);
       }
@@ -95,23 +97,53 @@ describe('generated 2026 dataset: nothing from 2025 leaks into the analysis', ()
     expect(r.explanation.join(' ')).toMatch(/\[radio, default\]/);
   });
 
-  it('zero-spend campaign: cost metrics are null, not ₹0, and it is not called SCALE on cost', () => {
+  describe('zero-spend campaign (K-106)', () => {
     const s = snapshot(ds, END);
     const z = s.campaigns.find(c => c.campaign_id === 'K-106')!;
-    expect(z.spend).toBe(0);
-    expect([z.cpl, z.cpr, z.cpv]).toEqual([null, null, null]);
-    const rec = diagnose(s).recommendations.find(r => r.campaign_id === 'K-106')!;
-    expect(rec.decision).not.toBe('SCALE');
-    expect(rec.reasons.join(' ')).toMatch(/No spend recorded/);
+    it('every cost metric is null ("not available"), never 0', () => {
+      expect(z.spend).toBe(0);
+      expect([z.cpl, z.cpr, z.cpv]).toEqual([null, null, null]);
+    });
+    it('gets a "no spend recorded" info flag', () => {
+      const f = diagnose(s).flags.filter(x => x.campaign_id === 'K-106' && x.kind === 'no spend recorded');
+      expect(f).toHaveLength(1);
+      expect(f[0].severity).toBe('info');
+    });
+    it('is taken out of the blended cost benchmark denominator, but not out of non-cost totals', () => {
+      expect(s.blended.campaignsExcluded).toEqual(['K-106']);
+      expect(s.blended.cpv).toBeCloseTo(s.totals.spend / (s.totals.visitors - z.visitors), 9);
+      expect(s.blended.cpr).toBeCloseTo(s.totals.spend / (s.totals.registered - z.registered), 9);
+      expect(s.blended.cpv).not.toBeCloseTo(s.totals.cpv!, 6); // the headline cost per visitor keeps every visitor
+      expect(s.totals.visitors).toBe(expected.as_of[END].visitors); // K-106 visitors still count in the funnel totals
+    });
+    it('decision uses show-up / conversion only — the cost rule can never produce SCALE for it', () => {
+      const T = s.assumptions.thresholds;
+      const rec = diagnose(s).recommendations.find(r => r.campaign_id === 'K-106')!;
+      expect(rec.value).toBeNull();
+      expect(rec.reasons[0]).toMatch(/No spend recorded: cost per outcome is not available, so the cost rules do not apply/);
+      expect(rec.reasons.join(' ')).not.toMatch(/× blended|cheapest/);
+      const nonCostOk = z.showRate! >= T.goodShowRate && z.regRate! >= T.minRegRate;
+      const nonCostBad = z.showRate! < T.minShowRate || z.regRate! < T.minRegRate;
+      expect(rec.decision).toBe(nonCostBad ? 'FIX' : nonCostOk ? 'SCALE' : 'KEEP');
+      // even with cost thresholds that would make anything "cheap", a no-spend campaign is not SCALEd on cost
+      const loose = { ...s.assumptions, thresholds: { ...T, scaleCostRatio: 1e9, goodShowRate: 2, minShowRate: 0, minRegRate: 0 } };
+      expect(diagnose(s, loose).recommendations.find(r => r.campaign_id === 'K-106')!.decision).toBe('KEEP');
+      // ...but strong show-up and conversion can SCALE it, as effort rather than budget
+      const easy = { ...s.assumptions, thresholds: { ...T, goodShowRate: 0, minShowRate: 0, minRegRate: 0 } };
+      const r2 = diagnose(s, easy).recommendations.find(r => r.campaign_id === 'K-106')!;
+      expect(r2.decision).toBe('SCALE');
+      expect(r2.reasons.join(' ')).toMatch(/Scale the effort/);
+    });
   });
 
-  it('re-attributed registrations never push a campaign conversion rate above 100%', () => {
+  it('one campaign per person: re-attributed registrants count under their registration campaign at every stage', () => {
     const s = snapshot(ds, END);
-    const k = s.campaigns.find(c => c.campaign_id === 'K-104')!;
-    expect(k.registered).toBeGreaterThan(k.identified); // the trap the generator planted
+    expect(s.attributionAgreement).toBeLessThan(1); // the generator planted re-attributed registrations
     for (const c of s.campaigns) expect(c.regRate ?? 0).toBeLessThanOrEqual(1);
-    expect(s.attributionAgreement).toBeLessThan(1);
-    expect(s.notes.join(' ')).toMatch(/matches the person's first-touch campaign for \d+\.\d% of registrations/);
+    expect(s.notes.join(' ')).toMatch(/registration campaign equals the first-touch campaign; \d+ registered people are counted under their registration campaign/);
+    // identified-but-unregistered people admitted at the gate are attributed through first touch, not left unattributed
+    expect(s.campaigns.reduce((a, c) => a + c.visitors - c.registeredVisitors, 0)).toBeGreaterThan(0);
+    expect(s.totals.unattributedVisitors).toBe(s.totals.walkinVisitors);
   });
 
   it('leak explanations are computed from this data', () => {
