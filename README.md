@@ -5,10 +5,42 @@ Part 1 is the three-slide strategy. Part 2, this repo, is the working product: a
 
 <!-- PART 1: one-paragraph summary of the strategy (city choice, target, the five bets) goes here. -->
 
-**Live app:** _add your Vercel URL here after deploying (see [docs/DEPLOY.md](docs/DEPLOY.md))_
+**Live app:** https://campaignmanagementtool.vercel.app (deploy your own: [docs/DEPLOY.md](docs/DEPLOY.md))
 **Demo script:** [docs/DEMO.md](docs/DEMO.md) · **Decisions log:** [docs/DECISIONS.md](docs/DECISIONS.md) · **Screenshots:** [docs/screenshots/](docs/screenshots/)
 
 ---
+
+## How to evaluate
+
+The same guide is in the app: top bar → **How to test this**.
+
+**What you can change**
+
+| What | How |
+|---|---|
+| Upload a file | Top bar → **Upload .xlsx**: any workbook in the attendee format. The validator names the sheet and column of every problem and says how to fix it. |
+| Download, edit in Excel, re-upload | Top bar → **Download data (.xlsx)**: the active dataset with your data edits applied, in the upload format. Change anything, then upload it. |
+| Edit the data here, with undo | **Manage → Data edits**: registration status, add/remove a check-in, daily spend, targets (incl. budget), campaign fields. Every edit is logged and can be undone; **Reset all edits** goes back to the source. |
+| Change the assumptions | **Settings**: show-up and walk-in assumptions, venue capacity, decision thresholds, elasticity, persona mapping. Every screen and the copilot recompute. |
+| Replay history | Top bar → **As of** (or Pre-event / Latest). Nothing after that date is used. |
+| Start over | Top bar → **Reset to original** (asks first; with shared saving it resets the workspace for everyone using the link). |
+
+**Four checks to try** (no numbers are written here: they come from whatever data is loaded)
+
+1. **A data edit moves every screen.** Note verified visitors on Overview. In Manage → Data edits, remove one admitted check-in: Overview, Channels (that campaign's show-up) and the copilot's answer change together; Undo restores them.
+2. **The decision follows the rules.** On Channels, open a campaign's "Why". In Settings, lower the STOP cost ratio and save: decisions change on Channels and Diagnose; Reset to defaults restores them.
+3. **Replay to before the event.** Click Pre-event: visitors become a projection marked as an assumption, stages after Confirmed say "not yet", and the bottleneck ranks only the pre-event steps.
+4. **Ask the copilot, then check it.** Ask "Which campaign has the worst show-up problem, and what should we do?" and open "show working": every number is in a tool result (grounded ✓). Ask something the data cannot answer (a ticket price): it says so.
+
+## Status: what was verified, and how
+
+| Area | Verified live (deployed site) | Verified offline only |
+|---|---|---|
+| Dashboard, data edits, upload, download, replay, settings | Built and deployed on Vercel; browser-checked locally against the production build (123 checks, both datasets plus an odd file) | — |
+| Shared saving (Supabase) | Pill shows "Saved" on the live site (checked by hand) | Fallback (network error, 5xx, timeout, malformed row), two-tab merge, refetch, shared reset: real supabase-js client against a fake PostgREST (this build environment cannot reach supabase.co) |
+| Copilot | 30-question eval through the deployed `/api/chat`: 7/29 → 23/30 → **29/30** ([docs/eval-report.md](docs/eval-report.md)), plus a 3-question smoke test after the last changes | Rate limit, cache, pre-fetch router (2.00 → 1.07 calls per question with a scripted model), quota-used-up message, error paths: mocked |
+
+**Model and quota.** Default model `gemini-3.5-flash-lite` (fallbacks `gemini-3.8-flash`, `gemini-3.6-flash`). The Flash models allow only 20 free requests a day each, which the live eval exhausted; flash-lite answered every eval case. The panel limits each browser to 6 questions per 10 minutes, reuses cached answers for repeated questions, and pre-fetches the obvious tools so most questions need one model call. If the day's free quota runs out, it says so and points to the dashboard. On a paid key, set `GEMINI_MODEL=gemini-3.8-flash`.
 
 ## Who it is for and which screen does what
 
@@ -96,12 +128,13 @@ The browser check runs every screen on both datasets (see Testing).
   - `get_schema` (includes what the data does **not** contain, generated from the real columns);
   - `list_tasks`, `list_bets`;
   - `propose_task`, which **creates nothing**.
-- **Loop:** browser → `/api/chat` (history + tool results) → Gemini returns text or function calls → the browser runs them → repeat, capped at 6 rounds. Thought signatures are passed back unchanged.
+- **Loop:** browser → `/api/chat` (history + tool results) → Gemini returns text or function calls → the browser runs them → repeat, capped at 4 model calls (the last answers with tools off). Before the first call the app pre-fetches the tools the question obviously needs, so most questions take one call. Thought signatures are passed back unchanged.
 - **Grounding check (client side):** every number in an answer is matched against that turn's tool results, tolerating rounding, %, ₹, lakh/crore and ×. The answer shows **grounded ✓** or "n numbers not found", and **show working** expands the exact tool calls and results.
 - **Execution with confirmation:** `propose_task` shows an editable card. Only **Yes** creates the task, as `created_by: ai`, and the activity log records who confirmed it. Seeded example tasks are `created_by: seed` and labelled Sample.
 - **Follow-ups** use the conversation history, which is kept per dataset in the workspace. **Starter questions** are generated from the current diagnosis.
 - **No key, no answers:** without `GEMINI_API_KEY` the panel says "Copilot not configured", with setup steps. It never shows canned replies.
 - **Overload handling:** when Google returns 503 "high demand", 429, other 5xx errors or a timeout, the server retries up to 3 times per model with exponential backoff and jitter (≈1 s, 2 s, 4 s), inside a 25 s budget (the function is capped at 60 s; Vercel Hobby allows 300 s). It then falls back to `GEMINI_FALLBACK_MODELS` (default `gemini-3.8-flash,gemini-3.6-flash`, both labelled Stable by Google). A 429 "quota exceeded" moves to the next model at once. A 400 is never retried. The panel shows "The AI model is busy — retrying…" while it retries once more, then a friendly message with **Retry**, never raw JSON (that goes under "show working"). Each answer shows which model replied.
+- **Quota protection:** 6 questions per 10 minutes per browser ("To save the free AI quota for everyone, wait N s"), an answer cache for identical questions on identical data (marked "(cached answer)", cleared when the data changes), and a plain "today's free AI quota is used up" message pointing to the dashboard and [docs/DEMO.md](docs/DEMO.md).
 - **Evaluation:** [docs/copilot-evals.json](docs/copilot-evals.json) holds 30 questions: lookups, calculations, comparisons, diagnosis, recommendations, after-edit, follow-ups, cannot-answer and execution. Expected numbers are **not stored**: each names a tool and path, and the engine computes the value at run time. `cd app && npm run eval` runs them against the live model and writes `docs/eval-report.md`.
 
 ## Testing
@@ -130,7 +163,7 @@ The browser check runs every screen on both datasets (see Testing).
 | `copilot/__tests__/quota.test.ts` | 8 | per-browser limit, answer cache (follow-ups keyed by context; errors and proposals never cached; cleared on data change), pre-fetch router (1 model call), calls per question before → after, "quota used up" message |
 | `copilot/__tests__/evals.test.ts` | 8 | eval set validity; every expectation resolves on both datasets; scoring |
 
-**Browser check** (`app/scripts/browser-check.mjs`, Playwright + Chromium, against the production build): **121 checks** across every screen on the original **and** the uploaded 2026 dataset, plus the full demo workflow with a test-only scripted model. All pass. Screenshots are in `docs/screenshots/`.
+**Browser check** (`app/scripts/browser-check.mjs`, Playwright + Chromium, against the production build): **123 checks** across every screen on the original **and** the uploaded 2026 dataset, plus the full demo workflow with a test-only scripted model. All pass. Screenshots are in `docs/screenshots/`.
 
 Other gates at every checkpoint: `tsc` (app, tests, api, evals), `oxlint`, `npm run build`, and a secret scan before every commit.
 
@@ -173,8 +206,8 @@ To rebuild the verification fixtures (Python 3 with `pandas` and `openpyxl`), se
 - **Fallback when Supabase is down.** If Supabase is unreachable, paused, slower than 5 s, returns an error or a malformed row, the app loads this browser's copy and the pill says "Offline (this browser only) — shared save unavailable". A malformed remote row is never overwritten. Every change is also written to this browser at once.
 - **Uploads are per browser.** An uploaded dataset lives in that browser's IndexedDB. Another browser sees the original dataset; the upload's workspace (tasks, edits) is saved and comes back if the same file is uploaded again.
 - **Open demo access.** With Supabase, the demo RLS policy lets anyone with the anon key read and write the workspace. Real use needs Supabase Auth.
-- **Live copilot not yet evaluated.** It has not been run against the real model in this environment (no key). `npm run eval` produces the report. Model wording varies; the grounding badge and "show working" make each answer checkable.
-- **Free-tier limits and overload.** The Gemini free tier has rate limits, and Google sometimes returns "high demand" (503). Retries and fallback models absorb short spikes; a longer outage shows the friendly busy message with Retry, never a fake answer. Switching to a fallback model in the middle of a tool-calling turn has not been tested against the live API.
+- **Copilot evaluated live once.** The 30-question eval ran through the deployed app (29/30 after fixes). The later quota changes (pre-fetch router, 4-call cap, cache) were tested with scripted models and a 3-question live smoke test only, to save the free quota. Model wording varies; the grounding badge and "show working" make each answer checkable.
+- **Free-tier limits and overload.** The free Gemini tier allows few requests per day per model (20 for the Flash models). The per-browser limit, cache and pre-fetch stretch it, and when it runs out the panel says so. Google sometimes returns "high demand" (503); retries and fallback models absorb short spikes. Switching to a fallback model in the middle of a tool-calling turn has not been tested against the live API.
 - **IST only.** Snapshots use end-of-day IST, per the Field guide. A file declaring another timezone imports with a warning.
 - **Bundle size.** The main bundle is about 230 kB gzip (recharts). The xlsx parser and Supabase client load only when used.
 

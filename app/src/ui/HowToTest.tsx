@@ -1,0 +1,35 @@
+// "How to test this": what a grader can change, and four checks to try. No numbers are written here on purpose —
+// every number comes from the active data, so the checks work on any dataset.
+
+export const HOW_TO_CHANGE: [string, string][] = [
+  ['Upload a file', 'Top bar → Upload .xlsx. Any workbook in the attendee format; the validator says what is wrong, by sheet and column, and how to fix it.'],
+  ['Download, edit in Excel, re-upload', 'Top bar → Download data (.xlsx) gives the active dataset with your data edits applied, in the upload format. Change anything, then Upload .xlsx.'],
+  ['Edit the data here (with undo)', 'Manage → Data edits: change a registration status, add or remove a check-in, change daily spend, a target or a campaign. Each edit is logged and can be undone; Reset all edits goes back to the source.'],
+  ['Change the assumptions', 'Settings: show-up and walk-in assumptions, venue capacity, decision thresholds, elasticity, persona mapping. Every screen and the copilot recompute.'],
+  ['Replay history', 'Top bar → As of: pick any date (or Pre-event / Latest). Nothing after that date is used.'],
+  ['Start over', 'Top bar → Reset to original: original data, no edits, Sample tasks. With shared saving on, this resets it for everyone using the link (it asks first).'],
+];
+
+export const SUGGESTED_CHECKS: [string, string][] = [
+  ['A data edit moves every screen', 'Note the verified visitors on Overview. In Manage → Data edits, remove one admitted check-in. Overview, Channels (that campaign\'s show-up) and the copilot\'s answer all change together; Undo restores them.'],
+  ['The decision follows the rules', 'Channels: open a campaign\'s "Why". In Settings, lower the STOP cost ratio and save: decisions change on Channels and Diagnose. Reset to defaults restores them.'],
+  ['Replay to before the event', 'Click Pre-event. Visitors become a projection marked as an assumption, stages after Confirmed say "not yet", and the bottleneck only ranks the pre-event steps.'],
+  ['Ask the copilot, then check it', 'Ask "Which campaign has the worst show-up problem, and what should we do?". Open "show working": every number in the answer is in a tool result (the grounded ✓ badge). Ask something the data cannot answer, e.g. a ticket price: it says so.'],
+];
+
+export function HowToTest({ onClose }: { onClose: () => void }) {
+  return (
+    <div className="overlay" role="dialog" aria-modal="true" aria-label="How to test this" onClick={onClose}>
+      <div className="dialog howto" data-testid="howto" onClick={e => e.stopPropagation()}>
+        <header><h3>How to test this</h3><span className="spacer" /><button className="btn small" onClick={onClose} data-testid="howto-close">Close</button></header>
+        <div className="content">
+          <h4>What you can change</h4>
+          <dl>{HOW_TO_CHANGE.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+          <h4>Four checks to try</h4>
+          <ol>{SUGGESTED_CHECKS.map(([k, v]) => <li key={k}><b>{k}.</b> {v}</li>)}</ol>
+          <p className="hint">The copilot uses a free AI quota shared by everyone: at most 6 questions per 10 minutes per browser, repeated questions are answered from a cache, and if the day's quota runs out the panel says so. Every number it gives is also on the dashboard screens.</p>
+        </div>
+      </div>
+    </div>
+  );
+}

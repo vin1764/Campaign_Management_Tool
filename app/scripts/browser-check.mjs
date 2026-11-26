@@ -425,6 +425,34 @@ check('limit: over 6 questions in 10 minutes → "To save the free AI quota for 
 await page.evaluate(() => localStorage.removeItem('growth-center:copilot-asks'));
 await page.fill('[data-testid="copilot-input"]', '');
 
+// ---- grader help + layout
+await page.click('[data-testid="howto-open"]');
+await page.waitForSelector('[data-testid="howto"]');
+const howto = await text('[data-testid="howto"]');
+check('How to test this: lists what can be changed and four checks, with no numbers in the checks',
+  ['Upload', 'Download data', 'Data edits', 'Settings', 'As of', 'Reset to original'].every(k => howto.includes(k)) && (await page.locator('[data-testid="howto"] ol li').count()) === 4
+  && !/\d/.test(await page.locator('[data-testid="howto"] ol').innerText()));
+await shot('16-how-to-test.png');
+await page.click('[data-testid="howto-close"]');
+const layoutBad = [];
+for (const [w, withCopilot] of [[1280, false], [1366, true]]) {
+  await page.setViewportSize({ width: w, height: 800 });
+  if (withCopilot) await openCopilot();
+  for (const p of ['overview', 'channels', 'diagnose', 'manage/tasks', 'manage/campaigns', 'manage/edits', 'manage/bets', 'settings']) {
+    await page.evaluate(h => { location.hash = '/' + h; }, p);
+    await page.waitForTimeout(250);
+    const r = await page.evaluate(() => {
+      const doc = document.documentElement, main = document.querySelector('main'), cop = document.querySelector('[data-testid="copilot"]');
+      const covered = cop && !cop.classList.contains('closed') && main.getBoundingClientRect().right > cop.getBoundingClientRect().left + 1;
+      return { pageScroll: doc.scrollWidth > doc.clientWidth + 1, mainScroll: main.scrollWidth > main.clientWidth + 1, covered };
+    });
+    if (r.pageScroll || r.mainScroll || r.covered) layoutBad.push(`${w}/${p}:${JSON.stringify(r)}`);
+  }
+}
+check('layout: no horizontal page scroll at 1280 px; tables scroll inside their cards; the copilot does not cover content at 1366 px', layoutBad.length === 0, layoutBad.slice(0, 3).join(' '));
+await shot('17-1366-with-copilot.png');
+await page.setViewportSize({ width: 1440, height: 900 });
+
 // ---- error boundaries: a view that cannot render shows the reason and a way out, never a white screen
 const errsBeforeCrash = errors.length;
 await page.evaluate(() => sessionStorage.setItem('growth-center:crash', 'channels'));

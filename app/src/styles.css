@@ -221,3 +221,16 @@ table[data-testid="tasks-table"] td:first-child { max-width: 420px; }
 /* error boundary */
 .panel.crash { border-color: var(--danger, #c0392b); }
 .panel.crash h3 { margin: 0 0 6px; }
+
+/* how to test */
+.btn.link { background: none; border-color: transparent; color: var(--accent, #1f5fa8); text-decoration: underline; padding-left: 4px; padding-right: 4px; }
+.dialog.howto { width: min(820px, 94vw); }
+.dialog.howto h4 { margin: 10px 0 6px; }
+.dialog.howto dl { margin: 0; display: grid; gap: 6px; }
+.dialog.howto dt { font-weight: 600; }
+.dialog.howto dd { margin: 0 0 0 0; color: var(--muted, #555); }
+.dialog.howto ol { padding-left: 20px; display: grid; gap: 6px; }
+
+/* responsive: wide tables scroll inside their card, never the page or the main area */
+.panel { overflow-x: auto; max-width: 100%; }
+main { overflow-x: hidden; }

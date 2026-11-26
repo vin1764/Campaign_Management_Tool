@@ -1,4 +1,5 @@
 import { resetMessage } from './messages';
+import { HowToTest } from './HowToTest';
 import { useRef, useState } from 'react';
 import { addDays } from '../engine/data';
 import type { Issue } from '../engine/validate';
@@ -11,6 +12,7 @@ export function TopBar({ st, actions, onCopilot, copilotOpen }: { st: AppState; 
   const [pending, setPending] = useState<PendingUpload | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [howto, setHowto] = useState(false);
   const { active, asOf, range, save } = st;
   const step = (n: number) => { const d = addDays(asOf, n); if (d >= range.min && d <= range.max) actions.setAsOf(d); };
   const evStart = st.s.eventDays[0];
@@ -61,6 +63,8 @@ export function TopBar({ st, actions, onCopilot, copilotOpen }: { st: AppState; 
       <span className={`pill ${save.state}`} title={save.error ? `Shared save unavailable: ${save.error}. Your changes are kept in this browser.` : (save.state === 'local' ? 'No Supabase keys configured: saved in this browser only.' : '')} data-testid="save-status">
         {save.state === 'saving' ? 'Saving…' : save.state === 'saved' ? 'Saved' : save.state === 'local' ? (save.label || 'Offline (this browser only)') : save.state === 'error' ? save.label : '…'}
       </span>
+      <button className="btn link" onClick={() => setHowto(true)} data-testid="howto-open">How to test this</button>
+      {howto && <HowToTest onClose={() => setHowto(false)} />}
       <button className="btn" onClick={onCopilot} aria-pressed={copilotOpen}>{copilotOpen ? 'Hide Copilot' : 'Copilot'}</button>
 
       {busy && <div className="overlay"><div className="dialog"><div className="content">{busy}</div></div></div>}
