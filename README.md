@@ -106,7 +106,7 @@ The browser check runs every screen on both datasets (see Testing).
 
 ## Testing
 
-`cd app && npm test` runs offline (no network, no keys): **235 tests**.
+`cd app && npm test` runs offline (no network, no keys): **237 tests**.
 
 | File | Tests | What |
 |---|---|---|
@@ -119,7 +119,7 @@ The browser check runs every screen on both datasets (see Testing).
 | `engine/__tests__/diagnosis.test.ts` | 13 | bottleneck ranked by recoverable visitors (formula, threshold, pre-event steps), leak people lists, insight → task drafts |
 | `engine/__tests__/qa-fixes.test.ts` | 10 | Sample tasks before the event with owners spread, workspace upgrade, untestable signals, Channels default order (both datasets) |
 | `engine/__tests__/settings-bets.test.ts` | 8 | assumption validation, bets KPIs on both datasets, suggestions |
-| `state/__tests__/manage.test.ts` | 18 | data edits flow into analytics, undo/reset, reload persistence, saving policy, API stub |
+| `state/__tests__/manage.test.ts` | 20 | data edits flow into analytics, undo/reset, reload persistence, saving policy, API stub, Supabase URL normalisation (request URL checked) |
 | `copilot/__tests__/copilot.test.ts` | 39 | every tool on both datasets and after an edit, scripted-model loop (confirmation, round cap, errors, follow-ups), grounding, server validation + mocked Gemini call, cost labels, Identified by deadline |
 | `copilot/__tests__/retry.test.ts` | 16 | mocked SDK: 503 → success, 429 → success, quota 429 → next model at once, primary exhausted → fallback, all fail → friendly busy, 400 not retried, 404 skips model, time budget; client busy retry + messages |
 | `copilot/__tests__/evals.test.ts` | 8 | eval set validity; every expectation resolves on both datasets; scoring |

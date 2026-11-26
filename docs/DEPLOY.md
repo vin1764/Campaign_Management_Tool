@@ -40,6 +40,7 @@ Without Supabase, everything saves in each browser (the status pill says "Offlin
 2. Open **SQL Editor**, then **New query**. Paste the whole content of [`supabase/schema.sql`](../supabase/schema.sql) and click **Run**. You should see "Success".
 3. Open **Project Settings, API** (or **Data API / API Keys**). Copy the **Project URL** and the **anon public** key.
 4. In Vercel, add them as `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (step 2.5), then **Redeploy**.
+   The URL should look like `https://<ref>.supabase.co`. The newer dashboard shows it as `https://<ref>.supabase.co/rest/v1/`. You can paste either form: the app trims spaces and strips a trailing `/` and a trailing `/rest/v1` before use. Without that, saving hit `…/rest/v1/rest/v1/growth_workspace` and failed with a 404.
 5. Open the app: the status pill should read **Saved** after a change.
 
 Note: the demo policy lets anyone with the anon key read and write the workspace (there is no login). That's fine for a demo; add Supabase Auth before real use. **Supabase saving has not been tested end to end yet**, so check step 5.

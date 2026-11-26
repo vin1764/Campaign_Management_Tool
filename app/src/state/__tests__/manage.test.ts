@@ -1,12 +1,12 @@
 // Step 1 acceptance: data edits are an overlay that flows into analytics, can be undone/reset, and survives a reload.
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildDataset, type Edit, type SourcePack } from '../../engine/data';
 import { snapshot } from '../../engine/metrics';
 import { addCheckinEdit, campaignEdit, deleteCheckinEdit, editDiff, endOfDayIST, spendEdit, statusEdit, targetEdit, undoEdit } from '../../engine/edits';
 import { addTask } from '../../engine/workspace';
 import { emptyDoc, ensureWorkspace, ORIGINAL_KEY, parseDoc, updateWorkspace } from '../appDoc';
-import { localStore, type KV } from '../storage';
+import { localStore, normalizeSupabaseUrl, pickStore, SUPABASE_TABLE, type KV } from '../storage';
 
 const src = JSON.parse(readFileSync(new URL('../../../public/data/source.json', import.meta.url), 'utf8')) as SourcePack;
 const pristine = JSON.stringify(src);
@@ -176,7 +176,6 @@ describe('api/chat stub', () => {
   });
 });
 
-import { vi } from 'vitest';
 import { makeSaver } from '../saver';
 import type { DocStore } from '../storage';
 
@@ -211,5 +210,31 @@ describe('saving policy (bug: a change made < 400 ms before a reload was lost)',
     vi.advanceTimersByTime(1000);
     expect(saved).toEqual(['2', '3']); // no double write
     vi.useRealTimers();
+  });
+});
+
+describe('Supabase URL from the dashboard (live bug: …/rest/v1/rest/v1/growth_workspace → 404)', () => {
+  it('normalizeSupabaseUrl trims spaces, trailing slashes and a trailing /rest/v1', () => {
+    const base = 'https://abcd1234.supabase.co';
+    for (const raw of [base, `${base}/`, `  ${base}  `, `${base}/rest/v1`, `${base}/rest/v1/`, ` ${base}/REST/V1// `, `${base}//rest/v1`])
+      expect(normalizeSupabaseUrl(raw)).toBe(base);
+    expect(normalizeSupabaseUrl(undefined)).toBe('');
+    expect(normalizeSupabaseUrl('   ')).toBe('');
+    expect(normalizeSupabaseUrl('https://db.example.com/supabase')).toBe('https://db.example.com/supabase'); // other paths are kept
+  });
+  it('pickStore with the dashboard URL requests /rest/v1/growth_workspace exactly once', async () => {
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', async (u: string | URL | Request) => {
+      urls.push(String(u instanceof Request ? u.url : u));
+      return new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } });
+    });
+    try {
+      const store = await pickStore({ VITE_SUPABASE_URL: ' https://abcd1234.supabase.co/rest/v1/ ', VITE_SUPABASE_ANON_KEY: 'anon-test-key' });
+      expect(store.kind).toBe('supabase');
+      expect(await store.load()).toBeNull();
+      expect(urls).toHaveLength(1);
+      expect(urls[0].startsWith(`https://abcd1234.supabase.co/rest/v1/${SUPABASE_TABLE}?`)).toBe(true);
+      expect(urls[0]).not.toContain('/rest/v1/rest/v1');
+    } finally { vi.unstubAllGlobals(); }
   });
 });

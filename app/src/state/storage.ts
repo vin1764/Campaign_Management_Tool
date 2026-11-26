@@ -50,9 +50,18 @@ export async function supabaseStore(url: string, anonKey: string, workspaceId: s
 
 export interface StoreEnv { VITE_SUPABASE_URL?: string; VITE_SUPABASE_ANON_KEY?: string; VITE_WORKSPACE_ID?: string }
 
+/** The project URL supabase-js expects (https://<ref>.supabase.co). Trims spaces and strips trailing "/" and a trailing
+ * "/rest/v1": the newer Supabase dashboard shows the API URL with that suffix, and passing it on produced
+ * …/rest/v1/rest/v1/growth_workspace → 404 on the live site. */
+export function normalizeSupabaseUrl(raw: string | undefined): string {
+  let url = (raw ?? '').trim();
+  for (let prev = ''; prev !== url;) { prev = url; url = url.replace(/\/+$/, '').replace(/\/rest\/v1$/i, ''); }
+  return url;
+}
+
 /** Supabase if both keys are present, otherwise localStorage. */
 export async function pickStore(env: StoreEnv): Promise<DocStore> {
-  const url = env.VITE_SUPABASE_URL?.trim(), key = env.VITE_SUPABASE_ANON_KEY?.trim();
+  const url = normalizeSupabaseUrl(env.VITE_SUPABASE_URL), key = env.VITE_SUPABASE_ANON_KEY?.trim();
   if (url && key) return supabaseStore(url, key, env.VITE_WORKSPACE_ID?.trim() || 'default');
   return localStore();
 }
