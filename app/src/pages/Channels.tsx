@@ -1,12 +1,14 @@
 // Channels — the campaign owner's job: "how is my channel doing, and what should change?"
 import { Fragment, useMemo, useState } from 'react';
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from 'recharts';
 import { diagnose, simulateReallocation, type Recommendation, type SimResult } from '../engine/insights';
 import type { CampaignMetrics } from '../engine/metrics';
 import { COST_LABELS, defaultCampaignOrder, outcomeShares, personaOfChannel, personaRollup } from '../engine/overview';
 import type { AppState } from '../state/useApp';
 import { fmt } from '../ui/format';
 import { Mark, Num } from '../ui/Num';
+import { Details, Verdict } from '../ui/Layout';
+import { channelsVerdict } from '../ui/verdicts';
 
 type Col = { key: string; label: string; get: (c: CampaignMetrics, r?: Recommendation) => number | string | null; title?: string };
 
@@ -27,18 +29,15 @@ export function Channels({ st }: { st: AppState }) {
   const [open, setOpen] = useState<string | null>(null);
   const post = s.phase !== 'pre-event';
   const personas = s.assumptions.personas;
+  const costOf = (c: CampaignMetrics) => (post ? c.cpv : c.cpr);
+  const outName = post ? 'Visitors' : 'Registrations';
 
   const cols: Col[] = [
     { key: 'name', label: 'Campaign', get: c => c.campaign_name },
-    { key: 'identified', label: 'Identified', get: c => c.identified },
-    { key: 'registered', label: 'Registered', get: c => c.registered },
-    { key: 'confirmed', label: 'Confirmed', get: c => c.funnel.confirmed },
-    { key: 'visitors', label: 'Visitors', get: c => c.visitors, title: 'verified visitors attributed to the campaign' },
+    { key: 'spend', label: 'Spend', get: c => c.spend },
+    { key: 'outcome', label: outName, get: c => (post ? c.visitors : c.registered), title: post ? 'verified visitors attributed to the campaign' : 'registrations attributed to the campaign' },
+    { key: 'cost', label: post ? 'Cost / visitor' : 'Cost / registration', get: c => costOf(c) },
     { key: 'show', label: 'Show-up', get: c => c.showRate, title: 'registered visitors ÷ registrations' },
-    { key: 'cpr', label: 'Cost / reg.', get: c => c.cpr },
-    { key: 'cpv', label: 'Cost / visitor', get: c => c.cpv },
-    { key: 'shares', label: `Spend share vs ${post ? 'visitor' : 'registration'} share`, get: c => (c.spendShare ?? 0) - ((post ? c.visitorShare : c.regShare) ?? 0) },
-    { key: 'momentum', label: 'Momentum', get: c => c.momentum, title: `registrations in the last ${s.assumptions.momentumWindowDays} days vs the ${s.assumptions.momentumWindowDays} days before` },
     { key: 'decision', label: 'Decision', get: (_c, r) => ['STOP', 'FIX', 'KEEP', 'SCALE'].indexOf(r?.decision ?? 'KEEP') },
   ];
   const rows = useMemo(() => {
@@ -63,18 +62,18 @@ export function Channels({ st }: { st: AppState }) {
           <button className={view === 'campaigns' ? 'on' : ''} onClick={() => setView('campaigns')} data-testid="view-campaigns">Campaigns</button>
           <button className={view === 'personas' ? 'on' : ''} onClick={() => setView('personas')} data-testid="view-personas">Personas</button>
         </div>
-        <p data-testid="channels-benchmark">Decisions compare each campaign's {d.recommendations[0]?.metricUsed ?? 'cost per outcome'} with the benchmark ({COST_LABELS.benchmark}){' '}
-          <Num v={post ? s.blended.cpv : s.blended.cpr} f="inr" note={COST_LABELS.explain} /> <span className="info" title={COST_LABELS.explain}>ⓘ</span>
-          {' '}— not the same as the Overview's cost per visitor ({COST_LABELS.overall}).
-          Thresholds are editable assumptions.{' '}
-          {sort.key === 'default' ? <span className="hint" data-testid="default-sort">Sorted by decision severity, then cost per outcome.</span>
-            : <button className="btn small" onClick={() => setSort({ key: 'default', dir: 1 })}>Default order</button>}</p>
       </div>
+      <Verdict text={channelsVerdict(s, d.recommendations)} asOf={s.asOf} phase={s.phase} />
+
+      <CostScatter st={st} rec={rec} />
 
       {view === 'campaigns' && (
         <div className="panel" data-testid="channels-table">
+          <header><h3>Campaigns</h3>
+            <span className="hint">{sort.key === 'default' ? <span data-testid="default-sort">Sorted by decision severity, then cost per outcome.</span>
+              : <button className="btn small" onClick={() => setSort({ key: 'default', dir: 1 })}>Default order</button>} Click a row for the reasons and the full funnel.</span></header>
           <table className="grid">
-            <thead><tr>{head(cols[0], '')}<th>Channel · owner · persona</th>{cols.slice(1).map(c => head(c))}</tr></thead>
+            <thead><tr>{head(cols[0], '')}{cols.slice(1).map(c => head(c))}</tr></thead>
             <tbody>
               {rows.map(c => {
                 const r = rec.get(c.campaign_id)!;
@@ -83,31 +82,35 @@ export function Channels({ st }: { st: AppState }) {
                 return (
                   <Fragment key={c.campaign_id}>
                     <tr onClick={() => setOpen(o => (o === c.campaign_id ? null : c.campaign_id))} style={{ cursor: 'pointer' }} data-testid={`row-${c.campaign_id}`}>
-                      <td><b>{c.campaign_name}</b><span className="sub">{c.campaign_id}</span></td>
-                      <td>{c.channel}<span className="sub">{c.owner_name} · <span className={persona === 'Unmapped' ? '' : ''} title="persona mapping is an assumption (Settings)">{persona}</span><Mark kind="assumption" note="persona mapping" /></span></td>
-                      <td className="r"><Num v={c.identified} /></td>
-                      <td className="r"><Num v={c.registered} /></td>
-                      <td className="r"><Num v={c.funnel.confirmed} /></td>
-                      <td className="r"><Num v={c.visitors} /></td>
+                      <td><b>{c.campaign_name}</b><span className="sub">{c.owner_name}</span></td>
+                      <td className="r"><Num v={c.spend} f="inr" /></td>
+                      <td className="r"><Num v={post ? c.visitors : c.registered} /></td>
+                      <td className="r"><CostCell v={costOf(c)} spend={c.spend} pre={!post} n={post ? c.visitors : c.registered} /></td>
                       <td className="r">{c.showRate == null ? <span className="hint">{post ? 'n/a' : 'n/a — before event'}</span> : <Num v={c.showRate} f="pct" />}</td>
-                      <td className="r"><CostCell v={c.cpr} spend={c.spend} n={c.registered} /></td>
-                      <td className="r"><CostCell v={c.cpv} spend={c.spend} pre={!post} n={c.visitors} /></td>
-                      <td className="r"><Num v={c.spendShare} f="pct" /> vs <Num v={outShare} f="pct" /></td>
-                      <td className="r">{post ? <span className="hint" title="Momentum compares registration windows; it is a pre-event signal and is not used for decisions once the event has started.">n/a — event started</span>
-                        : c.momentum == null ? <span className="hint" title="no registrations in the previous window">n/a</span> : <Num v={c.momentum} f="pct" />}</td>
                       <td className="r"><span className={`decision ${r.decision}`} data-testid="decision">{r.decision}</span> <span className="hint">{open === c.campaign_id ? '▴' : '▾'}</span></td>
                     </tr>
                     {open === c.campaign_id && (
-                      <tr className="expand"><td colSpan={12}>
+                      <tr className="expand"><td colSpan={6}>
                         <b>Why {r.decision}:</b> {r.reasons.join(' ')}
-                        {' '}<span className="hint">({r.metricUsed}: {r.value == null ? 'n/a' : fmt(r.value, 'inr')} vs blended {r.benchmark == null ? 'n/a' : fmt(r.benchmark, 'inr')}; rule thresholds are assumptions<Mark kind="assumption" />)</span>
-                        <div>Spend <Num v={c.spend} f="inr" /> · funnel: reached gate <Num v={c.funnel.reachedGate} />, admitted <Num v={c.funnel.admitted} />, attended without confirming <Num v={c.side.attendedWithoutConfirming} />, without registering <Num v={c.side.attendedWithoutRegistering} /></div>
+                        {' '}<span className="hint">({r.metricUsed}: {r.value == null ? 'n/a' : fmt(r.value, 'inr')} vs benchmark {r.benchmark == null ? 'n/a' : fmt(r.benchmark, 'inr')}; rule thresholds are assumptions<Mark kind="assumption" />)</span>
+                        <dl className="facts">
+                          <div><dt>Channel · persona</dt><dd>{c.channel} · {persona}<Mark kind="assumption" note="persona mapping" /></dd></div>
+                          <div><dt>Funnel</dt><dd>identified <Num v={c.identified} /> → registered <Num v={c.registered} /> → confirmed <Num v={c.funnel.confirmed} /> → reached gate <Num v={c.funnel.reachedGate} /> → admitted <Num v={c.funnel.admitted} /></dd></div>
+                          <div><dt>Outside the funnel</dt><dd>attended without confirming <Num v={c.side.attendedWithoutConfirming} />, without registering <Num v={c.side.attendedWithoutRegistering} /></dd></div>
+                          <div><dt>Costs</dt><dd>per registration <CostCell v={c.cpr} spend={c.spend} n={c.registered} /> · per visitor <CostCell v={c.cpv} spend={c.spend} pre={!post} n={c.visitors} /></dd></div>
+                          <div><dt>Spend share vs {post ? 'visitor' : 'registration'} share</dt><dd><Num v={c.spendShare} f="pct" /> vs <Num v={outShare} f="pct" /></dd></div>
+                          <div><dt>Momentum</dt><dd>{post ? 'n/a — event started' : c.momentum == null ? 'n/a' : <Num v={c.momentum} f="pct" />}</dd></div>
+                        </dl>
                       </td></tr>)}
                   </Fragment>);
               })}
             </tbody>
           </table>
-          <p className="hint">Click a row for the reasons. Email/engagement rates (not shown here) use each interaction's own campaign: {s.engagementAttribution}</p>
+          <Details id="channels-notes" summary="How decisions and costs are compared">
+            <p className="hint" data-testid="channels-benchmark">Decisions compare each campaign's {d.recommendations[0]?.metricUsed ?? 'cost per outcome'} with the benchmark ({COST_LABELS.benchmark}){' '}
+              <Num v={post ? s.blended.cpv : s.blended.cpr} f="inr" note={COST_LABELS.explain} /> — not the same as the Overview's cost per visitor ({COST_LABELS.overall}). Thresholds are editable assumptions (Settings).
+              Email/engagement rates use each interaction's own campaign: {s.engagementAttribution}</p>
+          </Details>
         </div>
       )}
 
@@ -119,6 +122,61 @@ export function Channels({ st }: { st: AppState }) {
       </div>
     </>
   );
+}
+
+const DECISION_COLOR: Record<string, string> = { STOP: '#b3261e', FIX: '#c98a00', KEEP: '#8a96a5', SCALE: '#1d7a46' };
+
+/** Lead chart: cost per outcome (x) vs show-up / registration rate (y); bubble = spend; colour = decision; benchmark line. */
+function CostScatter({ st, rec }: { st: AppState; rec: Map<string, Recommendation> }) {
+  const { s } = st;
+  const post = s.phase !== 'pre-event';
+  const bench = post ? s.blended.cpv : s.blended.cpr;
+  const pts = s.campaigns.map(c => ({ id: c.campaign_id, name: c.campaign_name, x: post ? c.cpv : c.cpr, y: post ? c.showRate : c.regRate, z: Math.max(0, c.spend), decision: rec.get(c.campaign_id)?.decision ?? 'KEEP' }));
+  const plotted = pts.filter(p => p.x != null && p.y != null && Number.isFinite(p.x) && Number.isFinite(p.y)) as { id: string; name: string; x: number; y: number; z: number; decision: string }[];
+  const left = pts.filter(p => !plotted.includes(p as never));
+  const yName = post ? 'Show-up rate' : 'Registration rate';
+  const title = scatterTitle(plotted, bench, post);
+  // labels on every point, without overlaps: each label takes the first free spot around its bubble
+  const placed: { x: number; y: number; w: number; h: number }[] = [];
+  const label = (props: { x?: number | string; y?: number | string; width?: number | string; value?: unknown }) => {
+    const cx = Number(props.x) + Number(props.width ?? 0) / 2, cy = Number(props.y) + Number(props.width ?? 0) / 2, r = Number(props.width ?? 0) / 2;
+    const text = String(props.value ?? ''), w = text.length * 6.2 + 4, h = 13;
+    const tries: [number, number][] = [[0, -r - 8], [0, r + 14], [r + 4 + w / 2, 4], [-r - 4 - w / 2, 4], [0, -r - 22], [0, r + 28], [r + 4 + w / 2, -12], [-r - 4 - w / 2, 18]];
+    const hit = (bx: number, by: number) => placed.some(q => Math.abs(q.x - bx) < (q.w + w) / 2 && Math.abs(q.y - by) < (q.h + h) / 2);
+    const [dx, dy] = tries.find(([tx, ty]) => !hit(cx + tx, cy + ty)) ?? tries[0];
+    placed.push({ x: cx + dx, y: cy + dy - 4, w, h });
+    return <text x={cx + dx} y={cy + dy} textAnchor="middle" fontSize={11} fill="#3b4656">{text}</text>;
+  };
+  return (
+    <div className="panel card" data-testid="cost-scatter">
+      <header><h3>{title}</h3><span className="hint">Bubble = spend · colour = decision · dashed line = decision benchmark{bench != null ? ` (${fmt(bench, 'inr')})` : ''}</span></header>
+      {plotted.length ? <div className="chart" style={{ height: 300 }}><ResponsiveContainer>
+        <ScatterChart margin={{ top: 10, right: 30, bottom: 20, left: 10 }}>
+          <CartesianGrid stroke="#eef0f3" />
+          <XAxis type="number" dataKey="x" name={post ? 'Cost per verified visitor' : 'Cost per registration'} tickFormatter={(v: number) => fmt(v, 'inr')} fontSize={11}
+            domain={[0, (max: number) => Math.ceil(max * 1.15)]}
+            label={{ value: post ? 'Cost per verified visitor →' : 'Cost per registration →', position: 'insideBottom', offset: -10, fontSize: 11 }} />
+          <YAxis type="number" dataKey="y" name={yName} tickFormatter={(v: number) => fmt(v, 'pct')} fontSize={11} domain={[0, 1]} label={{ value: `${yName} →`, angle: -90, position: 'insideLeft', fontSize: 11 }} />
+          <ZAxis type="number" dataKey="z" range={[60, 900]} name="Spend" />
+          {bench != null && <ReferenceLine x={bench} stroke="#5d6b7c" strokeDasharray="5 4" />}
+          <Tooltip formatter={(v: unknown, n: unknown) => (n === 'Spend' ? fmt(Number(v), 'inr') : String(n).startsWith('Cost') ? fmt(Number(v), 'inr') : fmt(Number(v), 'pct1'))} />
+          <Scatter data={plotted} isAnimationActive={false}>
+            {plotted.map(p => <Cell key={p.id} fill={DECISION_COLOR[p.decision]} fillOpacity={0.75} />)}
+            <LabelList dataKey="name" content={label as never} />
+          </Scatter>
+        </ScatterChart></ResponsiveContainer></div>
+        : <p className="hint">Nothing to plot yet: no campaign has both a cost and a rate at this date.</p>}
+      {left.length > 0 && <p className="hint">Not plotted (no cost or no rate at this date): {left.map(p => p.name).join(', ')}.</p>}
+    </div>
+  );
+}
+
+/** "<cheapest> gets the most for the money; <most expensive> costs N× the benchmark" — computed. */
+function scatterTitle(pts: { name: string; x: number; y: number }[], bench: number | null, post: boolean): string {
+  if (pts.length < 2 || bench == null || !(bench > 0)) return post ? 'Cost per visitor vs show-up, by campaign' : 'Cost per registration vs registration rate, by campaign';
+  const byCost = [...pts].sort((a, b) => a.x - b.x);
+  const lo = byCost[0], hi = byCost[byCost.length - 1];
+  return `${hi.name} costs ${(hi.x / bench).toFixed(1)}× the benchmark; ${lo.name} only ${(lo.x / bench).toFixed(1)}×`;
 }
 
 function PersonaTable({ st }: { st: AppState }) {
@@ -153,16 +211,22 @@ function PersonaTable({ st }: { st: AppState }) {
 function ShareChart({ st, by }: { st: AppState; by: 'campaign' | 'persona' }) {
   const { outcome, rows } = useMemo(() => outcomeShares(st.s, by), [st.s, by]);
   const data = rows.map(r => ({ name: r.name, identified: (r.identifiedShare ?? 0) * 100, outcome: (r.outcomeShare ?? 0) * 100, spend: (r.spendShare ?? 0) * 100 }));
+  // one highlight: the row whose spend share most exceeds its outcome share
+  const worst = [...data].sort((a, b) => (b.spend - b.outcome) - (a.spend - a.outcome))[0];
+  const over = worst && worst.spend - worst.outcome > 0.5 ? worst : null;
+  const title = over ? `${over.name} takes ${over.spend.toFixed(0)}% of spend but brings ${over.outcome.toFixed(0)}% of ${outcome}` : `Spend share is in line with ${outcome} share for every ${by}`;
   return (
     <div className="panel" data-testid="share-chart">
-      <header><h3>Share of identified vs share of {outcome}</h3><span className="hint">per {by}; campaign-attributed people only<Mark kind="data" /></span></header>
+      <header><h3>{title}</h3><span className="hint">Share of identified, {outcome} and spend per {by}; campaign-attributed people only</span></header>
       <div className="chart" style={{ height: 280 }}><ResponsiveContainer>
         <BarChart data={data} margin={{ bottom: 40 }}><CartesianGrid stroke="#eef0f3" vertical={false} />
           <XAxis dataKey="name" fontSize={11} interval={0} angle={-25} textAnchor="end" height={60} /><YAxis fontSize={11} unit="%" />
           <Tooltip formatter={(v: unknown) => `${Number(v).toFixed(1)}%`} /><Legend verticalAlign="top" />
-          <Bar dataKey="identified" name="Share of identified" fill="#9fb7cc" isAnimationActive={false} />
+          <Bar dataKey="identified" name="Share of identified" fill="#c9d3de" isAnimationActive={false} />
           <Bar dataKey="outcome" name={`Share of ${outcome}`} fill="#1f4e79" isAnimationActive={false} />
-          <Bar dataKey="spend" name="Share of spend" fill="#d9a441" isAnimationActive={false} />
+          <Bar dataKey="spend" name="Share of spend" fill="#8a96a5" isAnimationActive={false}>
+            {data.map(r => <Cell key={r.name} fill={over && r.name === over.name ? '#b3261e' : '#8a96a5'} />)}
+          </Bar>
         </BarChart></ResponsiveContainer></div>
       <p className="hint">A campaign whose outcome share is well below its spend share is buying people who don't come.</p>
     </div>

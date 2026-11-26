@@ -31,3 +31,4 @@ Baseline before tonight: step 1 checkpoint `6b479d4` — 117 tests passing, buil
 | Screen | Status | Tests | Notes |
 |---|---|---|---|
 | Overview | **done** | 331 · browser 130 / 130 | Verdict, 4 tiles, biggest-leak funnel, money + actions cards, Details; Data menu; Ask Copilot (closed by default); no "D" badges. No number changed (all pins pass). Decisions 69–72. |
+| Channels | **done** | 331 · browser 134 / 134 | Verdict, cost-vs-show-up scatter (benchmark line, labelled, decision colours), 6-column table with row expand, share chart with one highlight. No number changed. Decision 73. |

@@ -114,6 +114,8 @@ async function checkScreens(label, exp) {
   if (exp.zeroSpendId) check(`[${label}] channels: zero-spend campaign shows "n/a — no spend"`, (await text(`[data-testid="row-${exp.zeroSpendId}"]`)).includes('n/a — no spend'));
   await page.locator('[data-testid="channels-table"] th.sortable', { hasText: 'Visitors' }).click();
   check(`[${label}] channels: sortable`, (await page.locator('[data-testid="channels-table"] th.sortable', { hasText: 'Visitors' }).innerText()).match(/[▲▼]/) != null);
+  check(`[${label}] channels: verdict + lead scatter (benchmark line, one bubble per costed campaign)`, (await page.locator('[data-testid="verdict"]').count()) === 1 && (await page.locator('[data-testid="cost-scatter"] .recharts-scatter-symbol').count()) > 0 && (await page.locator('[data-testid="cost-scatter"] .recharts-reference-line').count()) === 1);
+  check(`[${label}] channels: table reduced to 6 columns`, (await page.locator('[data-testid="channels-table"] thead th').count()) === 6);
   check(`[${label}] channels: share chart renders`, (await page.locator('[data-testid="share-chart"] .recharts-bar-rectangle').count()) > 0);
   check(`[${label}] channels: simulator shows a net estimate marked as assumption`, (await text('[data-testid="sim-result"]')).includes('Net') && (await page.locator('[data-testid="sim-result"] .mk-assumption').count()) > 0);
   await page.click('[data-testid="view-personas"]');
@@ -383,7 +385,7 @@ for (const v of victims) {
 }
 check('demo 3: the data edits are logged', (await page.locator('[data-testid="edit-log"] tbody tr').count()) === victims.length && victims.length > 0, String(victims.length));
 await go('channels', '[data-testid="channels-table"]');
-const channelsShow = num((await page.locator(`[data-testid="row-${worstId}"] td`).nth(6).innerText()).replace(/[DA]\s*$/, ''));
+const channelsShow = num((await page.locator(`[data-testid="row-${worstId}"] td`).nth(4).innerText()).replace(/[DA]\s*$/, ''));
 const t3 = await ask(SHOWUP_Q);
 const s3 = showUpIn(await t3.innerText());
 check('demo 4: the same question now gives a different answer that matches the dashboard', s3 !== s1 && Math.round(s3) === channelsShow && (await t3.locator('[data-testid="grounded"]').count()) === 1, `${s1}% → ${s3}% (Channels ${channelsShow}%)`);
