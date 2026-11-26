@@ -131,7 +131,7 @@ The browser check runs every screen on both datasets (see Testing).
 - **Loop:** browser → `/api/chat` (history + tool results) → Gemini returns text or function calls → the browser runs them → repeat, capped at 4 model calls (the last answers with tools off). Before the first call the app pre-fetches the tools the question obviously needs, so most questions take one call. Thought signatures are passed back unchanged.
 - **Grounding check (client side):** every number in an answer is matched against that turn's tool results, tolerating rounding, %, ₹, lakh/crore and ×. The answer shows **grounded ✓** or "n numbers not found", and **show working** expands the exact tool calls and results.
 - **Execution with confirmation:** `propose_task` shows an editable card. Only **Yes** creates the task, as `created_by: ai`, and the activity log records who confirmed it. Seeded example tasks are `created_by: seed` and labelled Sample.
-- **Follow-ups** use the conversation history, which is kept per dataset in the workspace. **Starter questions** are generated from the current diagnosis.
+- **Follow-ups** use the conversation history. **Conversations stay in each browser** (localStorage, per dataset); they are never written to the shared Supabase workspace (an older shared row's conversation is dropped on load). **Starter questions** are generated from the current diagnosis.
 - **No key, no answers:** without `GEMINI_API_KEY` the panel says "Copilot not configured", with setup steps. It never shows canned replies.
 - **Overload handling:** when Google returns 503 "high demand", 429, other 5xx errors or a timeout, the server retries up to 3 times per model with exponential backoff and jitter (≈1 s, 2 s, 4 s), inside a 25 s budget (the function is capped at 60 s; Vercel Hobby allows 300 s). It then falls back to `GEMINI_FALLBACK_MODELS` (default `gemini-3.8-flash,gemini-3.6-flash`, both labelled Stable by Google). A 429 "quota exceeded" moves to the next model at once. A 400 is never retried. The panel shows "The AI model is busy — retrying…" while it retries once more, then a friendly message with **Retry**, never raw JSON (that goes under "show working"). Each answer shows which model replied.
 - **Quota protection:** 6 questions per 10 minutes per browser ("To save the free AI quota for everyone, wait N s"), an answer cache for identical questions on identical data (marked "(cached answer)", cleared when the data changes), and a plain "today's free AI quota is used up" message pointing to the dashboard and [docs/DEMO.md](docs/DEMO.md).
@@ -139,7 +139,7 @@ The browser check runs every screen on both datasets (see Testing).
 
 ## Testing
 
-`cd app && npm test` runs offline (no network, no keys): **316 tests**.
+`cd app && npm test` runs offline (no network, no keys): **323 tests**.
 
 | File | Tests | What |
 |---|---|---|

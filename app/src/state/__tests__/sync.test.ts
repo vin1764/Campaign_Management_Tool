@@ -10,6 +10,8 @@ import { mergeById, mergeDoc } from '../merge';
 import { makeSaver } from '../saver';
 import { localStore, openStore, SHARED_DOWN_LABEL, supabaseStore, type KV } from '../storage';
 import { resetMessage } from '../../ui/messages';
+import { parseDoc } from '../appDoc';
+import { forgetConversation, loadConversation, saveConversation, withTurn, EMPTY_CONVERSATION } from '../../copilot/session';
 
 const src = JSON.parse(readFileSync(new URL('../../../public/data/source.json', import.meta.url), 'utf8')) as SourcePack;
 const ds = buildDataset(src);
@@ -176,5 +178,37 @@ describe('Reset to original', () => {
     const reset = withWs(edited, () => ({ ...ws(baseDoc()) }));
     const m = mergeDoc(edited, reset, edited); // remote unchanged since this tab's base
     expect(ws(m).tasks.some(t => t.title === 'Before reset')).toBe(false);
+  });
+});
+
+describe('copilot conversations are per browser, never in the shared workspace', () => {
+  const oldConversation = { history: [{ role: 'user', parts: [{ text: 'old question' }] }], turns: [{ id: 'Q-old', question: 'old question' }] };
+  it('migration: a conversation left in the shared row by an older version is dropped on load, and the next save removes it', async () => {
+    const f = fakeSupabase(); vi.stubGlobal('fetch', f.fetchFn);
+    const d = baseDoc();
+    const legacy = { ...d, workspaces: { [ORIGINAL_KEY]: { ...ws(d), copilot: oldConversation } } };
+    f.rows.set('default', { id: 'default', doc: legacy, updated_at: '2026-01-01T00:00:00Z' });
+    const shared = await supabaseStore('https://abcd1234.supabase.co', 'k', 'default');
+    const loaded = (await shared.load())!;
+    expect('copilot' in ws(loaded)).toBe(false);
+    expect(ws(loaded).tasks.length).toBe(ws(d).tasks.length); // everything else is kept
+    await shared.save(withWs(loaded, w => w));
+    expect('copilot' in (f.rows.get('default')!.doc as AppDoc).workspaces[ORIGINAL_KEY]).toBe(false);
+  });
+  it('parseDoc drops it for any stored document (also this browser\'s offline copy)', () => {
+    const d = baseDoc();
+    const p = parseDoc(JSON.parse(JSON.stringify({ ...d, workspaces: { [ORIGINAL_KEY]: { ...ws(d), copilot: oldConversation } } })))!;
+    expect('copilot' in ws(p)).toBe(false);
+  });
+  it('the per-browser store keeps one conversation per dataset and Reset can forget one', () => {
+    const kv = memKV();
+    const turn = { id: 'Q1', at: '', question: 'q', asOf: '2025-04-20', dataset: 'Original dataset', answer: 'a', steps: [], proposals: [], grounding: null, error: null, rounds: 1 };
+    saveConversation(kv, ORIGINAL_KEY, withTurn(EMPTY_CONVERSATION, turn, []));
+    expect(loadConversation(kv, ORIGINAL_KEY).turns.map(t => t.id)).toEqual(['Q1']);
+    expect(loadConversation(kv, 'upload:abc').turns).toEqual([]);
+    forgetConversation(kv, ORIGINAL_KEY);
+    expect(loadConversation(kv, ORIGINAL_KEY).turns).toEqual([]);
+    kv.setItem('growth-center:conversation:bad', '{not json');
+    expect(loadConversation(kv, 'bad')).toEqual(EMPTY_CONVERSATION);
   });
 });

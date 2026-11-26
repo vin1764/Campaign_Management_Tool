@@ -18,6 +18,37 @@ export interface EvalCase {
   question: string; as_of: 'latest' | 'pre-event' | 'first-event-day';
   expect_tools: string[]; expect: EvalExpectation[];
   edits?: EvalEdit[]; follow_up_of?: string; expect_admits_missing?: boolean; expect_proposal?: boolean; notes?: string;
+  /** a "why" question: two-part answer (correlates from the data / what the data cannot establish + Assumption + test), staying on `stage` first */
+  expect_why?: { stage?: keyof typeof STAGE_WORDS };
+}
+
+/** How each funnel stage is talked about, to check that a "why" answer starts with the stage that was asked. */
+export const STAGE_WORDS = {
+  'show-up': /reached the gate|confirmed\s*(→|->|to)\s*reached|show.?up|turn(ed)? up|came to the event|attend/i,
+  registration: /\bidentified\s*(→|->|to)\s*registered\b|\bnot registering\b|\bnever finished\b|\bform (start|abandon)/i,
+  confirmation: /\bregistered\s*(→|->|to)\s*confirmed\b|\bunconfirmed\b|\bwaitlist/i,
+} as const;
+
+/** The checks for a "why" answer (rule 14 of the system prompt). */
+export function whyChecks(c: EvalCase, turn: Turn): EvalScore['checks'] {
+  if (!c.expect_why) return [];
+  const a = turn.answer ?? '';
+  const used = turn.steps.map(s => s.name);
+  const schema = turn.steps.find(s => s.name === 'get_schema')?.result as { not_in_data?: { concept: string }[] } | undefined;
+  const concepts = (schema?.not_in_data ?? []).map(x => x.concept.toLowerCase());
+  const out: EvalScore['checks'] = [
+    { name: 'why: correlates from the data (labelled, grounded, with numbers)', pass: /what the data shows|from the data/i.test(a) && !!turn.grounding?.grounded && (turn.grounding?.checked ?? 0) > 0, detail: `${turn.grounding?.checked ?? 0} numbers checked` },
+    { name: 'why: says what the data cannot establish, via get_schema', pass: used.includes('get_schema') && (/cannot establish|not recorded|does not (contain|record)|no .{0,30}(field|survey)/i.test(a) || concepts.some(k => a.toLowerCase().includes(k.split(' (')[0]))), detail: used.join(', ') },
+    { name: 'why: hypothesis labelled Assumption, with how to test it', pass: /assumption/i.test(a) && /\b(test|a\/b|survey|pilot|experiment|measure)\b/i.test(a), detail: '' },
+  ];
+  const st = c.expect_why.stage;
+  if (st) {
+    const at = (re: RegExp) => { const m = re.exec(a); return m ? m.index : Infinity; };
+    const asked = at(STAGE_WORDS[st]);
+    const others = Math.min(...Object.entries(STAGE_WORDS).filter(([k]) => k !== st).map(([, re]) => at(re)));
+    out.push({ name: `why: stays on the asked stage (${st}) first`, pass: asked < Infinity && asked <= others, detail: `asked at ${asked}, other stages at ${others}` });
+  }
+  return out;
 }
 export interface EvalFile { version: number; description: string; cases: EvalCase[] }
 
@@ -136,6 +167,7 @@ export function scoreTurn(c: EvalCase, ctx: ToolContext, turn: Turn): EvalScore 
   }
   if (turn.grounding) checks.push({ name: 'grounding check', pass: turn.grounding.grounded, detail: turn.grounding.missing.length ? `not found: ${turn.grounding.missing.join(', ')}` : `${turn.grounding.checked} numbers checked` });
   if (c.expect_admits_missing) checks.push({ name: 'admits the data cannot answer', pass: ADMITS.test(turn.answer ?? ''), detail: (turn.answer ?? '').slice(0, 120) });
+  checks.push(...whyChecks(c, turn));
   if (c.expect_proposal) {
     checks.push({ name: 'proposes a task (not created)', pass: turn.proposals.length > 0, detail: `${turn.proposals.length} proposal(s)` });
     checks.push({ name: 'does not claim the task was created', pass: !/\b(task (was|has been|is) created|i (have )?created)\b/i.test(turn.answer ?? ''), detail: '' });

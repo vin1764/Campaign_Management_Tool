@@ -29,8 +29,8 @@ export interface Workspace {
   activity: Activity[];
   /** bets / experiments (see engine/bets.ts); optional so older saves load */
   bets?: Bet[];
-  /** copilot conversation for this dataset (shape owned by src/copilot/session.ts) */
-  copilot?: { history: unknown[]; turns: unknown[] };
+  // NOTE: copilot conversations are NOT part of the workspace: they stay in each browser (src/copilot/session.ts).
+  // Older saves may still carry a `copilot` field; normalizeWorkspace() drops it.
 }
 
 export { uid } from './uid';
@@ -52,7 +52,10 @@ export function addTask(w: Workspace, draft: TaskDraft, origin: TaskOrigin, now 
 export function normalizeWorkspace(w: Workspace): Workspace {
   // older saves marked seeded tasks with `simulated: true` and created_by 'user' — re-label them as samples
   const tasks = w.tasks.map(t => ((t as { simulated?: boolean }).simulated ? { ...t, created_by: 'seed' as const, label: 'Sample' as const } : t));
-  return { ...w, tasks, assumptions: withDefaults(w.assumptions), bets: w.bets ?? seedBets() };
+  // conversations are per browser: a conversation left in a (shared) saved workspace by an older version is dropped
+  const { copilot: _dropped, ...rest } = w as Workspace & { copilot?: unknown };
+  void _dropped;
+  return { ...rest, tasks, assumptions: withDefaults(w.assumptions), bets: w.bets ?? seedBets() };
 }
 
 /** Starter workspace. With a dataset, seeds a few demo tasks DERIVED from that dataset's own diagnosis

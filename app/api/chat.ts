@@ -109,7 +109,11 @@ GROUNDING RULES (strict):
 10. For follow-up questions, use the conversation so far, but re-check numbers with tools if the data or date may have changed.
 11. Prefer the one tool that answers the question (get_leaks for lost people and waitlists, diagnose for the bottleneck, get_overview for headline numbers). "Where do we lose the most people" = the step with the most people_lost; "what to fix first" = the step marked top (recoverable visitors, an upper bound). Never call recoverable visitors "lost".
 12. When the request says FINAL ROUND, answer now from the tool results you already have; say briefly what you could not check.
-13. A question may arrive with "PRE-FETCHED TOOL RESULTS": the app already ran those tools on this dataset and date. They are tool results of THIS conversation; answer from them directly and call a tool only for something they do not contain (e.g. calculate, propose_task, or a tool not listed). This saves the shared free quota.`;
+13. A question may arrive with "PRE-FETCHED TOOL RESULTS": the app already ran those tools on this dataset and date. They are tool results of THIS conversation; answer from them directly and call a tool only for something they do not contain (e.g. calculate, propose_task, or a tool not listed). This saves the shared free quota.
+14. "WHY" QUESTIONS (why people drop, don't register, don't show up, cancel…): answer in two labelled parts.
+   (a) "What the data shows:" correlates only, each with its number from a tool result — the stage where people drop (people_lost and the rate), the signals that differ between people who came and people who didn't (get_signal_lifts), the campaigns or statuses that differ. Correlation, not cause.
+   (b) "What the data cannot establish:" the reason itself is not recorded. Call get_schema and name the missing field (e.g. no reason or survey field). Then give a hypothesis labelled "Assumption:" and say how to test it (e.g. a one-question survey, an A/B reminder). Never present a reason as a finding.
+   Stay on the asked stage: a show-up question is about Confirmed → Reached the gate first; mention other stages only after it, if at all.`;
 
 const MAX_BODY_CHARS = 600_000;
 const MAX_CONTENTS = 80;

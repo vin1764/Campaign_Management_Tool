@@ -3,6 +3,8 @@ import { buildDataset, istDate, type Dataset, type Edit, type SourcePack } from 
 import { snapshot, type Snapshot } from '../engine/metrics';
 import type { ImportResult } from '../engine/importXlsx';
 import { seedWorkspace, type Workspace } from '../engine/workspace';
+import { forgetConversation } from '../copilot/session';
+import { browserKV } from '../copilot/guard';
 import { emptyDoc, ensureWorkspace, ORIGINAL_KEY, updateSettings, updateWorkspace, type AppDoc } from './appDoc';
 import { deleteUpload, fileKey, getUpload, putUpload } from './datasetDb';
 import { makeSaver, type Saver } from './saver';
@@ -17,6 +19,8 @@ export interface AppState {
   save: { state: SaveState; label: string; error?: string };
   /** true when saving to the shared (Supabase) workspace */
   shared: boolean;
+  /** increments on Reset to original */
+  resets: number;
 }
 
 const dateRange = (ds: Dataset) => {
@@ -38,6 +42,7 @@ export function useApp() {
   const [doc, setDoc] = useState<AppDoc | null>(null);
   const [save, setSave] = useState<AppState['save']>({ state: 'idle', label: '' });
   const [shared, setShared] = useState(false);
+  const [resets, setResets] = useState(0); // bumps after a reset so the copilot panel reloads its (cleared) conversation
   const store = useRef<DocStore | null>(null);
   const original = useRef<SourcePack | null>(null);
   const loaded = useRef(false);
@@ -150,9 +155,11 @@ export function useApp() {
     const fresh = seedWorkspace(ds0, dateRange(ds0).max);
     setDoc(d => (d ? { ...d, updated_at: new Date().toISOString(), workspaces: { ...d.workspaces, [ORIGINAL_KEY]: { ...fresh, activity: [...fresh.activity, { at: new Date().toISOString(), by: 'user', text: `Workspace reset to the original by ${d.settings.me}.` }] } }, settings: { ...d.settings, asOf: { ...d.settings.asOf, [ORIGINAL_KEY]: dateRange(ds0).max } } } : d));
     setActive({ key: ORIGINAL_KEY, kind: 'original', pack });
+    forgetConversation(browserKV(), ORIGINAL_KEY);
+    setResets(n => n + 1);
   }, []);
 
-  const state: AppState | null = active && doc && ws && ds && s ? { active, doc, ws, ds, s, asOf, range, me: doc.settings.me, save, shared } : null;
+  const state: AppState | null = active && doc && ws && ds && s ? { active, doc, ws, ds, s, asOf, range, me: doc.settings.me, save, shared, resets } : null;
   return { phase, fatal, state, actions: { mutateWs, setAsOf, setMe, applyEdit, undoEdit, resetEdits, readUpload, acceptUpload, resetToOriginal } };
 }
 

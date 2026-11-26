@@ -3,6 +3,7 @@
 // Items are merged by id: an item changed on one side only takes that side; changed on both → this tab's (newest save)
 // wins; added on either side is kept; deleted on one side and untouched on the other is deleted. So two people editing
 // different tasks both keep their change, and a deletion is not resurrected by the other side's stale copy.
+// Copilot conversations are not shared (they stay in each browser), so they are never merged.
 
 import type { AppDoc } from './appDoc';
 import type { Workspace } from '../engine/workspace';
@@ -52,15 +53,7 @@ export function mergeWorkspace(base: Workspace | undefined, local: Workspace, re
     campaignMeta: mergeRecord(base?.campaignMeta, local.campaignMeta, remote.campaignMeta),
     assumptions: mergeValue(base?.assumptions, local.assumptions, remote.assumptions),
     activity: mergeActivity(local.activity, remote.activity),
-    copilot: mergeCopilot(base?.copilot, local.copilot, remote.copilot),
   };
-}
-
-/** Conversations: turns by id; the model history follows whichever side has the newer conversation. */
-function mergeCopilot(base: Workspace['copilot'], local: Workspace['copilot'], remote: Workspace['copilot']): Workspace['copilot'] {
-  if (!local) return remote; if (!remote) return local;
-  const turns = mergeById(base?.turns as { id: string }[] | undefined, local.turns as { id: string }[], remote.turns as { id: string }[]);
-  return { history: mergeValue(base?.history, local.history, remote.history), turns };
 }
 
 export function mergeDoc(base: AppDoc | null, local: AppDoc, remote: AppDoc): AppDoc {

@@ -43,7 +43,7 @@ export default function App() {
         </main>
         <ErrorBoundary label="copilot" resetKey={st.active.key}>
           <CrashProbe view="copilot" />
-          <CopilotPanel key={st.active.key} open={copilot} onClose={() => setCopilot(false)} st={st} actions={actions} />
+          <CopilotPanel key={`${st.active.key}|${st.resets}`} open={copilot} onClose={() => setCopilot(false)} st={st} actions={actions} />
         </ErrorBoundary>
       </div>
     </div>

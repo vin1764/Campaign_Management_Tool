@@ -1,7 +1,7 @@
 // Copilot side panel (every screen). The model runs on the server; tools run here on the current data + date.
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { httpTransport, runTurn, type Turn } from '../copilot/loop';
-import { acceptProposal, clearConversation, declineProposal, getCopilot, proposalToDraft, removeTurn, withTurn } from '../copilot/session';
+import { acceptProposal, declineProposal, EMPTY_CONVERSATION, loadConversation, proposalToDraft, removeTurn, saveConversation, withTurn, type CopilotState } from '../copilot/session';
 import { starterQuestions } from '../copilot/starters';
 import { browserKV, cacheClear, cacheGet, cacheKey, cachePut, fromCache, rateCheck, rateMessage, rateRecord } from '../copilot/guard';
 import { uid } from '../engine/uid';
@@ -23,7 +23,7 @@ function Answer({ text }: { text: string }) {
   })}</div>;
 }
 
-function ProposalCard({ turnId, p, st, actions }: { turnId: string; p: Turn['proposals'][number]; st: AppState; actions: Actions }) {
+function ProposalCard({ turnId, p, st, actions, conversation, setConversation }: { turnId: string; p: Turn['proposals'][number]; st: AppState; actions: Actions; conversation: CopilotState; setConversation: (c: CopilotState) => void }) {
   const [d, setD] = useState<TaskDraft>(() => proposalToDraft(p.proposal));
   const [err, setErr] = useState<string | null>(null);
   if (p.state !== 'pending') return <div className={`msg ${p.state === 'accepted' ? 'ok' : 'info'}`} data-testid="proposal-done">{p.state === 'accepted' ? `Task created (by copilot, confirmed by you): “${d.title}” — see Manage → Tasks.` : `Declined: “${d.title}”. Nothing was created.`}</div>;
@@ -46,9 +46,9 @@ function ProposalCard({ turnId, p, st, actions }: { turnId: string; p: Turn['pro
       <div className="row">
         <button className="btn primary small" data-testid="proposal-yes" onClick={() => {
           if (!d.title.trim() || !d.owner.trim()) { setErr('Title and owner are required.'); return; }
-          try { actions.mutateWs(w => acceptProposal(w, turnId, p.id, { ...d, title: d.title.trim() }, st.me)); } catch (e) { setErr((e as Error).message); }
+          try { const r = acceptProposal(st.ws, conversation, turnId, p.id, { ...d, title: d.title.trim() }, st.me); actions.mutateWs(() => r.ws); setConversation(r.conversation); } catch (e) { setErr((e as Error).message); }
         }}>Yes, create task</button>
-        <button className="btn small" data-testid="proposal-no" onClick={() => actions.mutateWs(w => declineProposal(w, turnId, p.id, st.me))}>No</button>
+        <button className="btn small" data-testid="proposal-no" onClick={() => { const r = declineProposal(st.ws, conversation, turnId, p.id, st.me); actions.mutateWs(() => r.ws); setConversation(r.conversation); }}>No</button>
       </div>
     </div>
   );
@@ -66,7 +66,12 @@ export function CopilotPanel({ open, onClose, st, actions }: { open: boolean; on
   const lastSig = useRef(editsSig);
   useEffect(() => { if (lastSig.current !== editsSig) { cacheClear(kv, st.active.key); lastSig.current = editsSig; } }, [editsSig, kv, st.active.key]);
   const chat = useRef<HTMLDivElement>(null);
-  const { turns, history } = getCopilot(st.ws);
+  // the conversation lives in THIS browser (per dataset), never in the shared workspace
+  const [conversation, setConv] = useState<CopilotState>(() => loadConversation(kv, st.active.key));
+  const convRef = useRef(conversation);
+  const setConversation = (c: CopilotState) => { convRef.current = c; setConv(c); saveConversation(kv, st.active.key, c); };
+  const update = (fn: (c: CopilotState) => CopilotState) => setConversation(fn(convRef.current));
+  const { turns, history } = conversation;
   const starters = useMemo(() => starterQuestions(st.ds, st.s), [st.ds, st.s]);
   const ctx: ToolContext = { ds: st.ds, s: st.s, ws: st.ws, asOf: st.asOf, datasetLabel: st.active.kind === 'original' ? 'Original dataset' : `Uploaded: ${st.active.fileName}` };
 
@@ -91,17 +96,16 @@ export function CopilotPanel({ open, onClose, st, actions }: { open: boolean; on
     const hit = cacheGet(kv, key);
     if (hit) { // same question, same data, edits, date and context: reuse the answer, no model call
       const c = fromCache(hit, history, uid('Q'));
-      if (replace) actions.mutateWs(w => removeTurn(w, replace));
-      actions.mutateWs(w => withTurn(w, c.turn, c.history)); setQ('');
+      update(x => withTurn(replace ? removeTurn(x, replace) : x, c.turn, c.history)); setQ('');
       return;
     }
     const rc = rateCheck(kv);
     if (!rc.ok) { setLimit(rateMessage(rc.waitS)); return; } // the question stays in the box
     rateRecord(kv);
     setBusy(true); setQ(''); setProgress(null);
-    if (replace) actions.mutateWs(w => removeTurn(w, replace));
+    if (replace) update(x => removeTurn(x, replace));
     const { turn, history: h } = await runTurn({ question: text, history, ctx, transport: httpTransport(), onProgress: setProgress });
-    actions.mutateWs(w => withTurn(w, turn, h));
+    update(x => withTurn(x, turn, h));
     cachePut(kv, key, st.active.key, turn);
     if (turn.errorKind === 'not-configured') setStatus({ kind: 'not-configured', reason: 'GEMINI_API_KEY is not set on the server.' });
     setBusy(false); setProgress(null);
@@ -113,7 +117,7 @@ export function CopilotPanel({ open, onClose, st, actions }: { open: boolean; on
         <h3>Copilot</h3>
         <span className="hint" title="answers use this dataset and date">{st.asOf}</span>
         <span className="spacer" />
-        {turns.length > 0 && <button className="btn small" onClick={() => { if (confirm('Clear this conversation?')) actions.mutateWs(clearConversation); }}>Clear</button>}
+        {turns.length > 0 && <button className="btn small" onClick={() => { if (confirm('Clear this conversation? (It is kept in this browser only.)')) setConversation(EMPTY_CONVERSATION); }}>Clear</button>}
         <button className="btn small" onClick={onClose}>Close</button>
       </header>
       {status.kind === 'not-configured' && (
@@ -149,7 +153,7 @@ export function CopilotPanel({ open, onClose, st, actions }: { open: boolean; on
                 {t.errorDetail && <div className="step"><code>error from the server</code><pre data-testid="error-detail">{t.errorDetail}</pre></div>}
               </details>)}
             {t.models && t.models.length > 0 && <div className="model-line" data-testid="model-line">replied by {[...new Set(t.models)].join(' → ')}</div>}
-            {t.proposals.map(p => <ProposalCard key={p.id} turnId={t.id} p={p} st={st} actions={actions} />)}
+            {t.proposals.map(p => <ProposalCard key={p.id} turnId={t.id} p={p} st={st} actions={actions} conversation={conversation} setConversation={setConversation} />)}
           </div>))}
         {limit && <div className="msg info" data-testid="copilot-limit">{limit}</div>}
         {busy && <div className={progress ? 'msg info' : 'hint'} data-testid="copilot-progress">{progress ?? 'Thinking — the copilot is calling tools on the data…'}</div>}

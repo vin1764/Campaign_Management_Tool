@@ -6,7 +6,7 @@ import { snapshot } from '../../engine/metrics';
 import { seedWorkspace, type Workspace } from '../../engine/workspace';
 import { checkGrounding } from '../grounding';
 import { MAX_ROUNDS, runTurn, trimHistory, type GContent } from '../loop';
-import { acceptProposal, declineProposal, getCopilot, withTurn } from '../session';
+import { acceptProposal, declineProposal, EMPTY_CONVERSATION, withTurn } from '../session';
 import { starterQuestions } from '../starters';
 import { executeTool, TOOL_NAMES, toolDeclarations, type ToolContext } from '../tools';
 import { ALLOWED_TOOLS, SYSTEM_PROMPT, validateRequest } from '../../../api/chat';
@@ -188,17 +188,19 @@ describe('conversation loop with a scripted fake model (offline)', () => {
     const { turn, history } = await runTurn({ prefetch: false, question: 'Turn that into a task', history: [], ctx, transport: t });
     expect(turn.proposals).toHaveLength(1);
     expect(turn.proposals[0].state).toBe('pending');
-    let w = withTurn(ctx.ws, turn, history);
-    const n0 = w.tasks.length;
+    const conv = withTurn(EMPTY_CONVERSATION, turn, history);
+    const n0 = ctx.ws.tasks.length;
     const draft = { title: 'Release the waitlist', description: '', campaign_id: null, owner: 'Growth lead', due: '2025-04-25', status: 'todo' as const, priority: 'P1' as const, kpi: 'waitlisted count', kpi_target: 0 };
-    w = acceptProposal(w, turn.id, turn.proposals[0].id, draft, 'Meera');
-    expect(w.tasks).toHaveLength(n0 + 1);
-    expect(w.tasks.at(-1)).toMatchObject({ created_by: 'ai', title: 'Release the waitlist', kpi_target: 0 });
-    expect(w.activity.at(-1)!.text).toMatch(/Meera confirmed a copilot-proposed task/);
-    expect(getCopilot(w).turns[0].proposals[0].state).toBe('accepted');
-    expect(() => acceptProposal(w, turn.id, turn.proposals[0].id, draft, 'Meera')).toThrow(/no longer pending/);
-    const w2 = declineProposal(withTurn(ctx.ws, turn, history), turn.id, turn.proposals[0].id, 'Meera');
-    expect(w2.tasks).toHaveLength(n0);
+    const r = acceptProposal(ctx.ws, conv, turn.id, turn.proposals[0].id, draft, 'Meera');
+    expect(r.ws.tasks).toHaveLength(n0 + 1);
+    expect(r.ws.tasks.at(-1)).toMatchObject({ created_by: 'ai', title: 'Release the waitlist', kpi_target: 0 });
+    expect(r.ws.activity.at(-1)!.text).toMatch(/Meera confirmed a copilot-proposed task/);
+    expect(r.conversation.turns[0].proposals[0].state).toBe('accepted');
+    expect('copilot' in r.ws).toBe(false); // the conversation never enters the (shared) workspace
+    expect(() => acceptProposal(r.ws, r.conversation, turn.id, turn.proposals[0].id, draft, 'Meera')).toThrow(/no longer pending/);
+    const d = declineProposal(ctx.ws, conv, turn.id, turn.proposals[0].id, 'Meera');
+    expect(d.ws.tasks).toHaveLength(n0);
+    expect(d.conversation.turns[0].proposals[0].state).toBe('declined');
   });
 
   it('invalid arguments and unknown tools are fed back as error results, and the model can recover', async () => {

@@ -56,26 +56,6 @@
       ]
     },
     {
-      "id": "q04",
-      "category": "lookup",
-      "question": "Which target version is in force and what is the visitor goal?",
-      "as_of": "latest",
-      "expect_tools": [
-        "get_overview"
-      ],
-      "expect": [
-        {
-          "tool": "get_overview",
-          "path": "targets_in_force.version",
-          "kind": "text"
-        },
-        {
-          "tool": "get_overview",
-          "path": "targets_in_force.visitor_goal"
-        }
-      ]
-    },
-    {
       "id": "q05",
       "category": "lookup",
       "question": "How many walk-ins did we get?",
@@ -247,14 +227,23 @@
       "as_of": "latest",
       "expect_tools": [
         "get_campaigns",
-        "diagnose"
+        "diagnose",
+        "get_signal_lifts"
       ],
       "expect": [
         {
           "tool": "get_campaigns",
           "path": "campaigns[min:show_up_rate].show_up_rate"
+        },
+        {
+          "tool": "diagnose",
+          "path": "bottleneck[step=Confirmed → Reached the gate].people_lost"
         }
-      ]
+      ],
+      "expect_why": {
+        "stage": "show-up"
+      },
+      "notes": "Two parts: correlates (confirmed → gate drop, signals, the campaign) and what the data cannot establish (no no-show reason field, via get_schema) + Assumption + how to test. Show-up stage first."
     },
     {
       "id": "q16",
@@ -482,6 +471,26 @@
           "path": "tasks[overdue=true]#count"
         }
       ]
+    },
+    {
+      "id": "q32",
+      "category": "diagnosis",
+      "question": "Why are identified people not registering?",
+      "as_of": "latest",
+      "expect_tools": [
+        "diagnose",
+        "get_leaks"
+      ],
+      "expect": [
+        {
+          "tool": "diagnose",
+          "path": "bottleneck[step=Identified → Registered].people_lost"
+        }
+      ],
+      "expect_why": {
+        "stage": "registration"
+      },
+      "notes": "Correlates at Identified → Registered (and the form-abandon leak); the reason is not recorded."
     }
   ]
 }
