@@ -1,6 +1,6 @@
 // Settings — the growth lead's assumptions and decision rules. Everything here is an ASSUMPTION, saved in the workspace;
 // every screen recomputes from it. Nothing here changes the data.
-import { useMemo, useState } from 'react';
+import { createContext, useContext, useMemo, useState } from 'react';
 import { ASSUMPTION_META, DEFAULT_ASSUMPTIONS, validateAssumptions, withDefaults, type Assumptions, type Thresholds } from '../engine/config';
 import { EVENT_TYPES } from '../engine/schema';
 import type { Actions, AppState } from '../state/useApp';
@@ -10,8 +10,13 @@ import { Details } from '../ui/Layout';
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 const meta = (key: string) => ASSUMPTION_META.find(m => m.key === key);
 
+/** which field label a validation message belongs to ("Run-rate window must be …" → "Run-rate window") */
+const fieldFor = (e: string) => { const subj = e.split(/ must | between /)[0].toLowerCase(); return ASSUMPTION_META.find(m => m.label.toLowerCase().startsWith(subj) || subj.startsWith(m.label.toLowerCase().replace(/ \(.*$/, '')))?.key ?? null; };
+const ErrorsCtx = createContext<string[]>([]);
+
 function Field({ k, value, onChange, pct, step = 1, signed }: { k: string; value: number; onChange: (v: number) => void; pct?: boolean; step?: number; signed?: boolean }) {
   const m = meta(k);
+  const err = useContext(ErrorsCtx).find(e => fieldFor(e) === k);
   const shown = pct ? Math.round(value * 1000) / 10 : value;
   return (
     <label title={m?.why}>
@@ -21,6 +26,7 @@ function Field({ k, value, onChange, pct, step = 1, signed }: { k: string; value
           onChange={e => onChange(e.target.value === '' ? NaN : pct ? Number(e.target.value) / 100 : Number(e.target.value))} data-testid={`set-${k}`} />
         {pct && <span className="hint">%</span>}
       </span>
+      {err && <span className="field-error" data-testid={`err-${k}`}>{err}</span>}
       {m?.why && <span className="sub">{m.why}</span>}
     </label>
   );
@@ -32,6 +38,7 @@ export function Settings({ st, actions }: { st: AppState; actions: Actions }) {
   const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const dirty = JSON.stringify(a) !== JSON.stringify(withDefaults(saved));
   const errors = useMemo(() => validateAssumptions(a), [a]);
+
   const channels = useMemo(() => [...new Set([...st.ds.tables.campaigns.map(c => String(c.channel)), ...Object.keys(a.elasticity.byChannel), ...a.personas.flatMap(p => p.channels)])].sort(), [st.ds, a]);
   const present = new Set(st.ds.tables.campaigns.map(c => String(c.channel)));
   const eventTypes = useMemo(() => [...new Set([...EVENT_TYPES, ...st.ds.tables.interactions.map(i => String(i.event_type)), ...a.defaultIntentSignals])], [st.ds, a.defaultIntentSignals]);
@@ -52,22 +59,11 @@ export function Settings({ st, actions }: { st: AppState; actions: Actions }) {
   };
 
   return (
-    <>
+    <ErrorsCtx.Provider value={errors}>
       <div className="page-head">
         <h2>Settings</h2>
         <p>Assumptions and decision rules <Mark kind="assumption" /> — not facts from the data. Saved in this dataset’s workspace; every screen and the copilot use them.</p>
       </div>
-      <div className="panel" style={{ position: 'sticky', top: 0, zIndex: 2 }}>
-        <div className="row">
-          <button className="btn primary" disabled={!dirty} onClick={save} data-testid="settings-save">Save changes</button>
-          <button className="btn" disabled={!dirty} onClick={() => { setA(clone(withDefaults(saved))); setMsg(null); }}>Discard</button>
-          <button className="btn danger" onClick={reset} data-testid="settings-reset">Reset to defaults</button>
-          {dirty && <span className="hint">Unsaved changes</span>}
-        </div>
-        {errors.length > 0 && <div className="msg err" style={{ marginTop: 8 }}>{errors.map(e => <div key={e}>{e}</div>)}</div>}
-        {msg && <div className={`msg ${msg.kind}`} style={{ marginTop: 8 }} data-testid="settings-msg">{msg.text}</div>}
-      </div>
-
       <div className="panel">
         <header><h3>Projection &amp; signals</h3></header>
         <div className="form-grid settings-grid">
@@ -146,6 +142,16 @@ export function Settings({ st, actions }: { st: AppState; actions: Actions }) {
       </div>
         </Details>
       </div>
-    </>
+      <div className="panel settings-bar" data-testid="settings-bar">
+        {errors.length > 0 && <div className="msg err">{errors.filter(e => !fieldFor(e)).map(e => <div key={e}>{e}</div>)}{errors.some(e => fieldFor(e)) && <div>Fix the fields marked in red.</div>}</div>}
+        {msg && <div className={`msg ${msg.kind}`} data-testid="settings-msg">{msg.text}</div>}
+        <div className="form-actions" style={{ marginTop: 0 }}>
+          {dirty && <span className="hint" style={{ marginRight: 'auto' }}>Unsaved changes</span>}
+          <button className="btn danger" onClick={reset} data-testid="settings-reset">Reset to defaults</button>
+          <button className="btn" disabled={!dirty} onClick={() => { setA(clone(withDefaults(saved))); setMsg(null); }}>Discard</button>
+          <button className="btn primary" disabled={!dirty} onClick={save} data-testid="settings-save">Save changes</button>
+        </div>
+      </div>
+    </ErrorsCtx.Provider>
   );
 }

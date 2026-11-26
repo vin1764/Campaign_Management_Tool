@@ -47,16 +47,6 @@ export function TopBar({ st, actions, onCopilot, copilotOpen }: { st: AppState; 
           {st.ws.edits.length > 0 && <b>· {st.ws.edits.length} edit{st.ws.edits.length === 1 ? '' : 's'}</b>}
         </span>
         <input ref={file} type="file" accept=".xlsx" hidden onChange={e => onFile(e.target.files?.[0])} data-testid="upload-input" />
-        <div className="menu">
-          <button className="btn" data-testid="data-menu" aria-expanded={menu} onClick={() => setMenu(m => !m)}>Data ▾</button>
-          {menu && <div className="menu-list" data-testid="data-menu-list" onClick={() => setMenu(false)}>
-            <button className="btn" onClick={() => file.current?.click()} disabled={!!busy}>Upload .xlsx</button>
-            <button className="btn" data-testid="download-xlsx" disabled={!!busy}
-              title="The active dataset with all data edits applied, in the upload format: change it in Excel and upload it again."
-              onClick={async () => { const { downloadDataset } = await import('../engine/exportXlsx'); downloadDataset(active.pack, st.ws.edits); }}>Download data (.xlsx)</button>
-            <button className="btn" data-testid="reset-original" onClick={() => { if (confirm(resetMessage(st.shared, active.kind === 'upload'))) actions.resetToOriginal(); }}>Reset to original</button>
-          </div>}
-        </div>
       </div>
 
       <span className="spacer" />
@@ -69,7 +59,18 @@ export function TopBar({ st, actions, onCopilot, copilotOpen }: { st: AppState; 
       <span className={`pill ${save.state}`} title={save.error ? `Shared save unavailable: ${save.error}. Your changes are kept in this browser.` : (save.state === 'local' ? 'No Supabase keys configured: saved in this browser only.' : '')} data-testid="save-status">
         {save.state === 'saving' ? 'Saving…' : save.state === 'saved' ? 'Saved' : save.state === 'local' ? (save.label || 'Offline (this browser only)') : save.state === 'error' ? save.label : '…'}
       </span>
-      <button className="btn link" onClick={() => setHowto(true)} data-testid="howto-open">How to test this</button>
+      <button className="btn" onClick={() => setHowto(true)} data-testid="howto-open">How to test this</button>
+      <div className="menu">
+          <button className="btn" data-testid="data-menu" aria-expanded={menu} onClick={() => setMenu(m => !m)}>Data ▾</button>
+          {menu && <div className="menu-list" data-testid="data-menu-list" onClick={() => setMenu(false)}>
+            <button className="btn" onClick={() => file.current?.click()} disabled={!!busy}>Upload .xlsx</button>
+            <button className="btn" data-testid="download-xlsx" disabled={!!busy}
+              title="The active dataset with all data edits applied, in the upload format: change it in Excel and upload it again."
+              onClick={async () => { const { downloadDataset } = await import('../engine/exportXlsx'); downloadDataset(active.pack, st.ws.edits); }}>Download data (.xlsx)</button>
+            <button className="btn" data-testid="reset-original" onClick={() => { if (confirm(resetMessage(st.shared, active.kind === 'upload'))) actions.resetToOriginal(); }}>Reset to original</button>
+          </div>}
+        </div>
+
       {howto && <HowToTest onClose={() => setHowto(false)} />}
       <button className="btn primary" onClick={onCopilot} aria-pressed={copilotOpen} data-testid="copilot-toggle">{copilotOpen ? 'Close Copilot' : 'Ask Copilot'}</button>
 

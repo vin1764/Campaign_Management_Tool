@@ -60,7 +60,7 @@ export function TasksTab({ st, actions }: { st: AppState; actions: Actions }) {
         </select>
         <div className="row">
           {(['all', 'overdue', 'week'] as Due[]).map(d => (
-            <button key={d} className={`btn small ${due === d ? 'primary' : ''}`} onClick={() => setDue(d)}>
+            <button key={d} className={`btn small ${due === d ? 'on' : ''}`} aria-pressed={due === d} onClick={() => setDue(d)}>
               {d === 'all' ? 'Any deadline' : d === 'overdue' ? `Overdue (${counts.overdue})` : `Due in 7 days (${counts.week})`}
             </button>))}
         </div>
@@ -77,7 +77,7 @@ export function TasksTab({ st, actions }: { st: AppState; actions: Actions }) {
         saveLabel={editing.id ? 'Save changes' : 'Create task'} onSave={saveDraft} onCancel={() => { setEditing(null); setErr(null); }} />}
 
       <table className="grid" data-testid="tasks-table">
-        <thead><tr><th>Task</th><th>Owner</th><th>Deadline</th><th>Status</th><th>Campaign</th><th>KPI</th><th className="r">Target</th><th>Created by</th><th></th></tr></thead>
+        <thead><tr><th>Task</th><th>Owner</th><th>Deadline</th><th>Status</th><th>Campaign</th><th>KPI</th><th className="r">Target</th><th>Created by</th><th className="actions">Actions</th></tr></thead>
         <tbody>
           {shown.map(t => (
             <tr key={t.id}>
@@ -93,7 +93,7 @@ export function TasksTab({ st, actions }: { st: AppState; actions: Actions }) {
               <td>{t.kpi || <span className="hint">—</span>}</td>
               <td className="r">{t.kpi_target != null ? <Num v={t.kpi_target} kind="assumption" note="target set by the team" /> : <span className="hint">—</span>}</td>
               <td><span className={`badge ${t.created_by}`} title={t.created_by === 'ai' ? 'Created by the copilot after a user confirmed it' : t.created_by === 'seed' ? 'Sample generated at workspace creation' : 'Created by a person'}>{t.created_by}</span></td>
-              <td className="r" style={{ whiteSpace: 'nowrap' }}>
+              <td className="actions">
                 <button className="btn small" onClick={() => { setErr(null); setEditing({ id: t.id, draft: { title: t.title, description: t.description, campaign_id: t.campaign_id, owner: t.owner, due: t.due, status: t.status, priority: t.priority, kpi: t.kpi ?? '', kpi_target: t.kpi_target ?? null, evidence: t.evidence } }); }}>Edit</button>{' '}
                 <button className="btn small danger" onClick={() => remove(t)}>Delete</button>
               </td>

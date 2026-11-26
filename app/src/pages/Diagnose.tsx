@@ -6,7 +6,7 @@ import { addTask, type TaskDraft } from '../engine/workspace';
 import type { Actions, AppState } from '../state/useApp';
 import { peopleNames } from '../ui/nav';
 import { Mark, Num } from '../ui/Num';
-import { Details, Verdict } from '../ui/Layout';
+import { ActionList, ActionRow, Details, Verdict } from '../ui/layout';
 import { diagnoseVerdict, flagsTitle, funnelTitle, leaksTitle, signalsSummary } from '../ui/verdicts';
 import { TaskForm } from './manage/TaskForm';
 import { draftError } from '../state/taskFilters';
@@ -79,25 +79,22 @@ export function Diagnose({ st, actions }: { st: AppState; actions: Actions }) {
 
       <div className="panel" data-testid="flags">
         <header><h3>{flagsTitle(d.flags)}</h3><span className="hint">Grouped by campaign, highest severity first. Thresholds are assumptions<Mark kind="assumption" /> (Settings).</span></header>
-        <table className="grid">
-          <tbody>
-            {flagGroups.flatMap(([g, fs]) => [
-              <tr key={`g-${g}`} className="group"><td colSpan={3}><b>{g}</b></td></tr>,
-              ...fs.map((f, i) => (
-                <tr key={`${g}-${i}`} data-testid="flag-row">
-                  <td style={{ width: 80 }}><span className={`sev ${f.severity}`}>{f.severity}</span></td>
-                  <td><b>{f.message}</b><span className="sub">{f.kind} · {f.evidence}</span></td>
-                  <td className="r"><button className="btn small" onClick={() => open(taskDraftFromFlag(f, s, st.me))} data-testid="flag-task">Create task</button></td>
-                </tr>))])}
-            {!d.flags.length && <tr><td colSpan={3} className="empty">No flags at this date.</td></tr>}
-          </tbody>
-        </table>
-        {d.flags.length > FLAGS_SHOWN && <button className="btn small" data-testid="flags-all" onClick={() => setAllFlags(v => !v)}>{allFlags ? 'Show fewer' : `Show all ${d.flags.length}`}</button>}
+        <ActionList testid="flag-list">
+          {flagGroups.map(([g, fs]) => (
+            <div key={g}>
+              <div className="ar-group">{g}</div>
+              {fs.map((f, i) => (
+                <ActionRow key={i} testid="flag-row" lead={<span className={`sev ${f.severity}`}>{f.severity}</span>} title={f.message} sub={`${f.kind} · ${f.evidence}`}
+                  actions={<button className="btn" onClick={() => open(taskDraftFromFlag(f, s, st.me))} data-testid="flag-task">Create task</button>} />))}
+            </div>))}
+          {!d.flags.length && <p className="empty">No flags at this date.</p>}
+        </ActionList>
+        {d.flags.length > FLAGS_SHOWN && <footer className="card-footer"><button className="btn" data-testid="flags-all" onClick={() => setAllFlags(v => !v)}>{allFlags ? 'Show fewer' : `Show all ${d.flags.length}`}</button></footer>}
       </div>
 
       <div className="panel" data-testid="leaks-panel">
         <header><h3>{leaksTitle(leaks)}</h3><span className="hint">People already reached, lost between stages — largest first. Open a row for the full explanation and the people.</span></header>
-        <div data-testid="leaks" className="leaklist">
+        <div data-testid="leaks" className="leaklist action-list">
           {[...leaks].sort((a, b) => b.count - a.count).map(l => <LeakCard key={l.key} l={l} onTask={() => open(taskDraftFromLeak(l, s, st.me))} />)}
         </div>
       </div>
@@ -146,15 +143,12 @@ function LeakCard({ l, onTask }: { l: Leak; onTask: () => void }) {
   const slice = flat.slice(page * PAGE, page * PAGE + PAGE);
   return (
     <div className={`panel leakrow ${showPeople ? 'open' : ''}`} data-testid={`leak-${l.key}`}>
-      <div className="leakhead">
-        <b className="cnt"><Num v={l.count} /></b>
-        <div className="what"><b>{l.label}</b> <span className="badge">{l.stage}</span>
-          <span className={`sub ${showPeople ? '' : 'clamp1'}`}>{l.why}</span></div>
-        <div className="row">
-          <button className="btn small primary" onClick={onTask} data-testid="leak-task">Create task</button>
-          {l.count > 0 && <button className="btn small" onClick={() => setShowPeople(v => !v)} data-testid="leak-people">{showPeople ? 'Close' : `Details & ${l.count} people`}</button>}
-        </div>
-      </div>
+      <ActionRow lead={<b className="cnt"><Num v={l.count} /></b>} title={<>{l.label} <span className="badge">{l.stage}</span></>}
+        sub={<span className={showPeople ? '' : 'clamp1'}>{l.why}</span>}
+        actions={<>
+          <button className="btn" onClick={onTask} data-testid="leak-task">Create task</button>
+          {l.count > 0 && <button className="btn" onClick={() => setShowPeople(v => !v)} data-testid="leak-people">{showPeople ? 'Close' : `Details & ${l.count} people`}</button>}
+        </>} />
       {showPeople && (
         <>
           <p style={{ margin: '6px 0' }}><span className={`badge ${l.evidence === 'hypothesis' ? 'seed' : ''}`}>{EVIDENCE_LABEL[l.evidence]}</span> <b>Suggested action:</b> {l.suggestedAction}</p>

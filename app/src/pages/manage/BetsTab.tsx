@@ -73,7 +73,7 @@ export function BetsTab({ st, actions }: { st: AppState; actions: Actions }) {
               {b.status === 'running' && <div className={`msg ${sug.suggestion === 'stop' ? 'err' : sug.suggestion === 'scale' ? 'ok' : 'info'}`} style={{ marginTop: 8 }} data-testid="bet-suggestion">
                 Suggested: <b>{sug.suggestion}</b> — {sug.reason}</div>}
               {b.status !== 'running' && <p className="hint">Set the status to “running” to get a suggestion from the thresholds.</p>}
-              <div className="row"><button className="btn small" onClick={() => { setErr([]); setEdit(b); }}>Edit</button><button className="btn small danger" onClick={() => remove(b)}>Delete</button></div>
+              <div className="form-actions"><button className="btn danger" onClick={() => remove(b)}>Delete</button><button className="btn" onClick={() => { setErr([]); setEdit(b); }}>Edit</button></div>
             </div>);
         })}
         {!bets.length && <div className="panel empty">No bets yet.</div>}
@@ -112,9 +112,9 @@ function BetForm({ b, onChange, err, names, campaigns, onSave, onCancel }: {
           </label>))}</div>
       </div>
       <datalist id="bet-people">{names.map(n => <option key={n} value={n} />)}</datalist>
-      <div className="row" style={{ marginTop: 10 }}>
-        <button className="btn primary" onClick={onSave} data-testid="bet-save">Save bet</button>
+      <div className="form-actions">
         <button className="btn" onClick={onCancel}>Cancel</button>
+        <button className="btn primary" onClick={onSave} data-testid="bet-save">Save bet</button>
       </div>
     </div>
   );

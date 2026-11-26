@@ -95,31 +95,41 @@ function ProposalCard({ turnId, p, st, actions, conversation, setConversation }:
       </div>}
       <span className="hint">Why: {p.proposal.rationale}</span>
       {err && <div className="msg err">{err}</div>}
-      <div className="row">
-        <button className="btn primary small" data-testid="proposal-yes" onClick={confirm}>Confirm</button>
-        <button className="btn small" data-testid="proposal-edit" onClick={() => setEdit(v => !v)}>{edit ? 'Done editing' : 'Edit'}</button>
-        <button className="btn small" data-testid="proposal-no" onClick={() => { const r = declineProposal(st.ws, conversation, turnId, p.id, st.me); actions.mutateWs(() => r.ws); setConversation(r.conversation); }}>Dismiss</button>
+      <div className="form-actions" style={{ marginTop: 4 }}>
+        <button className="btn" data-testid="proposal-no" onClick={() => { const r = declineProposal(st.ws, conversation, turnId, p.id, st.me); actions.mutateWs(() => r.ws); setConversation(r.conversation); }}>Dismiss</button>
+        <button className="btn" data-testid="proposal-edit" onClick={() => setEdit(v => !v)}>{edit ? 'Done editing' : 'Edit'}</button>
+        <button className="btn primary" data-testid="proposal-yes" onClick={confirm}>Confirm</button>
       </div>
     </div>
   );
 }
 
-function Sources({ t }: { t: Turn }) {
+/** One aligned line under each answer: the numbers-checked badge and a "Sources" toggle; the sources open below it. */
+function AnswerMeta({ t }: { t: Turn }) {
+  const [open, setOpen] = useState(false);
   const tools = [...new Set(t.steps.map(s => TOOL_LABEL[s.name] ?? s.name))];
   const models = [...new Set(t.models ?? [])];
-  if (!tools.length && !t.errorDetail && !models.length) return null;
+  const hasSources = tools.length > 0 || !!t.errorDetail || models.length > 0;
+  if (!t.grounding && !hasSources) return null;
   return (
-    <details className="working sources">
-      <summary>Sources</summary>
-      {tools.length > 0 && <div>Used: {tools.join(', ')}{t.prefetched?.length ? <span className="hint"> ({t.prefetched.length} fetched by the app before asking the AI)</span> : null}</div>}
-      {models.length > 0 && <div className="model-line" data-testid="model-line">replied by {models.join(' → ')}</div>}
-      {(t.steps.length > 0 || t.errorDetail) && <details className="raw"><summary>Raw tool results</summary>
-        {t.steps.map((s, i) => (
-          <div key={i} className="step"><code>{s.name}({JSON.stringify(s.args)})</code>{!s.ok && <span className="badge bad">error</span>}
-            <pre>{JSON.stringify(s.result, null, 1).slice(0, 4000)}</pre></div>))}
-        {t.errorDetail && <div className="step"><code>error from the server</code><pre data-testid="error-detail">{t.errorDetail}</pre></div>}
-      </details>}
-    </details>
+    <>
+      <div className="meta">
+        {t.grounding && (t.grounding.grounded
+          ? <span className="check ok" data-testid="grounded" title="Every number in this answer matches the dashboard's own calculations.">✓ Numbers checked</span>
+          : <span className="check warn" data-testid="ungrounded" title={`Not found in the dashboard's calculations: ${t.grounding.missing.join(', ')}`}>⚠ {t.grounding.missing.length} number{t.grounding.missing.length === 1 ? '' : 's'} couldn't be checked</span>)}
+        {hasSources && <button className="toggle" aria-expanded={open} onClick={() => setOpen(o => !o)} data-testid="sources-toggle">Sources {open ? '▴' : '▾'}</button>}
+      </div>
+      {open && <div className="working sources" data-testid="sources">
+        {tools.length > 0 && <div>Used: {tools.join(', ')}{t.prefetched?.length ? <span className="hint"> ({t.prefetched.length} fetched by the app before asking the AI)</span> : null}</div>}
+        {models.length > 0 && <div className="model-line" data-testid="model-line">replied by {models.join(' → ')}</div>}
+        {(t.steps.length > 0 || t.errorDetail) && <details className="raw"><summary>Raw tool results</summary>
+          {t.steps.map((s, i) => (
+            <div key={i} className="step"><code>{s.name}({JSON.stringify(s.args)})</code>{!s.ok && <span className="badge bad">error</span>}
+              <pre>{JSON.stringify(s.result, null, 1).slice(0, 4000)}</pre></div>))}
+          {t.errorDetail && <div className="step"><code>error from the server</code><pre data-testid="error-detail">{t.errorDetail}</pre></div>}
+        </details>}
+      </div>}
+    </>
   );
 }
 
@@ -214,12 +224,7 @@ export function CopilotPanel({ open, onClose, st, actions }: { open: boolean; on
               </div>}
               {t.answer && <Markdown text={t.answer} />}
               {t.proposals.map(p => <ProposalCard key={p.id} turnId={t.id} p={p} st={st} actions={actions} conversation={conversation} setConversation={setConversation} />)}
-              <div className="meta">
-                {t.grounding && (t.grounding.grounded
-                  ? <span className="check ok" data-testid="grounded" title="Every number in this answer matches the dashboard's own calculations.">✓ Numbers checked</span>
-                  : <span className="check warn" data-testid="ungrounded" title={`Not found in the dashboard's calculations: ${t.grounding.missing.join(', ')}`}>⚠ {t.grounding.missing.length} number{t.grounding.missing.length === 1 ? '' : 's'} couldn't be checked</span>)}
-              </div>
-              <Sources t={t} />
+              <AnswerMeta t={t} />
             </div>
           </div>))}
         {busy && <div className="thinking" data-testid="copilot-progress"><span className="dots"><i /><i /><i /></span> Thinking…</div>}

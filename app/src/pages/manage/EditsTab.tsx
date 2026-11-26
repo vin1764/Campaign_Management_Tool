@@ -100,10 +100,10 @@ function CheckinEditor({ st, actions, who }: EP) {
       </div>
       {person && <>
         <table className="grid" style={{ marginTop: 8 }}>
-          <thead><tr><th>When</th><th>Result</th><th>Verification</th><th>Source</th><th></th></tr></thead>
+          <thead><tr><th>When</th><th>Result</th><th>Verification</th><th>Source</th><th className="actions">Actions</th></tr></thead>
           <tbody>
             {rows.map(c => <tr key={c.event_id}><td>{String(c.occurred_at).slice(0, 16).replace('T', ' ')}</td><td>{c.result}</td><td>{c.verification}</td><td>{c.source}</td>
-              <td className="r"><button className="btn small danger" onClick={() => run(() => deleteCheckinEdit(ds, String(c.event_id), who))} data-testid="checkin-delete">Remove</button></td></tr>)}
+              <td className="actions"><button className="btn small danger" onClick={() => run(() => deleteCheckinEdit(ds, String(c.event_id), who))} data-testid="checkin-delete">Remove</button></td></tr>)}
             {!rows.length && <tr><td colSpan={5} className="empty">No check-ins for {person.person_name}.</td></tr>}
           </tbody>
         </table>
@@ -113,7 +113,7 @@ function CheckinEditor({ st, actions, who }: EP) {
           <label>Date<input type="date" value={date} onChange={e => setDate(e.target.value)} /></label>
           <label>Time (IST)<input type="time" value={time} onChange={e => setTime(e.target.value)} /></label>
         </div>
-        <button className="btn primary" style={{ marginTop: 8 }} onClick={() => run(() => addCheckinEdit(ds, String(person.person_id), { result, verification: ver, occurredAt: `${date}T${time}:00+05:30` }, who))}>Add check-in</button>
+        <div className="form-actions"><button className="btn primary" onClick={() => run(() => addCheckinEdit(ds, String(person.person_id), { result, verification: ver, occurredAt: `${date}T${time}:00+05:30` }, who))}>Add check-in</button></div>
       </>}
     </div>
   );
@@ -170,7 +170,7 @@ function TargetEditor({ st, actions, who }: EP) {
           <label>Version<select value={v} onChange={e => { setV(e.target.value); setVals({}); }}>{versions.map(t => <option key={t.target_version} value={t.target_version}>{t.target_version} (from {istDate(t.effective_at)})</option>)}</select></label>
           {TARGET_FIELDS.map(f => <label key={f}>{TARGET_LABEL[f]}<input className="num" type="number" placeholder={String(row?.[f] ?? '')} value={vals[f] ?? ''} onChange={e => setVals({ ...vals, [f]: e.target.value })} /></label>)}
         </div>
-        <button className="btn primary" style={{ marginTop: 8 }} onClick={() => run(() => targetEdit(ds, v, vals, who)) && setVals({})}>Save target changes</button>
+        <div className="form-actions"><button className="btn primary" onClick={() => run(() => targetEdit(ds, v, vals, who)) && setVals({})}>Save target changes</button></div>
       </>}
     </div>
   );
@@ -187,7 +187,7 @@ function EditLog({ st, actions }: { st: AppState; actions: Actions }) {
         <button className="btn danger" disabled={!edits.length} data-testid="reset-edits" onClick={() => { if (confirm(`Undo all ${edits.length} data edits and go back to the source data?`)) actions.resetEdits(); }}>Reset all edits</button>
       </header>
       <table className="grid">
-        <thead><tr><th>When</th><th>Who</th><th>What</th><th>Before → after</th><th></th></tr></thead>
+        <thead><tr><th>When</th><th>Who</th><th>What</th><th>Before → after</th><th className="actions">Actions</th></tr></thead>
         <tbody>
           {edits.map(e => (
             <tr key={e.id}>
@@ -195,7 +195,7 @@ function EditLog({ st, actions }: { st: AppState; actions: Actions }) {
               <td>{e.actor ?? e.by}{e.by === 'ai' && <span className="badge ai">ai</span>}</td>
               <td>{e.summary ?? `${e.op} ${e.table} ${e.key ?? ''}`}</td>
               <td>{editDiff(e).map(d => <div key={d.field}><span className="hint">{d.field}:</span> {show(d.before)} → <b>{show(d.after)}</b></div>)}</td>
-              <td className="r"><button className="btn small" onClick={() => actions.undoEdit(e.id)} data-testid="undo">Undo</button></td>
+              <td className="actions"><button className="btn small" onClick={() => actions.undoEdit(e.id)} data-testid="undo">Undo</button></td>
             </tr>))}
           {!edits.length && <tr><td colSpan={5} className="empty">No edits yet — the analytics show the source data.</td></tr>}
         </tbody>

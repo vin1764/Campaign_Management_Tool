@@ -84,13 +84,44 @@ const ask = async q => {
 };
 // "Sources" toggle under each answer: plain-language tools + model; the raw tool calls are one level deeper
 const workingText = async t => {
-  if (!(await t.locator('details.working[open]').count())) await t.locator('details.working > summary').click();
+  if (!(await t.locator('[data-testid="sources"]').count())) await t.locator('[data-testid="sources-toggle"]').click();
   if (await t.locator('details.raw').count() && !(await t.locator('details.raw[open]').count())) await t.locator('details.raw > summary').click();
-  return t.locator('details.working').innerText();
+  return t.locator('[data-testid="sources"]').innerText();
 };
 const SHOWUP_Q = 'Which campaign has the worst show-up problem, and what should we do?';
 const showUpIn = txt => Number((/show-up (\d+(?:\.\d+)?)%/.exec(txt) ?? [])[1]);
 
+
+/** Layout audit: in every ActionRow list the buttons' right edges line up (±1px) and each button is vertically centred
+ * on its row (±2px), on every screen at 1280 / 1440 / 1920 px. */
+async function alignAudit(label) {
+  const bad = []; let rowsSeen = 0;
+  for (const w of [1280, 1440, 1920]) {
+    await page.setViewportSize({ width: w, height: 900 });
+    for (const p of ['overview', 'channels', 'diagnose', 'manage/tasks', 'manage/edits', 'settings']) {
+      await page.evaluate(h => { location.hash = '/' + h; }, p);
+      await page.waitForTimeout(300);
+      const r = await page.evaluate(() => {
+        const out = []; let n = 0;
+        document.querySelectorAll('.action-list').forEach((list, li) => {
+          const rows = [...list.querySelectorAll('.action-row')].filter(x => x.querySelector('.ar-actions .btn'));
+          n += rows.length;
+          const rights = rows.map(x => x.querySelector('.ar-actions').getBoundingClientRect().right);
+          if (rights.length > 1 && Math.max(...rights) - Math.min(...rights) > 1) out.push(`list ${li}: right edges ${Math.min(...rights).toFixed(1)}–${Math.max(...rights).toFixed(1)}`);
+          rows.forEach((row, ri) => {
+            const rb = row.getBoundingClientRect(), c = rb.top + rb.height / 2;
+            row.querySelectorAll('.ar-actions .btn').forEach(b => { const bb = b.getBoundingClientRect(); const d = bb.top + bb.height / 2 - c; if (Math.abs(d) > 2) out.push(`list ${li} row ${ri}: button off-centre ${d.toFixed(1)}px`); });
+          });
+        });
+        return { out, n };
+      });
+      rowsSeen += r.n;
+      if (r.out.length) bad.push(`${w}px ${p}: ${r.out.slice(0, 2).join('; ')}`);
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  check(`[${label}] layout: action buttons line up on the right (±1px) and sit centred in their rows (±2px) at 1280/1440/1920 (${rowsSeen} rows)`, bad.length === 0 && rowsSeen > 0, bad.slice(0, 3).join(' | '));
+}
 
 /** Overview + Channels checks, shared by both datasets */
 async function checkScreens(label, exp) {
@@ -101,7 +132,7 @@ async function checkScreens(label, exp) {
   check(`[${label}] overview: the funnel highlights exactly one step (the biggest fixable leak) in red`, (await page.locator('[data-testid="funnel"] .barrow.hot').count()) === 1);
   check(`[${label}] overview: no "D" badges; "A" only on assumptions`, (await page.locator('main .mk-data').count()) === 0);
   await openDetails();
-  const acts = await page.locator('[data-testid="week-action"]').allInnerTexts();
+  const acts = await page.locator('[data-testid="week-action"] .ar-title').allInnerTexts();
   check(`[${label}] overview: "Do this week" = up to 3 computed actions, no goal-gap / status item`, acts.length > 0 && acts.length <= 3 && !acts.some(a => /goal/i.test(a)), acts.map(a => a.split('\n')[0]).join(' | '));
   if (label === '2025') check('[2025] overview: the first action merges show-up across the flagged campaigns', /^Fix show-up on .+ and .+: \d+% of registrants came/.test(acts[0] ?? ''), acts[0]);
   check(`[${label}] overview: identified counts only people identified by the deadline`, (await kpi('target-identified')) === exp.identified, String(await kpi('target-identified')));
@@ -153,7 +184,7 @@ async function checkScreens(label, exp) {
   check(`[${label}] diagnose: bottleneck step with the most recoverable visitors highlighted`, (await page.locator('[data-testid="top-step"]').count()) === 1 && /\+[\d,]+\s*A?\s*visitors/.test(await text('[data-testid="top-step"]')), await text('[data-testid="top-step"]'));
   check(`[${label}] diagnose: +N values labelled upper bounds, not additive`, /upper bound/i.test(await text('[data-testid="bottleneck"]')) && /not additive|don.t add|do not add/i.test(await text('[data-testid="bottleneck"]')));
   if (exp.untestable) check(`[${label}] diagnose: untestable signals listed in one line`, /not testable/i.test(await text('[data-testid="untestable-signals"]')));
-  check(`[${label}] diagnose: flags listed with evidence`, (await page.locator('[data-testid="flags"] tbody tr').count()) > 0);
+  check(`[${label}] diagnose: flags listed with evidence`, (await page.locator('[data-testid="flag-row"]').count()) > 0);
   check(`[${label}] diagnose: leak cards`, (await page.locator('[data-testid="leaks"] > .panel').count()) >= 5);
   check(`[${label}] diagnose: show-up signal lifts table`, (await page.locator('[data-testid="signals"] tbody tr').count()) > 0);
   const leakWithPeople = page.locator('[data-testid="leaks"] > .panel').filter({ has: page.locator('[data-testid="leak-people"]') }).first();
@@ -200,6 +231,8 @@ await page.waitForSelector('[data-testid="kpi-visitors"]');
 await checkScreens('2025', { visitors: 2050, registrations: 2800, identified: 3500, identifiedAfter: 125, untestable: true, phase: 'Post-event', targetVersion: lastTarget25.target_version,
   admitted: 1925, awc: 0, awr: 0, walkIns: 125, versions: 2, campaigns: campaigns25.length, unmapped: null });
 await go('overview', '[data-testid="kpi-visitors"]');
+await alignAudit('2025');
+await go('overview', '[data-testid="kpi-visitors"]');
 await closeDetails();
 await shot('01-overview-2025.png', true);
 await go('channels', '[data-testid="channels-table"]');
@@ -236,6 +269,7 @@ await checkScreens('2026', { visitors: E26.visitors, registrations: E26.registra
   admitted: E26.funnel.admitted, awc: E26.side.attended_without_confirming, awr: E26.side.attended_without_registering, walkIns: E26.side.walk_ins,
   versions: 3, campaigns: Object.keys(E26.per_campaign).length, zeroSpendId: Object.entries(E26.per_campaign).find(([, v]) => v.spend === 0)?.[0], unmapped: 'radio' });
 await shot('05-channels-personas-2026.png', true);
+await alignAudit('2026');
 await go('settings', '[data-testid="settings-save"]');
 check('settings: elasticity and persona mapping are collapsed by default (secondary)', (await page.locator('[data-testid="settings-personas"]').count()) === 0);
 await openDetails();
@@ -388,7 +422,7 @@ await page.waitForFunction(() => !document.querySelector('[data-testid="copilot-
 const retried = page.locator('[data-testid="turn"]').last();
 check('busy model: Retry resends the same question and replaces the failed turn', (await page.locator('[data-testid="turn"]').count()) === turnsBeforeRetry && (await retried.locator('[data-testid="grounded"]').count()) === 1);
 await workingText(retried);
-check('copilot: "Sources" shows the tools in plain words and which model replied', (await retried.locator('[data-testid="model-line"]').innerText()).includes('scripted-fake') && /Overview figures/.test(await retried.locator('details.working').innerText()));
+check('copilot: "Sources" shows the tools in plain words and which model replied', (await retried.locator('[data-testid="model-line"]').innerText()).includes('scripted-fake') && /Overview figures/.test(await retried.locator('[data-testid="sources"]').innerText()));
 check('copilot: "✓ Numbers checked" badge with the plain tooltip', (await retried.locator('[data-testid="grounded"]').innerText()).includes('Numbers checked') && /matches the dashboard/.test(await retried.locator('[data-testid="grounded"]').getAttribute('title')));
 const bub = await retried.locator('.bubble-user').boundingBox(), chatBox = await page.locator('[data-testid="copilot"] .chat').boundingBox();
 check('copilot: your question is a right-aligned bubble; no per-message dataset line; header "Copilot · as of"', bub.x + bub.width > chatBox.x + chatBox.width - 40 && bub.width < chatBox.width * 0.85
@@ -549,6 +583,8 @@ await page.getByRole('button', { name: 'Pre-event' }).click();
 await go('overview', '[data-testid="kpi-visitors"]');
 if (/\bNaN\b|Infinity|undefined/.test(await page.locator('main').innerText())) oddBad.push('overview pre-event');
 check('odd file: every screen renders with no crash, NaN, Infinity or "undefined" (also pre-event)', oddBad.length === 0, oddBad.join(','));
+await page.getByRole('button', { name: 'Latest' }).click();
+await alignAudit('odd file');
 await shot('15-odd-file-overview.png', true);
 await resetOriginal();
 await page.waitForFunction(() => document.querySelector('[data-testid="dataset-badge"]')?.textContent?.includes('Original dataset'));

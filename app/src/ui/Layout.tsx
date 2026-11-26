@@ -42,11 +42,15 @@ export function Details({ id, summary, children }: { id: string; summary: ReactN
 }
 
 /** A card whose title is a computed finding. */
-export function Card({ title, sub, testid, children, className = '' }: { title: ReactNode; sub?: ReactNode; testid?: string; children: ReactNode; className?: string }) {
+export function Card({ title, sub, testid, children, className = '', actions, footer }: { title: ReactNode; sub?: ReactNode; testid?: string; children: ReactNode; className?: string; actions?: ReactNode; footer?: ReactNode }) {
   return (
     <div className={`panel card ${className}`} data-testid={testid}>
-      <header><h3>{title}</h3>{sub && <span className="hint">{sub}</span>}</header>
+      <header className="card-header">
+        <div className="ch-text"><h3>{title}</h3>{sub && <div className="ch-sub">{sub}</div>}</div>
+        {actions && <div className="ch-actions">{actions}</div>}
+      </header>
       {children}
+      {footer && <footer className="card-footer">{footer}</footer>}
     </div>
   );
 }

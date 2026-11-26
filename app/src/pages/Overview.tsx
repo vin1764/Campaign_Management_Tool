@@ -10,7 +10,7 @@ import { addTask, type TaskDraft } from '../engine/workspace';
 import { draftError } from '../state/taskFilters';
 import type { Actions, AppState } from '../state/useApp';
 import { fmt } from '../ui/format';
-import { Card, Details, Tile, Verdict, type Tone } from '../ui/Layout';
+import { ActionList, ActionRow, Card, Details, Tile, Verdict, type Tone } from '../ui/layout';
 import { peopleNames } from '../ui/nav';
 import { Mark, Num } from '../ui/Num';
 import { costRatios, funnelTitle, moneyTitle, overviewVerdict, stepName, topStep } from '../ui/verdicts';
@@ -98,7 +98,8 @@ export function Overview({ st, actions }: { st: AppState; actions: Actions }) {
           status={<span data-testid="cost-benchmark">Decision benchmark <Num v={bench} f="inr" /> ({pre ? 'campaigns with spend' : 'campaign visitors only'}) <span className="info" title={COST_LABELS.explain}>ⓘ</span></span>} />
       </div>
 
-      <Card testid="funnel" title={funnelTitle(strip)} sub="People only, strictly nested from Confirmed down. Red = the step with the most to recover.">
+      <Card testid="funnel" title={funnelTitle(strip)} sub="People only, strictly nested from Confirmed down. Red = the step with the most to recover."
+        actions={<a className="btn" href="#/diagnose" data-testid="to-diagnose">Open Diagnose</a>}>
         <div className="bars">
           {people.map(x => {
             const b = stepInto(x.key);
@@ -115,7 +116,7 @@ export function Overview({ st, actions }: { st: AppState; actions: Actions }) {
           })}
         </div>
         {top && top.recoverable != null && <p className="lead" data-testid="funnel-recover">
-          +<Num v={Math.round(top.recoverable)} kind="assumption" note="upper bound for this step alone; not additive" /> visitors if {stepName(top)} matched the best campaign{top.best ? ` (${top.best.campaign_name})` : ''}. <a href="#/diagnose">See Diagnose →</a></p>}
+          +<Num v={Math.round(top.recoverable)} kind="assumption" note="upper bound for this step alone; not additive" /> visitors if {stepName(top)} matched the best campaign{top.best ? ` (${top.best.campaign_name})` : ''}.</p>}
         <Details id="overview-events" summary="Event stages (ads → form starts) and drop %">
           <table className="grid">
             <thead><tr><th>Step</th><th className="r">Count</th><th className="r">Drop from previous</th></tr></thead>
@@ -130,27 +131,28 @@ export function Overview({ st, actions }: { st: AppState; actions: Actions }) {
       </Card>
 
       <div className="grid2e">
-        <Card testid="money-card" title={moneyTitle(s)} sub={`Top ${topSpend.length} by spend · ${pre ? 'cost per registration' : 'cost per verified visitor'}`}>
-          <table className="grid compact">
+        <Card testid="money-card" title={moneyTitle(s)} sub={`Top ${topSpend.length} by spend · ${pre ? 'cost per registration' : 'cost per verified visitor'}`}
+          footer={<a className="btn" href="#/channels" data-testid="to-channels">Open Channels</a>}>
+          <table className="grid money">
+            <thead><tr><th>Campaign</th><th className="r">{pre ? 'Cost / reg.' : 'Cost / visitor'}</th><th className="r">vs benchmark</th><th className="r actions">Decision</th></tr></thead>
             <tbody>{topSpend.map(c => {
               const decision = dec.get(c.campaign_id);
               return (
                 <tr key={c.campaign_id}>
                   <td>{c.campaign_name}</td>
-                  <td className="r"><Num v={pre ? c.cpr : c.cpv} f="inr" />{ratio.has(c.campaign_id) && <span className="sub">{ratio.get(c.campaign_id)!.toFixed(1)}× benchmark</span>}</td>
-                  <td className="r"><span className={`decision ${decision ?? ''}`}>{decision}</span></td>
+                  <td className="r"><Num v={pre ? c.cpr : c.cpv} f="inr" /></td>
+                  <td className="r">{ratio.has(c.campaign_id) ? `${ratio.get(c.campaign_id)!.toFixed(1)}×` : '—'}</td>
+                  <td className="r actions"><span className={`decision ${decision ?? ''}`}>{decision}</span></td>
                 </tr>);
             })}</tbody>
           </table>
-          <a href="#/channels">All campaigns on Channels →</a>
         </Card>
-        <Card testid="actions-card" title={actionsList.length ? `Do this week: ${actionsList.length} action${actionsList.length === 1 ? '' : 's'}, starting with ${actionsList[0].text.split(/ on |:/)[0].toLowerCase()}` : 'Nothing to act on this week'} sub="Computed from the diagnosis: the step to fix first, the largest other leak, the most expensive campaign">
-          <ol className="actions">{actionsList.map(a => (
-            <li key={a.key} data-testid="week-action"><b>{a.text}</b>
-              <button className="btn small" data-testid="action-task" onClick={() => { setErr(null); setDraft(a.draft); }}>Create task</button>
-              {a.detail && <span className="sub">{a.detail}</span>}</li>))}
-          </ol>
-          {actionsList.length > 0 && <button className="btn primary small" data-testid="actions-bulk" onClick={() => setBulk(actionsList.map(a => a.draft))}>Create tasks ({actionsList.length})</button>}
+        <Card testid="actions-card" title={actionsList.length ? `Do this week: ${actionsList.length} action${actionsList.length === 1 ? '' : 's'}, starting with ${actionsList[0].text.split(/ on |:/)[0].toLowerCase()}` : 'Nothing to act on this week'} sub="Computed from the diagnosis: the step to fix first, the largest other leak, the most expensive campaign"
+          footer={actionsList.length > 0 && <button className="btn primary" data-testid="actions-bulk" onClick={() => setBulk(actionsList.map(a => a.draft))}>Create tasks ({actionsList.length})</button>}>
+          <ActionList testid="week-actions">{actionsList.map((a, i) => (
+            <ActionRow key={a.key} testid="week-action" lead={<span className="rank">{i + 1}</span>} title={a.text} sub={a.detail}
+              actions={<button className="btn" data-testid="action-task" onClick={() => { setErr(null); setDraft(a.draft); }}>Create task</button>} />))}
+          </ActionList>
         </Card>
       </div>
 
