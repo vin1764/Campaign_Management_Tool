@@ -3,7 +3,8 @@
 RISA Labs Growth APM assignment, **Challenge A: Attendee Growth**.
 Part 1 is the three-slide strategy. Part 2, this repo, is the working product: an analytics dashboard, a campaign and task manager, and an embedded AI copilot, all running on the provided attendee dataset or any file in the same format.
 
-<!-- PART 1: one-paragraph summary of the strategy (city choice, target, the five bets) goes here. -->
+**Part 1 in one paragraph:** <!-- fill: city choice, the visitor target (base vs stretch), the five bets in one line each -->
+→ full Part 1 below: [Part 1 — the strategy behind the product](#part-1--the-strategy-behind-the-product).
 
 **Live app:** https://campaignmanagementtool.vercel.app (deploy your own: [docs/DEPLOY.md](docs/DEPLOY.md))
 **Demo script:** [docs/DEMO.md](docs/DEMO.md) · **Decisions log:** [docs/DECISIONS.md](docs/DECISIONS.md) · **Screenshots:** [docs/screenshots/](docs/screenshots/)
@@ -122,7 +123,46 @@ The screens and the copilot use plain words (`app/src/ui/glossary.ts`; system pr
 | est. (tooltip "Estimate based on an editable assumption") | The assumption marker |
 | Gave details → Registered, Registered → Confirmed, Confirmed → Came, Came → Let in | The four funnel steps |
 
-<!-- PART 1: research, prioritization framework, assumptions and detailed calculations (funnel math, base vs stretch target) go here. -->
+## Part 1 — the strategy behind the product
+
+Filling this section is text only: replace each `<!-- fill -->` marker. The bets themselves go into the app with
+Manage → Bets → **Import bets** ([template](docs/bets-template.csv), [columns and KPI ids](docs/bets-template.md)).
+
+### Research
+<!-- fill: what was looked at (the dataset, comparable fests, no-show benchmarks), 3–5 findings, each with its source number -->
+
+### Target model
+<!-- fill: the funnel math — gave details → registered → confirmed → came → let in — with base vs stretch rates and the resulting visitor target -->
+
+| Step | Base rate | Stretch rate | Source / reasoning |
+|---|---|---|---|
+| Gave details → Registered | <!-- fill --> | <!-- fill --> | <!-- fill --> |
+| Registered → Confirmed | <!-- fill --> | <!-- fill --> | <!-- fill --> |
+| Confirmed → Came | <!-- fill --> | <!-- fill --> | <!-- fill --> |
+| Came → Let in | <!-- fill --> | <!-- fill --> | <!-- fill --> |
+| **Visitors** | <!-- fill --> | <!-- fill --> | |
+
+### Five bets and the prioritization framework
+<!-- fill: the framework (e.g. impact × confidence × cost) in two sentences -->
+
+| # | Bet | Hypothesis | KPI (id) | Owner | Budget | Score |
+|---|---|---|---|---|---|---|
+| 1 | <!-- fill --> | <!-- fill --> | <!-- fill --> | <!-- fill --> | <!-- fill --> | <!-- fill --> |
+| 2 | <!-- fill --> | <!-- fill --> | <!-- fill --> | <!-- fill --> | <!-- fill --> | <!-- fill --> |
+| 3 | <!-- fill --> | <!-- fill --> | <!-- fill --> | <!-- fill --> | <!-- fill --> | <!-- fill --> |
+| 4 | <!-- fill --> | <!-- fill --> | <!-- fill --> | <!-- fill --> | <!-- fill --> | <!-- fill --> |
+| 5 | <!-- fill --> | <!-- fill --> | <!-- fill --> | <!-- fill --> | <!-- fill --> | <!-- fill --> |
+
+### Indicators and thresholds
+<!-- fill: for each bet, the leading indicator, the scale / change / stop thresholds and when they are checked; these match the Import bets columns -->
+
+### Assumptions
+| Assumption | Value | Why / source | Where it lives in the app |
+|---|---|---|---|
+| <!-- fill --> | <!-- fill --> | <!-- fill --> | Settings / Import bets |
+
+### Sources
+<!-- fill: the three-slide PDF link and every research source, numbered as referenced above -->
 
 ## How "nothing hard-coded" is proven
 
@@ -233,4 +273,4 @@ To rebuild the verification fixtures (Python 3 with `pandas` and `openpyxl`), se
 - **IST only.** Snapshots use end-of-day IST, per the Field guide. A file declaring another timezone imports with a warning.
 - **Bundle size.** The main bundle is about 230 kB gzip (recharts). The xlsx parser and Supabase client load only when used.
 
-<!-- PART 1: links to the three-slide PDF and any research sources go here. -->
+Part 1 sources and the three-slide PDF: see [Part 1 → Sources](#sources).

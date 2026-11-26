@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { importBets, readBetRecords, replaceDraftBets, type BetsImport } from '../../engine/betsImport';
 import { BET_KPIS, betKpiValue, kpiDef, suggestBetStatus, validateBet, type Bet, type BetStatus } from '../../engine/bets';
 import { uid } from '../../engine/uid';
 import type { Actions, AppState } from '../../state/useApp';
@@ -23,6 +24,19 @@ export function BetsTab({ st, actions }: { st: AppState; actions: Actions }) {
   const bets = st.ws.bets ?? [];
   const [edit, setEdit] = useState<Bet | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  const file = useRef<HTMLInputElement>(null);
+  const [imp, setImp] = useState<(BetsImport & { fileName: string; fileError: string | null }) | null>(null);
+  const onFile = async (f?: File) => {
+    if (!f) return;
+    const { records, error } = readBetRecords(await f.text());
+    setImp({ ...(error ? { bets: [], errors: [], warnings: [] } : importBets(records, st.s)), fileName: f.name, fileError: error });
+  };
+  const confirmImport = () => {
+    if (!imp || imp.fileError || imp.errors.length) return;
+    const drafts = (st.ws.bets ?? []).filter(b => b.label === 'Sample').length;
+    actions.mutateWs(w => ({ ...w, bets: replaceDraftBets(w.bets ?? [], imp.bets), activity: [...w.activity, log(`Bets imported from ${imp.fileName}: ${imp.bets.length} added${drafts ? `, ${drafts} placeholder draft${drafts === 1 ? '' : 's'} replaced` : ''}`)] }));
+    setImp(null);
+  };
   const [err, setErr] = useState<string[]>([]);
   const names = peopleNames(st);
   const campaignName = new Map(st.s.campaigns.map(c => [c.campaign_id, c.campaign_name]));
@@ -44,7 +58,10 @@ export function BetsTab({ st, actions }: { st: AppState; actions: Actions }) {
   return (
     <div className="panel card" data-testid="bets">
       <header className="card-header"><div className="ch-text"><h3>Bets and experiments<Info text="Each bet names a KPI the engine computes; its current value is compared with your scale / change / stop thresholds. Hypotheses, budgets, thresholds and expected lift are assumptions." /></h3></div>
-        <div className="ch-actions"><AskButton about={{ section: 'manage-bets', entities: [], asOf: st.asOf }} /><button className="btn primary" onClick={() => { setErr([]); setEdit(blank(st.me)); }} data-testid="new-bet">New bet</button></div></header>
+        <div className="ch-actions"><AskButton about={{ section: 'manage-bets', entities: [], asOf: st.asOf }} />
+          <button className="btn" onClick={() => file.current?.click()} data-testid="import-bets">Import bets</button>
+          <input ref={file} type="file" accept=".csv,.json,text/csv,application/json" hidden data-testid="import-bets-input" onChange={e => { onFile(e.target.files?.[0]); e.target.value = ''; }} />
+          <button className="btn primary" onClick={() => { setErr([]); setEdit(blank(st.me)); }} data-testid="new-bet">New bet</button></div></header>
       <div className="lrows">
         {bets.map(b => {
           const def = kpiDef(b.kpi);
@@ -67,6 +84,20 @@ export function BetsTab({ st, actions }: { st: AppState; actions: Actions }) {
         {!bets.length && <p className="empty">No bets yet.</p>}
       </div>
       {open && !edit && <BetDrawer b={open} st={st} campaignName={campaignName} onEdit={() => { setErr([]); setEdit(open); }} onStatus={x => setStatus(open, x)} onDelete={() => { remove(open); setOpenId(null); }} onClose={() => setOpenId(null)} />}
+      {imp && (
+        <Drawer testid="import-drawer" title={`Import bets: ${imp.fileName}`} onClose={() => setImp(null)}
+          footer={<><button className="btn" onClick={() => setImp(null)}>Cancel</button><span className="spacer" />
+            <button className="btn primary" disabled={!!imp.fileError || imp.errors.length > 0 || !imp.bets.length} onClick={confirmImport} data-testid="import-confirm">
+              {`Add ${imp.bets.length} bet${imp.bets.length === 1 ? '' : 's'}${(st.ws.bets ?? []).some(b => b.label === 'Sample') ? ' and replace the drafts' : ''}`}</button></>}>
+          {imp.fileError && <p className="field-error" data-testid="import-error">{imp.fileError}</p>}
+          {imp.errors.length > 0 && <div className="dsection" data-testid="import-errors"><h4>Fix these first ({imp.errors.length})</h4>
+            <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13 }}>{imp.errors.map((e, i) => <li key={i}>Row {e.row}, {e.field}: {e.message}</li>)}</ul></div>}
+          {imp.warnings.length > 0 && <div className="dsection"><h4>Check</h4><ul style={{ margin: 0, paddingLeft: 18, fontSize: 13 }}>{imp.warnings.map((e, i) => <li key={i}>Row {e.row}, {e.field}: {e.message}</li>)}</ul></div>}
+          {!imp.fileError && imp.bets.length > 0 && <div className="dsection" data-testid="import-preview"><h4>Preview</h4>
+            <table className="grid"><thead><tr><th>Name</th><th>KPI</th><th className="r">Target</th><th>Owner</th><th>Status</th></tr></thead>
+              <tbody>{imp.bets.map(b => { const d = kpiDef(b.kpi); return <tr key={b.id}><td>{b.name || <span className="hint">(no name)</span>}</td><td>{d.label}</td><td className="r">{show(b.kpi_target, d.unit)}</td><td>{b.owner}</td><td>{b.status}</td></tr>; })}</tbody></table></div>}
+          <p className="hint">Template and the list of KPI ids: docs/bets-template.csv and docs/bets-template.md in the repository.</p>
+        </Drawer>)}
       {edit && <Drawer testid="bet-drawer-edit" title={edit.id ? `Edit: ${edit.name}` : 'New bet'} onClose={() => { setEdit(null); setErr([]); }}>
         <BetForm b={edit} onChange={setEdit} err={err} names={names} campaigns={st.s.campaigns} onSave={save} onCancel={() => { setEdit(null); setErr([]); }} /></Drawer>}
     </div>

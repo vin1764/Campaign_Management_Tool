@@ -180,3 +180,7 @@ Order of priority used: (1) PDF Part 2 + grading table, (2) Rule #1 — nothing 
 111. **Plan view** on Channels (Decisions | Plan toggle): planned vs spent per campaign (no plan entered = what is spent so far), plan status, and "Unallocated" = budget in force − total planned.
 112. **Copilot**: `propose_decision` previews the change (changes nothing; the person applies it from Channels), `list_decisions` returns the log with result so far. Both on the server allow-list; system prompt rule 7 says so.
 
+### Part 1 plug-in slot (part 7)
+113. **Bets import** (`engine/betsImport.ts`, Manage → Bets → Import bets): CSV (exact header in `docs/bets-template.csv`) or JSON; rows are validated with plain messages by row and field (unknown KPI id, status, non-numeric amounts or thresholds, rates outside 0–100%, missing name; unknown campaigns are a warning, kept for later data); rates accept `80%`, `80` or `0.8`; a preview, then confirm replaces the placeholder drafts and keeps the team's own bets. The KPI ids are the engine's bet KPIs (`docs/bets-template.md`).
+114. **README Part 1 skeleton**: Research, Target model (funnel table base vs stretch), Five bets + framework, Indicators and thresholds, Assumptions, Sources — `<!-- fill -->` markers only, so the morning hand-off is text.
+

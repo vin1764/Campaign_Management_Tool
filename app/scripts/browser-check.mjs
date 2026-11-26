@@ -514,6 +514,20 @@ check('bets: running bet shows the KPI value from the engine (in its drawer)', /
 check('bets: running bet shows a suggested status', /Suggested: (scale|change|stop|keep running)/.test(await card.locator('[data-testid="bet-suggestion"]').innerText()), await card.locator('[data-testid="bet-suggestion"]').innerText());
 await shot('10-manage-bets.png');
 await page.click('[data-testid="drawer-close"]');
+// Part 1 hand-off: import bets from the template → preview → the placeholder drafts are replaced, the team's bet kept
+await page.setInputFiles('[data-testid="import-bets-input"]', path.join(here, '../../docs/bets-template.csv'));
+await page.waitForSelector('[data-testid="import-drawer"]');
+check('bets import: the template previews with no errors', (await page.locator('[data-testid="import-preview"] tbody tr').count()) === 1 && (await page.locator('[data-testid="import-errors"]').count()) === 0);
+await page.click('[data-testid="import-confirm"]');
+await page.waitForTimeout(300);
+const betNames = await page.locator('[data-testid="bet-card"] .lt').allInnerTexts();
+check('bets import: replaces the two drafts, keeps the team\'s own bet', betNames.some(n => /Personal reminder/.test(n)) && betNames.some(n => /Browser-check bet/.test(n)) && (await page.locator('[data-testid="bet-card"][data-sample="1"]').count()) === 0, betNames.join(' | '));
+const badCsv = path.join(os.tmpdir(), 'bad-bets.csv');
+(await import('node:fs')).writeFileSync(badCsv, 'name,kpi\nX,nope');
+await page.setInputFiles('[data-testid="import-bets-input"]', badCsv);
+await page.waitForSelector('[data-testid="import-drawer"]');
+check('bets import: a wrong file gets one clear message and cannot be confirmed', /Missing columns/.test(await text('[data-testid="import-error"]')) && (await page.locator('[data-testid="import-confirm"]').isDisabled()));
+await page.click('[data-testid="drawer-close"]');
 
 // ---- model overload (the live 503): "busy — retrying…", then a friendly message + Retry; raw JSON only in show working
 await go('overview', '[data-testid="kpi-visitors"]');
