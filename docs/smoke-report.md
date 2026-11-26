@@ -34,3 +34,24 @@ From `get_schema`: The fields `ticket
 - proposal (not confirmed): “Reduce form abandonment — Paid Social” → Arjun Verma, due 2025-04-27
 
 > (No final text by design: this turn was capped at 1 model call to stay within the 3-call limit. The model's single reply was the `propose_task` call above; in the app the user would now see the Yes/No card and the model would confirm in a second call.)
+
+## "Why" rule (system prompt rule 14): one live call
+
+q15 "Why is show-up low for the worst campaign, and what should change?" · 1 model call · replied by gemini-3.5-flash-lite · pre-fetched by the app: get_schema, get_signal_lifts, diagnose
+
+- ✓ expected tool used
+- ✓ states campaigns[min:show_up_rate].show_up_rate
+- ✗ states bottleneck[step=Confirmed → Reached the gate].people_lost — expected 515
+- ✓ grounding check
+- ✓ why: correlates from the data (labelled, grounded, with numbers)
+- ✓ why: says what the data cannot establish, via get_schema
+- ✓ why: hypothesis labelled Assumption, with how to test it
+- ✓ why: stays on the asked stage (show-up) first
+
+The one miss: the answer gives the worst campaigns' show-up (50.0%) but not the overall people lost at Confirmed → Reached the gate (515); the expectation was added with the rule and may be stricter than this campaign-specific question needs. Left as is (no change made after seeing one answer).
+
+> From the data:
+> * **What the data shows:** The worst campaigns for show-up are **Paid Social** (C02) and **Creator Partners** (C03), both tied with a **50.0%** show-up rate among their registrants (Paid Social: 340/680 registrants attended; Creator Partners: 175/350 registrants attended). Across signal lifts, pre-event engagement like downloading a brochure (+12.8 pp lift) or asking a question (+11.4 pp lift) strongly predicts show-up, whereas email nurture touches showed no predictive value (0.2–0.4 pp lift).
+> * **What the data cannot establish:** The reason why registrants from Paid Social and Creator Partners did not show up is not recorded. As noted in the schema, the dataset does not contain exit or no-show surveys. 
+> * **Assumption:** Registrants from Paid Social and Creator Partners may have lower intent or less pre-event engagement (such as brochure downloads or questions asked) compared to ambassador or college partnership channels. 
+> * **To test this:** Deploy a brief, one-question SMS or email survey to no-shows asking why they missed the event, and test high-intent pre-event actions (like brochure downloads) in early campaign touchpoints.
