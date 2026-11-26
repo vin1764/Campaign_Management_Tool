@@ -51,7 +51,7 @@ Full reasoning and how to reverse each one are in `docs/DECISIONS.md`.
 15. **Bet suggestion:** stop when at or worse than the stop line, scale when at or better than the scale line, change when worse than the change line, otherwise keep running.
 16. **Placeholder bets:** two seeded, labelled "draft — Part 1 pending", with no numbers.
 17. **Saving:** localStorage saves immediately; Supabase is debounced and flushed when the page is hidden (bug fix).
-18. **Default model:** `gemini-3.8-flash`. Google's pricing page lists it as free on the free tier. Override with `GEMINI_MODEL`.
+18. **Default model:** `gemini-3.8-flash` at the time. *Superseded in STEP 7:* the default is now `gemini-3.5-flash-lite`, because the Flash models' free-tier limit is 20 requests a day (DECISIONS 43, `docs/eval-report.md`).
 19. **SDK call:** `@google/genai` `models.generateContent` with `parametersJsonSchema` and AUTO function calling.
 20. **Key, prompt, tools:** the server holds the key and system prompt and validates every request against a tool allow-list; the browser runs the tools; thought signatures pass through unchanged.
 21. **Conversation history:** committed only when a turn completes; 6-round cap; trimmed to 40 contents starting at a question.
@@ -91,6 +91,6 @@ Full reasoning and how to reverse each one are in `docs/DECISIONS.md`.
 
 ## 6. Decisions I need from you
 1. **Placeholder tasks and bets in the deployed demo:** keep the Sample tasks and the two draft bets visible, or start empty? Graders may prefer seeing the structure; I kept them, clearly labelled Sample.
-2. **Default model:** keep `gemini-3.8-flash`, or switch after the eval (for example to a lite model if rate limits bite)?
+2. **Default model:** *resolved in STEP 7:* switched to `gemini-3.5-flash-lite` after the live eval (Flash models: 20 requests/day on the free tier).
 3. **Persona mapping and elasticity defaults:** confirm they match Slide 1, or send the right mapping; it's a Settings change, not code.
 4. **Copilot wording:** after the live eval, do you want stricter output (always the "From the data / Assumption" headings) at the cost of longer answers?
