@@ -1,0 +1,2 @@
+name,hypothesis,owner,campaigns,budget_inr,kpi,kpi_target,holdout,expected_lift,scale_threshold,change_threshold,stop_threshold,status
+Personal reminder from the person who brought them,A WhatsApp reminder from the ambassador who signed someone up raises turn-up among confirmed registrants,Meera Iyer,Campus Ambassadors;Paid Social,15000,show_up_rate,80%,Half of each campaign's confirmed registrants get no reminder,+8 points turn-up,80%,70%,60%,draft
