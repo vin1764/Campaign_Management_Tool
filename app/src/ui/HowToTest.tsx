@@ -1,7 +1,7 @@
 // "How to test this": what a grader can change, and four checks to try. No numbers are written here on purpose —
 // every number comes from the active data, so the checks work on any dataset.
 
-export const HOW_TO_CHANGE: [string, string][] = [
+const HOW_TO_CHANGE: [string, string][] = [
   ['Upload a file', 'Top bar → Upload .xlsx. Any workbook in the attendee format; the validator says what is wrong, by sheet and column, and how to fix it.'],
   ['Download, edit in Excel, re-upload', 'Top bar → Download data (.xlsx) gives the active dataset with your data edits applied, in the upload format. Change anything, then Upload .xlsx.'],
   ['Edit the data here (with undo)', 'Manage → Data edits: change a registration status, add or remove a check-in, change daily spend, a target or a campaign. Each edit is logged and can be undone; Reset all edits goes back to the source.'],
@@ -10,7 +10,7 @@ export const HOW_TO_CHANGE: [string, string][] = [
   ['Start over', 'Top bar → Reset to original: original data, no edits, Sample tasks. With shared saving on, this resets it for everyone using the link (it asks first).'],
 ];
 
-export const SUGGESTED_CHECKS: [string, string][] = [
+const SUGGESTED_CHECKS: [string, string][] = [
   ['A data edit moves every screen', 'Note the verified visitors on Overview. In Manage → Data edits, remove one admitted check-in. Overview, Channels (that campaign\'s show-up) and the copilot\'s answer all change together; Undo restores them.'],
   ['The decision follows the rules', 'Channels: open a campaign\'s "Why". In Settings, lower the STOP cost ratio and save: decisions change on Channels and Diagnose. Reset to defaults restores them.'],
   ['Replay to before the event', 'Click Pre-event. Visitors become a projection marked as an assumption, stages after Confirmed say "not yet", and the bottleneck only ranks the pre-event steps.'],
