@@ -5,7 +5,8 @@ import { Diagnose } from './pages/Diagnose';
 import { Settings } from './pages/Settings';
 import { Overview } from './pages/Overview';
 import { useApp } from './state/useApp';
-import { CopilotPanel, Nav, TopBar } from './ui/Shell';
+import { Nav, TopBar } from './ui/Shell';
+import { CopilotPanel } from './ui/Copilot';
 import { PAGES, type Page } from './ui/nav';
 
 const pageFromHash = (): Page => {
@@ -34,7 +35,7 @@ export default function App() {
           {page === 'manage' && <Manage st={st} actions={actions} />}
           {page === 'settings' && <Settings key={st.active.key} st={st} actions={actions} />}
         </main>
-        <CopilotPanel open={copilot} onClose={() => setCopilot(false)} />
+        <CopilotPanel key={st.active.key} open={copilot} onClose={() => setCopilot(false)} st={st} actions={actions} />
       </div>
     </div>
   );

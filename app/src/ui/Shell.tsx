@@ -110,15 +110,3 @@ export function Nav({ page, go }: { page: Page; go: (p: Page) => void }) {
     </nav>
   );
 }
-
-export function CopilotPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
-  return (
-    <aside className={`copilot ${open ? '' : 'closed'}`} aria-hidden={!open}>
-      <header><h3>Copilot</h3><button className="btn small" onClick={onClose}>Close</button></header>
-      <div className="placeholder">
-        The AI growth analyst arrives in a later step. It will answer from this workspace’s data (as of the selected date),
-        show the numbers it used, say when the data can’t answer, and create tasks only after you click <b>Yes</b>.
-      </div>
-    </aside>
-  );
-}

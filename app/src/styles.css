@@ -185,3 +185,29 @@ tr.expand td { background: #fafbfc; font-size: 12px; color: var(--muted); }
 /* ---------- M3: settings ---------- */
 .settings-grid { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); align-items: start; }
 .settings-grid label > span:first-child { color: var(--text); font-size: 12px; }
+
+/* ---------- M4: copilot ---------- */
+.copilot { width: 400px; min-height: 0; overflow: hidden; }
+.body { overflow: hidden; }
+main { min-height: 0; }
+.copilot header { gap: 8px; }
+.copilot header .spacer { flex: 1; }
+.copilot .chat { flex: 1; overflow: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 12px; }
+.copilot .turn { border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+.copilot .q { font-weight: 600; margin-bottom: 6px; }
+.copilot .answer p { margin: 4px 0; font-size: 13px; line-height: 1.45; }
+.copilot .answer .bullet { font-size: 13px; line-height: 1.45; padding-left: 6px; }
+.copilot .badge.ok { background: var(--good-soft); color: var(--good); border-color: var(--good-soft); }
+.copilot .badge.bad { background: var(--bad-soft); color: var(--bad); border-color: var(--bad-soft); }
+.copilot .working { margin-top: 6px; font-size: 12px; }
+.copilot .working pre { max-height: 180px; overflow: auto; background: #f6f7f9; padding: 6px; border-radius: 4px; font-size: 11px; white-space: pre-wrap; }
+.copilot .proposal { border: 1px solid var(--accent); border-radius: 8px; padding: 8px 10px; margin-top: 8px; display: flex; flex-direction: column; gap: 6px; background: var(--accent-soft); }
+.copilot .proposal label { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); gap: 2px; flex: 1; }
+.copilot .proposal .row2 { display: flex; gap: 8px; }
+.copilot .starters { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--line); }
+.copilot .chip { border: 1px solid var(--line-strong); background: #fff; border-radius: 999px; padding: 3px 9px; font-size: 12px; cursor: pointer; text-align: left; }
+.copilot .chip:disabled { opacity: .5; cursor: not-allowed; }
+.copilot .ask { display: flex; gap: 6px; padding: 8px 12px 12px; }
+.copilot .ask textarea { flex: 1; resize: vertical; }
+.copilot ol { padding-left: 18px; }
+table.grid td select.cell { min-width: 84px; }

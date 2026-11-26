@@ -29,6 +29,8 @@ export interface Workspace {
   activity: Activity[];
   /** bets / experiments (see engine/bets.ts); optional so older saves load */
   bets?: Bet[];
+  /** copilot conversation for this dataset (shape owned by src/copilot/session.ts) */
+  copilot?: { history: unknown[]; turns: unknown[] };
 }
 
 export { uid } from './uid';

@@ -6,6 +6,7 @@ import { readFileSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { fakeModel } from './fake-model.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -47,6 +48,27 @@ const shot = (name, full = false) => page.screenshot({ path: path.join(SHOTS, na
 const go = async (hash, sel) => { await page.goto(`${BASE}/#/${hash}`); await page.waitForSelector(sel); };
 /** numbers in the side-bucket panel: admitted, 3 buckets, total */
 const sideNumbers = async () => (await page.locator('[data-testid="side-buckets"] td.r').allInnerTexts()).map(t => num(t.replace(/[DA]\s*$/, '')));
+// ---- copilot helpers. The scripted model is TEST-ONLY and reaches the app only through this request interception.
+const installFakeModel = () => page.route('**/api/chat', async route => {
+  const req = route.request();
+  if (req.method() === 'GET') return route.fulfill({ json: { configured: true, model: 'scripted-fake (browser check only)' } });
+  return route.fulfill({ json: { content: fakeModel(req.postDataJSON()), model: 'scripted-fake' } });
+});
+const openCopilot = async () => {
+  if ((await page.locator('[data-testid="copilot"]').getAttribute('class')).includes('closed')) await page.getByRole('button', { name: 'Copilot', exact: true }).click();
+};
+const copilotReady = () => page.waitForSelector('[data-testid="copilot-input"]:not([disabled])', { timeout: 15000 });
+const ask = async q => {
+  const n = await page.locator('[data-testid="turn"]').count();
+  await page.fill('[data-testid="copilot-input"]', q);
+  await page.click('[data-testid="copilot-send"]');
+  await page.waitForFunction(k => document.querySelectorAll('[data-testid="turn"]').length > k, n, { timeout: 30000 });
+  return page.locator('[data-testid="turn"]').last();
+};
+const workingText = async t => { await t.locator('details.working summary').click(); return t.locator('details.working').innerText(); };
+const SHOWUP_Q = 'Which campaign has the worst show-up problem, and what should we do?';
+const showUpIn = txt => Number((/show-up (\d+(?:\.\d+)?)%/.exec(txt) ?? [])[1]);
+
 
 /** Overview + Channels checks, shared by both datasets */
 async function checkScreens(label, exp) {
@@ -109,6 +131,16 @@ await page.waitForSelector('[data-testid="kpi-visitors"]');
 check('original dataset loads; badge + offline save status', (await badge()).includes('Original dataset') && (await text('[data-testid="save-status"]')).includes('Offline (this browser only)'));
 check('as-of range comes from the data', (await page.locator('[data-testid="asof"]').getAttribute('max')) === '2025-04-20');
 
+// ---- copilot without a server key: honest "not configured", input disabled, no answers
+await openCopilot();
+await page.waitForSelector('[data-testid="copilot-not-configured"]');
+check('copilot: without a server key it says "Copilot not configured" and gives no answers', (await page.locator('[data-testid="copilot-input"]').isDisabled()) && (await page.locator('[data-testid="turn"]').count()) === 0);
+await shot('11-copilot-not-configured.png');
+await installFakeModel();
+await page.reload();
+await page.waitForSelector('[data-testid="kpi-visitors"]');
+
+
 await checkScreens('2025', { visitors: 2050, registrations: 2800, identified: 3625, phase: 'Post-event', targetVersion: lastTarget25.target_version,
   admitted: 1925, awc: 0, awr: 0, walkIns: 125, versions: 2, campaigns: campaigns25.length, unmapped: null });
 await go('overview', '[data-testid="kpi-visitors"]');
@@ -156,6 +188,12 @@ await go('overview', '[data-testid="kpi-visitors"]');
 await shot('06-overview-2026.png', true);
 await go('diagnose', '[data-testid="bottleneck"]');
 await shot('06b-diagnose-2026.png', true);
+await openCopilot();
+await copilotReady();
+const t26 = await ask(SHOWUP_Q);
+const a26 = await t26.innerText();
+check('[2026] copilot: grounded answer about the uploaded data (no 2025 names)', (await t26.locator('[data-testid="grounded"]').count()) === 1 && !/Paid Social|Creator Partners|Campus Ambassadors|Student Referrals|College Partnerships/.test(a26), a26.split('\n')[1]);
+
 
 await page.reload();
 await go('overview', '[data-testid="kpi-visitors"]');
@@ -230,6 +268,57 @@ check('bets: running bet shows the KPI value from the engine', /\d+(\.\d)?%/.tes
 check('bets: running bet shows a suggested status', /Suggested: (scale|change|stop|keep running)/.test(await card.locator('[data-testid="bet-suggestion"]').innerText()), await card.locator('[data-testid="bet-suggestion"]').innerText());
 await card.scrollIntoViewIfNeeded();
 await shot('10-manage-bets.png');
+
+// ---- M5 demo workflow (docs/DEMO.md) with the scripted model
+await go('overview', '[data-testid="kpi-visitors"]');
+await openCopilot();
+await copilotReady();
+check('copilot: starter questions generated from the diagnosis', (await page.locator('[data-testid="starter"]').count()) >= 3);
+const t1 = await ask(SHOWUP_Q);
+const a1 = await t1.innerText();
+const worstName = (/^(.+?) has the weakest show-up/m.exec(await t1.locator('.answer').innerText()) ?? [])[1];
+const s1 = showUpIn(a1);
+check('demo 1: diagnosis is grounded and separates "From the data" from "Assumption"', (await t1.locator('[data-testid="grounded"]').count()) === 1 && a1.includes('From the data:') && a1.includes('Assumption:') && !!worstName && s1 > 0, `${worstName} ${s1}%`);
+check('demo 1: show working lists the tool calls', /get_campaigns/.test(await workingText(t1)));
+const t2 = await ask('Turn that into a task for the campaign owner, due in a week.');
+await t2.locator('[data-testid="proposal-card"]').waitFor();
+const proposedTitle = await t2.locator('[data-testid="proposal-card"] input').first().inputValue();
+check('demo 2: a task is PROPOSED (card) and the answer says nothing is created yet', (await t2.innerText()).includes('nothing has been created'));
+await go('manage/tasks', '[data-testid="tasks-table"]');
+check('demo 2: before Yes, the task does not exist', (await page.locator('[data-testid="tasks-table"] tbody tr', { hasText: proposedTitle }).count()) === 0);
+await page.locator('[data-testid="proposal-yes"]').last().click();
+await page.waitForSelector('[data-testid="proposal-done"]');
+const aiRow = page.locator('[data-testid="tasks-table"] tbody tr', { hasText: proposedTitle });
+check('demo 2: after Yes, the task is in Manage with created_by ai', (await aiRow.count()) === 1 && (await aiRow.locator('.badge.ai').count()) === 1, proposedTitle);
+await shot('12-copilot-task-confirmed.png');
+
+// data edit: remove the admissions of up to 3 confirmed registrants of that campaign (each with exactly one admission)
+const worstId = campaigns25.find(c => c.campaign_name === worstName)?.campaign_id;
+const victims = rows('registrations').filter(r => r.campaign_id === worstId && latest.get(r.registration_id) === 'confirmed' && adm.get(r.person_id)?.size === 1).slice(0, 3);
+await go('manage/edits', '[data-testid="edit-checkins"]');
+for (const v of victims) {
+  await page.fill('[data-testid="checkin-search"]', v.person_id);
+  await page.locator('[data-testid="edit-checkins"] tbody tr', { hasText: 'admitted' }).locator('[data-testid="checkin-delete"]').first().click();
+}
+check('demo 3: the data edits are logged', (await page.locator('[data-testid="edit-log"] tbody tr').count()) === victims.length && victims.length > 0, String(victims.length));
+await go('channels', '[data-testid="channels-table"]');
+const channelsShow = num((await page.locator(`[data-testid="row-${worstId}"] td`).nth(6).innerText()).replace(/[DA]\s*$/, ''));
+const t3 = await ask(SHOWUP_Q);
+const s3 = showUpIn(await t3.innerText());
+check('demo 4: the same question now gives a different answer that matches the dashboard', s3 !== s1 && Math.round(s3) === channelsShow && (await t3.locator('[data-testid="grounded"]').count()) === 1, `${s1}% → ${s3}% (Channels ${channelsShow}%)`);
+const t4 = await ask('How many of its registrants never came?');
+check('demo 5: follow-up uses calculate and is grounded', /calculate/.test(await workingText(t4)) && (await t4.locator('[data-testid="grounded"]').count()) === 1);
+const t5 = await ask('Why did students cancel their registrations?');
+const a5 = await t5.innerText();
+check('demo 6: a question the data cannot answer is admitted (get_schema), no invented reasons', /cannot answer/.test(a5) && /does not contain/.test(a5) && /get_schema/.test(await workingText(t5)), a5.split('\n')[1]);
+await shot('13-copilot-demo.png');
+await page.reload();
+await go('overview', '[data-testid="kpi-visitors"]');
+await openCopilot();
+check('copilot: the conversation is kept per dataset (5 turns here; the 2026 turn is in its own workspace) and survives a reload', (await page.locator('[data-testid="turn"]').count()) === 5);
+await go('manage/edits', '[data-testid="reset-edits"]');
+await page.click('[data-testid="reset-edits"]');
+
 
 check('no errors in the browser console', errors.length === 0, errors.slice(0, 3).join(' | '));
 await browser.close();

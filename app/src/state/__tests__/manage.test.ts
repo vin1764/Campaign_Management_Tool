@@ -162,7 +162,7 @@ describe('api/chat stub', () => {
   const call = (method: string) => {
     const out: { code?: number; body?: unknown; headers: Record<string, string> } = { headers: {} };
     const res: any = { status(c: number) { out.code = c; return res; }, json(b: unknown) { out.body = b; return res; }, setHeader(k: string, v: string) { out.headers[k] = v; } };
-    chat({ method } as any, res);
+    void chat({ method } as any, res);
     return out;
   };
   it('POST answers 501 "copilot not configured"', () => {
@@ -170,7 +170,10 @@ describe('api/chat stub', () => {
     expect(r.code).toBe(501);
     expect((r.body as { error: string }).error).toBe('copilot not configured');
   });
-  it('other methods are 405', () => expect(call('GET').code).toBe(405));
+  it('GET reports not configured; other methods are 405', () => {
+    expect(call('GET')).toMatchObject({ code: 200, body: { configured: false, model: null } });
+    expect(call('PUT').code).toBe(405);
+  });
 });
 
 import { vi } from 'vitest';

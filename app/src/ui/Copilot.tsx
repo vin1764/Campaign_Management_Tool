@@ -1,0 +1,137 @@
+// Copilot side panel (every screen). The model runs on the server; tools run here on the current data + date.
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { httpTransport, runTurn, type Turn } from '../copilot/loop';
+import { acceptProposal, clearConversation, declineProposal, getCopilot, proposalToDraft, withTurn } from '../copilot/session';
+import { starterQuestions } from '../copilot/starters';
+import type { ToolContext } from '../copilot/tools';
+import type { TaskDraft } from '../engine/workspace';
+import type { Actions, AppState } from '../state/useApp';
+
+type Status = { kind: 'checking' } | { kind: 'ready'; model: string } | { kind: 'not-configured'; reason: string };
+
+/** minimal, safe rendering: paragraphs, "- " bullets and **bold** (React escapes everything else) */
+function Answer({ text }: { text: string }) {
+  const lines = text.split('\n');
+  const inline = (s: string) => s.split(/(\*\*[^*]+\*\*)/g).map((x, i) => (x.startsWith('**') && x.endsWith('**') ? <b key={i}>{x.slice(2, -2)}</b> : <Fragment key={i}>{x}</Fragment>));
+  return <div className="answer">{lines.map((l, i) => {
+    const t = l.trim();
+    if (!t) return null;
+    if (/^[-*•]\s+/.test(t)) return <div key={i} className="bullet">• {inline(t.replace(/^[-*•]\s+/, ''))}</div>;
+    return <p key={i}>{inline(t.replace(/^#+\s*/, ''))}</p>;
+  })}</div>;
+}
+
+function ProposalCard({ turnId, p, st, actions }: { turnId: string; p: Turn['proposals'][number]; st: AppState; actions: Actions }) {
+  const [d, setD] = useState<TaskDraft>(() => proposalToDraft(p.proposal));
+  const [err, setErr] = useState<string | null>(null);
+  if (p.state !== 'pending') return <div className={`msg ${p.state === 'accepted' ? 'ok' : 'info'}`} data-testid="proposal-done">{p.state === 'accepted' ? `Task created (by copilot, confirmed by you): “${d.title}” — see Manage → Tasks.` : `Declined: “${d.title}”. Nothing was created.`}</div>;
+  const set = (x: Partial<TaskDraft>) => setD({ ...d, ...x });
+  return (
+    <div className="proposal" data-testid="proposal-card">
+      <b>Proposed task — create it?</b>
+      <label>Title<input value={d.title} onChange={e => set({ title: e.target.value })} /></label>
+      <div className="row2">
+        <label>Owner<input value={d.owner} onChange={e => set({ owner: e.target.value })} data-testid="proposal-owner" /></label>
+        <label>Deadline<input type="date" value={d.due ?? ''} onChange={e => set({ due: e.target.value || null })} /></label>
+      </div>
+      <label>Campaign<select value={d.campaign_id ?? ''} onChange={e => set({ campaign_id: e.target.value || null })}><option value="">— none —</option>{st.s.campaigns.map(c => <option key={c.campaign_id} value={c.campaign_id}>{c.campaign_name}</option>)}</select></label>
+      <div className="row2">
+        <label>KPI<input value={d.kpi ?? ''} onChange={e => set({ kpi: e.target.value })} /></label>
+        <label>KPI target<input type="number" value={d.kpi_target ?? ''} onChange={e => set({ kpi_target: e.target.value === '' ? null : Number(e.target.value) })} /></label>
+      </div>
+      <span className="hint">Why: {p.proposal.rationale}</span>
+      {err && <div className="msg err">{err}</div>}
+      <div className="row">
+        <button className="btn primary small" data-testid="proposal-yes" onClick={() => {
+          if (!d.title.trim() || !d.owner.trim()) { setErr('Title and owner are required.'); return; }
+          try { actions.mutateWs(w => acceptProposal(w, turnId, p.id, { ...d, title: d.title.trim() }, st.me)); } catch (e) { setErr((e as Error).message); }
+        }}>Yes, create task</button>
+        <button className="btn small" data-testid="proposal-no" onClick={() => actions.mutateWs(w => declineProposal(w, turnId, p.id, st.me))}>No</button>
+      </div>
+    </div>
+  );
+}
+
+export function CopilotPanel({ open, onClose, st, actions }: { open: boolean; onClose: () => void; st: AppState; actions: Actions }) {
+  const [status, setStatus] = useState<Status>({ kind: 'checking' });
+  const [q, setQ] = useState('');
+  const [busy, setBusy] = useState(false);
+  const chat = useRef<HTMLDivElement>(null);
+  const { turns, history } = getCopilot(st.ws);
+  const starters = useMemo(() => starterQuestions(st.ds, st.s), [st.ds, st.s]);
+  const ctx: ToolContext = { ds: st.ds, s: st.s, ws: st.ws, asOf: st.asOf, datasetLabel: st.active.kind === 'original' ? 'Original dataset' : `Uploaded: ${st.active.fileName}` };
+
+  useEffect(() => {
+    if (!open || status.kind !== 'checking') return;
+    fetch('/api/chat').then(async r => {
+      const b = r.ok ? await r.json().catch(() => ({})) : {};
+      if (r.ok && b.configured) setStatus({ kind: 'ready', model: String(b.model) });
+      else setStatus({ kind: 'not-configured', reason: r.ok ? 'GEMINI_API_KEY is not set on the server.' : `The copilot server function is not reachable here (HTTP ${r.status}). It runs on Vercel.` });
+    }).catch(() => setStatus({ kind: 'not-configured', reason: 'The copilot server function is not reachable here.' }));
+  }, [open, status.kind]);
+  // scroll only the chat list (scrollIntoView would also scroll the whole page)
+  useEffect(() => { const el = chat.current; if (el) el.scrollTop = el.scrollHeight; }, [turns.length, busy]);
+
+  const ask = async (question: string) => {
+    const text = question.trim();
+    if (!text || busy) return;
+    setBusy(true); setQ('');
+    const { turn, history: h } = await runTurn({ question: text, history, ctx, transport: httpTransport() });
+    actions.mutateWs(w => withTurn(w, turn, h));
+    if (turn.error === 'Copilot not configured') setStatus({ kind: 'not-configured', reason: 'GEMINI_API_KEY is not set on the server.' });
+    setBusy(false);
+  };
+
+  return (
+    <aside className={`copilot ${open ? '' : 'closed'}`} aria-hidden={!open} data-testid="copilot">
+      <header>
+        <h3>Copilot</h3>
+        <span className="hint" title="answers use this dataset and date">{st.asOf}</span>
+        <span className="spacer" />
+        {turns.length > 0 && <button className="btn small" onClick={() => { if (confirm('Clear this conversation?')) actions.mutateWs(clearConversation); }}>Clear</button>}
+        <button className="btn small" onClick={onClose}>Close</button>
+      </header>
+      {status.kind === 'not-configured' && (
+        <div className="placeholder" data-testid="copilot-not-configured">
+          <b>Copilot not configured.</b> {status.reason}
+          <ol>
+            <li>Get a free Gemini API key at Google AI Studio (aistudio.google.com → Get API key).</li>
+            <li>In Vercel → your project → Settings → Environment Variables, add <code>GEMINI_API_KEY</code> (and optionally <code>GEMINI_MODEL</code>).</li>
+            <li>Redeploy. The rest of the app works without it.</li>
+          </ol>
+          The copilot never shows canned or fake answers.
+        </div>
+      )}
+      <div className="chat" ref={chat}>
+        {status.kind === 'ready' && !turns.length && (
+          <div className="placeholder">Ask about this dataset as of {st.asOf}. Answers use tools on the live data; every number is checked against the tool results.</div>
+        )}
+        {turns.map(t => (
+          <div key={t.id} className="turn" data-testid="turn">
+            <div className="q">{t.question}<span className="hint"> · {t.dataset}, as of {t.asOf}</span></div>
+            {t.error && <div className="msg err">{t.error}</div>}
+            {t.answer && <Answer text={t.answer} />}
+            {t.grounding && (t.grounding.grounded
+              ? <span className="badge ok" data-testid="grounded" title={`${t.grounding.checked} number(s) checked against this turn's tool results`}>grounded ✓</span>
+              : <span className="badge bad" data-testid="ungrounded" title={t.grounding.missing.join(', ')}>{t.grounding.missing.length} number{t.grounding.missing.length === 1 ? '' : 's'} not found in tool results</span>)}
+            {t.steps.length > 0 && (
+              <details className="working"><summary>show working ({t.steps.length} tool call{t.steps.length === 1 ? '' : 's'})</summary>
+                {t.steps.map((s, i) => (
+                  <div key={i} className="step"><code>{s.name}({JSON.stringify(s.args)})</code>{!s.ok && <span className="badge bad">error</span>}
+                    <pre>{JSON.stringify(s.result, null, 1).slice(0, 4000)}</pre></div>))}
+              </details>)}
+            {t.proposals.map(p => <ProposalCard key={p.id} turnId={t.id} p={p} st={st} actions={actions} />)}
+          </div>))}
+        {busy && <div className="hint">Thinking — the copilot is calling tools on the data…</div>}
+      </div>
+      <div className="starters">
+        {starters.map(s => <button key={s} className="chip" disabled={busy || status.kind !== 'ready'} onClick={() => ask(s)} data-testid="starter">{s}</button>)}
+      </div>
+      <form className="ask" onSubmit={e => { e.preventDefault(); ask(q); }}>
+        <textarea value={q} onChange={e => setQ(e.target.value)} placeholder={status.kind === 'ready' ? 'Ask about this data…' : 'Copilot not configured'} rows={2} disabled={status.kind !== 'ready' || busy}
+          onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(q); } }} data-testid="copilot-input" />
+        <button className="btn primary" disabled={status.kind !== 'ready' || busy || !q.trim()} data-testid="copilot-send">Ask</button>
+      </form>
+    </aside>
+  );
+}
