@@ -27,7 +27,7 @@ const PLANS = [
       const d = new Date(`${ctx.asOf}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 7);
       return { title: `Re-confirm ${w.name} registrants before the next event day`, owner: w.owner, deadline: d.toISOString().slice(0, 10), campaign: w.id, kpi: `${w.name} show-up rate`, rationale: `Show-up ${pct(w.show_up_rate)} is the lowest of all campaigns (decision ${w.decision}).` };
     }]],
-    answer: r => `I proposed a task for ${r.propose_task.proposal.owner}: “${r.propose_task.proposal.title}”, due ${r.propose_task.proposal.deadline}. It is waiting for your Yes/No in the card — nothing has been created yet.`,
+    answer: r => `I proposed a task for ${r.propose_task.proposal.owner}: “${r.propose_task.proposal.title}”, due ${r.propose_task.proposal.deadline}. It is waiting for you to Confirm or Dismiss it in the card — nothing has been created yet.`,
   },
   { // follow-up: how many never came (uses calculate on tool values)
     match: /never came|didn.t come|how many of (its|their)/i,

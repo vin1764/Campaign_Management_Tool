@@ -76,7 +76,12 @@ const ask = async q => {
   await page.waitForFunction(k => document.querySelectorAll('[data-testid="turn"]').length > k, n, { timeout: 30000 });
   return page.locator('[data-testid="turn"]').last();
 };
-const workingText = async t => { await t.locator('details.working summary').click(); return t.locator('details.working').innerText(); };
+// "Sources" toggle under each answer: plain-language tools + model; the raw tool calls are one level deeper
+const workingText = async t => {
+  if (!(await t.locator('details.working[open]').count())) await t.locator('details.working > summary').click();
+  if (await t.locator('details.raw').count() && !(await t.locator('details.raw[open]').count())) await t.locator('details.raw > summary').click();
+  return t.locator('details.working').innerText();
+};
 const SHOWUP_Q = 'Which campaign has the worst show-up problem, and what should we do?';
 const showUpIn = txt => Number((/show-up (\d+(?:\.\d+)?)%/.exec(txt) ?? [])[1]);
 
@@ -242,6 +247,7 @@ await openCopilot();
 await copilotReady();
 const t26 = await ask(SHOWUP_Q);
 const a26 = await t26.innerText();
+check('[2026] copilot: the header shows an "Uploaded data" chip (never per message)', (await page.locator('[data-testid="copilot-upload-chip"]').count()) === 1 && !/Uploaded:/.test(await t26.innerText()));
 check('[2026] copilot: grounded answer about the uploaded data (no 2025 names)', (await t26.locator('[data-testid="grounded"]').count()) === 1 && !/Paid Social|Creator Partners|Campus Ambassadors|Student Referrals|College Partnerships/.test(a26), a26.split('\n')[1]);
 
 
@@ -348,25 +354,31 @@ await copilotReady();
 fakeBusy = 2; // the first request and the client's one retry both come back busy
 await page.fill('[data-testid="copilot-input"]', 'How many verified visitors did we get?');
 await page.click('[data-testid="copilot-send"]');
-await page.waitForSelector('[data-testid="copilot-progress"]:has-text("busy — retrying")', { timeout: 10000 });
-check('busy model: the panel says "The AI model is busy — retrying…"', true);
+await page.waitForSelector('[data-testid="copilot-progress"]:has-text("Thinking")', { timeout: 10000 });
+check('busy model: the panel shows one "Thinking…" indicator while the client retries', (await page.locator('[data-testid="copilot-progress"] .dots').count()) === 1);
 await page.waitForSelector('[data-testid="turn-error"]', { timeout: 15000 });
 const busyTurn = page.locator('[data-testid="turn"]').last();
 const busyMsg = await busyTurn.locator('[data-testid="turn-error"]').innerText();
 check('busy model: friendly message, no raw JSON, with a Retry button', busyMsg.includes('The AI model is busy right now. Try again in a minute. (Your data and dashboard are unaffected.)') && !/[{}]|UNAVAILABLE/.test(busyMsg) && (await busyTurn.locator('[data-testid="turn-retry"]').count()) === 1, busyMsg.split('\n')[0]);
-await busyTurn.locator('details.working summary').click();
-check('busy model: the raw error is kept under "show working"', /high demand/.test(await busyTurn.locator('[data-testid="error-detail"]').innerText()));
+await workingText(busyTurn);
+check('busy model: the raw error is kept under "Sources"', /high demand/.test(await busyTurn.locator('[data-testid="error-detail"]').innerText()));
 const turnsBeforeRetry = await page.locator('[data-testid="turn"]').count();
 await busyTurn.locator('[data-testid="turn-retry"]').click();
 await page.waitForFunction(() => !document.querySelector('[data-testid="copilot-progress"]') && !!document.querySelector('[data-testid="turn"]:last-child [data-testid="grounded"]'), null, { timeout: 15000 });
 const retried = page.locator('[data-testid="turn"]').last();
 check('busy model: Retry resends the same question and replaces the failed turn', (await page.locator('[data-testid="turn"]').count()) === turnsBeforeRetry && (await retried.locator('[data-testid="grounded"]').count()) === 1);
-check('copilot: the answer shows which model replied', (await retried.locator('[data-testid="model-line"]').innerText()).includes('scripted-fake'));
+await workingText(retried);
+check('copilot: "Sources" shows the tools in plain words and which model replied', (await retried.locator('[data-testid="model-line"]').innerText()).includes('scripted-fake') && /Overview figures/.test(await retried.locator('details.working').innerText()));
+check('copilot: "✓ Numbers checked" badge with the plain tooltip', (await retried.locator('[data-testid="grounded"]').innerText()).includes('Numbers checked') && /matches the dashboard/.test(await retried.locator('[data-testid="grounded"]').getAttribute('title')));
+const bub = await retried.locator('.bubble-user').boundingBox(), chatBox = await page.locator('[data-testid="copilot"] .chat').boundingBox();
+check('copilot: your question is a right-aligned bubble; no per-message dataset line; header "Copilot · as of"', bub.x + bub.width > chatBox.x + chatBox.width - 40 && bub.width < chatBox.width * 0.85
+  && !/Original dataset, as of/.test(await retried.innerText()) && /Copilot\s*· as of \d{4}-\d{2}-\d{2}/.test(await page.locator('[data-testid="copilot"] header h3').innerText()));
+check('copilot: starter chips hidden after the first question, behind "Suggested questions"', (await page.locator('[data-testid="starter"]').count()) === 0 && (await page.locator('[data-testid="show-starters"]').count()) === 1);
 await shot('14-copilot-busy-retry.png');
-await page.locator('header button', { hasText: 'Clear' }).first().click();
+await page.click('[data-testid="new-chat"]');
 
 // ---- M5 demo workflow (docs/DEMO.md) with the scripted model
-check('copilot: starter questions generated from the diagnosis', (await page.locator('[data-testid="starter"]').count()) >= 3);
+check('copilot: "New chat" empties the thread; up to 4 starter chips generated from the diagnosis', (await page.locator('[data-testid="turn"]').count()) === 0 && (await page.locator('[data-testid="starter"]').count()) >= 3 && (await page.locator('[data-testid="starter"]').count()) <= 4);
 const t1 = await ask(SHOWUP_Q);
 const a1 = await t1.innerText();
 const worstName = (/^(.+?) has the weakest show-up/m.exec(await t1.locator('.answer').innerText()) ?? [])[1];
@@ -375,7 +387,8 @@ check('demo 1: diagnosis is grounded and separates "From the data" from "Assumpt
 check('demo 1: show working lists the tool calls', /get_campaigns/.test(await workingText(t1)));
 const t2 = await ask('Turn that into a task for the campaign owner, due in a week.');
 await t2.locator('[data-testid="proposal-card"]').waitFor();
-const proposedTitle = await t2.locator('[data-testid="proposal-card"] input').first().inputValue();
+const proposedTitle = await t2.locator('[data-testid="proposal-title"]').innerText();
+check('demo 2: the proposal is a compact card in the thread (title, owner, deadline, KPI; Confirm / Edit / Dismiss)', (await t2.locator('[data-testid="proposal-card"] dl.pfields dt').count()) >= 3 && (await t2.locator('[data-testid="proposal-yes"]').innerText()) === 'Confirm' && (await t2.locator('[data-testid="proposal-edit"]').count()) === 1 && (await t2.locator('[data-testid="proposal-no"]').innerText()) === 'Dismiss');
 check('demo 2: a task is PROPOSED (card) and the answer says nothing is created yet', (await t2.innerText()).includes('nothing has been created'));
 await go('manage/tasks', '[data-testid="tasks-table"]');
 check('demo 2: before Yes, the task does not exist', (await page.locator('[data-testid="tasks-table"] tbody tr', { hasText: proposedTitle }).count()) === 0);

@@ -129,7 +129,7 @@ The browser check runs every screen on both datasets (see Testing).
   - `list_tasks`, `list_bets`;
   - `propose_task`, which **creates nothing**.
 - **Loop:** browser → `/api/chat` (history + tool results) → Gemini returns text or function calls → the browser runs them → repeat, capped at 4 model calls (the last answers with tools off). Before the first call the app pre-fetches the tools the question obviously needs, so most questions take one call. Thought signatures are passed back unchanged.
-- **Grounding check (client side):** every number in an answer is matched against that turn's tool results, tolerating rounding, %, ₹, lakh/crore and ×. The answer shows **grounded ✓** or "n numbers not found", and **show working** expands the exact tool calls and results.
+- **Grounding check (client side):** every number in an answer is matched against that turn's tool results, tolerating rounding, %, ₹, lakh/crore and ×. The answer shows **✓ Numbers checked** or "⚠ N number(s) couldn't be checked", and a collapsed **Sources** toggle lists the tools in plain words, the model, and the raw tool calls and results.
 - **Execution with confirmation:** `propose_task` shows an editable card. Only **Yes** creates the task, as `created_by: ai`, and the activity log records who confirmed it. Seeded example tasks are `created_by: seed` and labelled Sample.
 - **Follow-ups** use the conversation history. **Conversations stay in each browser** (localStorage, per dataset); they are never written to the shared Supabase workspace (an older shared row's conversation is dropped on load). **Starter questions** are generated from the current diagnosis.
 - **No key, no answers:** without `GEMINI_API_KEY` the panel says "Copilot not configured", with setup steps. It never shows canned replies.
@@ -139,7 +139,7 @@ The browser check runs every screen on both datasets (see Testing).
 
 ## Testing
 
-`cd app && npm test` runs offline (no network, no keys): **331 tests**.
+`cd app && npm test` runs offline (no network, no keys): **333 tests**.
 
 | File | Tests | What |
 |---|---|---|
@@ -163,7 +163,7 @@ The browser check runs every screen on both datasets (see Testing).
 | `copilot/__tests__/quota.test.ts` | 8 | per-browser limit, answer cache (follow-ups keyed by context; errors and proposals never cached; cleared on data change), pre-fetch router (1 model call), calls per question before → after, "quota used up" message |
 | `copilot/__tests__/evals.test.ts` | 8 | eval set validity; every expectation resolves on both datasets; scoring |
 
-**Browser check** (`app/scripts/browser-check.mjs`, Playwright + Chromium, against the production build): **143 checks** across every screen on the original **and** the uploaded 2026 dataset, plus the full demo workflow with a test-only scripted model. All pass. Screenshots are in `docs/screenshots/`.
+**Browser check** (`app/scripts/browser-check.mjs`, Playwright + Chromium, against the production build): **148 checks** across every screen on the original **and** the uploaded 2026 dataset, plus the full demo workflow with a test-only scripted model. All pass. Screenshots are in `docs/screenshots/`.
 
 Other gates at every checkpoint: `tsc` (app, tests, api, evals), `oxlint`, `npm run build`, and a secret scan before every commit.
 

@@ -181,3 +181,13 @@ export function retryDelayMs(detail: string | undefined): number | null {
   const m = /"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/.exec(detail) ?? /retry in (\d+(?:\.\d+)?)\s*s/i.exec(detail);
   return m ? Math.ceil(Number(m[1]) * 1000) : null;
 }
+
+/** Help / meta answers (system prompt rule 15): plain words, no "From the data / Assumption" headings, 2–3 example questions. */
+export function helpChecks(answer: string): EvalScore['checks'] {
+  const examples = answer.split('\n').filter(l => /\?\s*["”]?\s*$/.test(l.trim()));
+  return [
+    { name: 'help: no "From the data" / "Assumption" headings', pass: !/from the data:|assumption:/i.test(answer), detail: '' },
+    { name: 'help: 2–3 example questions', pass: examples.length >= 2 && examples.length <= 4, detail: `${examples.length} found` },
+    { name: 'help: says what the Growth Center and the copilot do', pass: /growth center|dashboard/i.test(answer) && /copilot|ask|question/i.test(answer), detail: '' },
+  ];
+}

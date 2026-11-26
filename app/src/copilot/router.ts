@@ -15,7 +15,11 @@ const RULES: { tool: string; pattern: RegExp }[] = [
 ];
 
 /** Tools to pre-fetch for a question (at most `max`, in a stable order). Only tools that need no arguments. */
+/** "what is this / how do I use this / what can you do": answered in plain words, no tools to pre-fetch. */
+export const isHelpQuestion = (q: string) => /^\s*(what (is|does) (this|the growth center|growth center|the copilot|this app)|how (do|can|should) i (use|start)|what can (you|i|the copilot) (do|ask)|who are you|help\b|what are you)/i.test(q);
+
 export function routeQuestion(question: string, max = 3): string[] {
+  if (isHelpQuestion(question)) return [];
   const out: string[] = [];
   for (const r of RULES) if (r.pattern.test(question) && !out.includes(r.tool)) out.push(r.tool);
   return out.slice(0, max);
