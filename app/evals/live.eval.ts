@@ -10,7 +10,7 @@
 // Pacing for the free tier: one case at a time, ≥ EVAL_MIN_GAP_MS (default 6000) between model calls.
 // A busy / rate-limited case is NOT a failure: it is marked "skipped: model busy", the runner waits for the retry delay
 // the error gives (if any), and the case is retried once at the end. Optional: EVAL_ONLY=q01,q10.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { it } from 'vitest';
 import type { SourcePack } from '../src/engine/data';
 import { evalContext, retryDelayMs, scoreTurn, type EvalCase, type EvalFile, type EvalScore } from '../src/copilot/evals';
@@ -75,18 +75,20 @@ it('live copilot evaluation', async () => {
   const histories = new Map<string, GContent[]>();
   const rows = new Map<string, Row>();
 
+  // vitest prints console output only when the (single, long) test ends; EVAL_PROGRESS=<file> streams one line per case
+  const progress = (line: string) => { console.log(line); if (process.env.EVAL_PROGRESS) appendFileSync(process.env.EVAL_PROGRESS, `${new Date().toISOString()} ${line}\n`); };
   const runCase = async (c: EvalCase, attempt: number): Promise<Row> => {
     const ctx = evalContext(src, c, 'Original dataset');
     const { turn, history } = await runTurn({ question: c.question, history: c.follow_up_of ? histories.get(c.follow_up_of) ?? [] : [], ctx, transport, busyRetries: 0 });
     if (turn.errorKind === 'busy') {
       const wait = Math.min(retryDelayMs(turn.errorDetail) ?? MIN_GAP * 5, MAX_WAIT);
-      console.log(`SKIP ${c.id} (model busy) — waiting ${Math.round(wait / 1000)} s`);
+      progress(`SKIP ${c.id} (model busy) — waiting ${Math.round(wait / 1000)} s`);
       await sleep(wait);
       return { c, asOf: ctx.asOf, turn, score: null, skipped: true, attempt };
     }
     histories.set(c.id, history);
     const score = scoreTurn(c, ctx, turn);
-    console.log(`${score.pass ? 'PASS' : 'FAIL'} ${c.id} [${(turn.models ?? []).join(' → ') || 'no model'}]`);
+    progress(`${score.pass ? 'PASS' : 'FAIL'} ${c.id} [${(turn.models ?? []).join(' → ') || 'no model'}]`);
     return { c, asOf: ctx.asOf, turn, score, skipped: false, attempt };
   };
 

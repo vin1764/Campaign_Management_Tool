@@ -25,6 +25,11 @@ export interface TargetProgress {
   /** recent actual pace (trailing window average per day), null when not observable (e.g. visitors before the event) */
   currentPerDay: number | null;
   status: 'met' | 'on track' | 'behind' | 'missed' | 'no target';
+  /** counted after the goal's deadline and therefore NOT in `actual` (e.g. walk-ins identified at the gate) */
+  afterDeadline: number;
+  afterDeadlineWalkIns: number;
+  /** before the event: projected value for the visitors goal (an assumption-based projection) */
+  projected: number | null;
 }
 
 export function targetProgress(s: Snapshot): TargetProgress[] {
@@ -34,18 +39,25 @@ export function targetProgress(s: Snapshot): TargetProgress[] {
   const avg = (f: (p: Snapshot['series'][number]) => number) => (win.length ? win.reduce((a, p) => a + f(p), 0) / win.length : null);
   const preDays = Math.max(0, daysBetween(s.asOf, evStart));
   const eventDaysLeft = days.filter(d => d > s.asOf).length;
-  const row = (key: ProgressKey, label: string, actual: number, target: number | null, deadline: string, daysLeft: number, current: number | null): TargetProgress => {
-    if (target == null) return { key, label, actual, target: null, gap: null, share: null, deadline, daysLeft, requiredPerDay: null, currentPerDay: current, status: 'no target' };
+  const D = s.totals.byDeadline;
+  const row = (key: ProgressKey, label: string, actual: number, target: number | null, deadline: string, daysLeft: number, current: number | null,
+    after = 0, afterWalkIns = 0, projected: number | null = null): TargetProgress => {
+    const base = { key, label, actual, deadline, daysLeft, currentPerDay: current, afterDeadline: after, afterDeadlineWalkIns: afterWalkIns, projected };
+    if (target == null) return { ...base, target: null, gap: null, share: null, requiredPerDay: null, status: 'no target' };
     const gap = target - actual;
+    if (projected != null) // before the event, the visitors goal is judged on the projection (an assumption), not on a daily pace
+      return { ...base, target, gap, share: div(actual, target), requiredPerDay: null, currentPerDay: null, status: projected >= target ? 'on track' : 'behind' };
     const required = gap <= 0 ? 0 : daysLeft > 0 ? gap / daysLeft : null;
     const status: TargetProgress['status'] = gap <= 0 ? 'met' : daysLeft <= 0 ? 'missed' : current != null && required != null && current >= required ? 'on track' : 'behind';
-    return { key, label, actual, target, gap, share: div(actual, target), deadline, daysLeft, requiredPerDay: required, currentPerDay: current, status };
+    return { ...base, target, gap, share: div(actual, target), requiredPerDay: required, status };
   };
+  const pre = s.phase === 'pre-event';
   return [
     row('visitors', 'Verified visitors', s.totals.visitors, t?.unique_external_visitors_goal ?? null, evEnd, eventDaysLeft,
-      s.phase === 'pre-event' ? null : avg(p => p.visitors)),
-    row('registered', 'Registrations', s.totals.registered, t?.registration_goal ?? null, evStart, preDays, avg(p => p.newRegs)),
-    row('identified', 'Identified external people', s.totals.identified, t?.identified_external_people_goal ?? null, evStart, preDays, avg(p => p.newIdentified)),
+      pre ? null : avg(p => p.visitors), 0, 0, pre ? s.projection.projectedVisitors : null),
+    // goals with a deadline count only what happened before it (the event opening); later arrivals are reported separately
+    row('registered', 'Registrations', D.registeredBefore, t?.registration_goal ?? null, evStart, preDays, avg(p => p.newRegs), D.registeredAfter),
+    row('identified', 'Identified external people', D.identifiedBefore, t?.identified_external_people_goal ?? null, evStart, preDays, avg(p => p.newIdentified), D.identifiedAfter, D.identifiedAfterWalkIns),
   ];
 }
 
@@ -74,7 +86,7 @@ export function targetVersions(s: Snapshot): TargetVersion[] {
 }
 
 // ---------------------------------------------------------------- funnel
-export interface FunnelStep { key: string; label: string; value: number; unit: 'events' | 'people'; dropPct: number | null; note?: string }
+export interface FunnelStep { key: string; label: string; value: number | null; unit: 'events' | 'people'; dropPct: number | null; note?: string }
 
 /** Impressions → admitted. Marketing steps are anonymous EVENT counts; from "identified" on, steps are distinct PEOPLE
  * and strictly nested. Drop % is only computed between steps of the same unit. */
@@ -85,15 +97,19 @@ export function funnelSteps(s: Snapshot): FunnelStep[] {
     { key: 'clicks', label: 'Clicks', value: T.clicks, unit: 'events' },
     { key: 'sessions', label: 'Landing-page sessions', value: T.sessions, unit: 'events' },
     { key: 'starts', label: 'Form starts', value: T.starts, unit: 'events' },
-    { key: 'identified', label: 'Identified', value: F.identified, unit: 'people', note: 'units change here: events are not people, so no drop % is shown' },
+    { key: 'identified', label: 'Identified (via campaigns)', value: F.identified, unit: 'people', note: 'units change here: events are not people, so no drop % is shown. Walk-ins are not in the funnel; they are a side bucket.' },
     { key: 'registered', label: 'Registered', value: F.registered, unit: 'people' },
     { key: 'confirmed', label: 'Confirmed', value: F.confirmed, unit: 'people' },
     { key: 'reachedGate', label: 'Reached the gate', value: F.reachedGate, unit: 'people', note: 'confirmed AND any check-in record' },
     { key: 'admitted', label: 'Admitted (verified)', value: F.admitted, unit: 'people', note: 'confirmed AND admitted + verified' },
   ];
-  return raw.map((st, i) => {
-    const prev = raw[i - 1];
-    const dropPct = prev && prev.unit === st.unit && prev.value > 0 ? 1 - st.value / prev.value : null;
+  // before the event, stages after "confirmed" have not happened yet: no value, no drop % (not a 0 / 100 % drop)
+  const pre = s.phase === 'pre-event';
+  const notYet = `not yet — event starts ${s.eventDays[0] ?? ''}`;
+  const steps: Omit<FunnelStep, 'dropPct'>[] = raw.map(st => (pre && (st.key === 'reachedGate' || st.key === 'admitted') ? { ...st, value: null, note: notYet } : st));
+  return steps.map((st, i) => {
+    const prev = steps[i - 1];
+    const dropPct = prev && prev.unit === st.unit && prev.value != null && st.value != null && prev.value > 0 ? 1 - st.value / prev.value : null;
     return { ...st, dropPct };
   });
 }
@@ -170,3 +186,13 @@ export const COST_LABELS = {
     + 'Benchmark = net spend of campaigns that have spend ÷ only the visitors attributed to those campaigns (walk-ins and zero-spend campaigns excluded); '
     + 'SCALE / KEEP / FIX / STOP compare each campaign with this benchmark. The two differ by design.',
 };
+
+/** Default Channels order: decision severity (STOP, FIX, KEEP, SCALE), then cost per outcome (highest first; n/a last).
+ * Never sorts by a column that may be all zero (e.g. visitors before the event). */
+export const DECISION_ORDER = ['STOP', 'FIX', 'KEEP', 'SCALE'] as const;
+export function defaultCampaignOrder(s: Snapshot, decisions: Map<string, string>): CampaignMetrics[] {
+  const post = s.phase !== 'pre-event';
+  const cost = (c: CampaignMetrics) => (post ? c.cpv : c.cpr);
+  const sev = (c: CampaignMetrics) => { const i = DECISION_ORDER.indexOf((decisions.get(c.campaign_id) ?? 'KEEP') as (typeof DECISION_ORDER)[number]); return i < 0 ? 2 : i; };
+  return [...s.campaigns].sort((a, b) => sev(a) - sev(b) || (cost(b) ?? -Infinity) - (cost(a) ?? -Infinity) || a.campaign_name.localeCompare(b.campaign_name));
+}

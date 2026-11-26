@@ -1,6 +1,6 @@
 // Diagnose — growth lead + campaign owners: "where are we losing people, and what do we do about it this week?"
 import { useMemo, useState } from 'react';
-import { bottleneckStrip, taskDraftFromFlag, taskDraftFromLeak } from '../engine/diagnosis';
+import { BOTTLENECK_NOTE, bottleneckStrip, taskDraftFromFlag, taskDraftFromLeak } from '../engine/diagnosis';
 import { diagnose, leaks as computeLeaks, signalLifts, type Leak } from '../engine/insights';
 import { addTask, type TaskDraft } from '../engine/workspace';
 import type { Actions, AppState } from '../state/useApp';
@@ -46,15 +46,18 @@ export function Diagnose({ st, actions }: { st: AppState; actions: Actions }) {
       )}
 
       <div className="panel" data-testid="bottleneck">
-        <header><h3>Bottleneck</h3><span className="hint">Conversion at each step of the nested funnel; the weakest observable step is highlighted.</span></header>
-        <div className="strip">
+        <header><h3>Bottleneck</h3><span className="hint">Ranked by visitors recoverable if the step matched its best campaign — not by raw rate. Campaign-identified people only (walk-ins are a side bucket).</span></header>
+        <div className="strip" style={{ gridTemplateColumns: `repeat(${strip.length}, minmax(0, 1fr))` }}>
           {strip.map(x => (
-            <div key={x.to} className={`step ${x.weakest ? 'weakest' : ''} ${x.observable ? '' : 'na'}`} data-testid={x.weakest ? 'weakest-step' : undefined}>
+            <div key={x.to} className={`step ${x.top ? 'weakest' : ''}`} data-testid={x.top ? 'top-step' : 'bottleneck-step'}>
               <span className="hint">{x.from} → {x.to}</span>
               <b>{x.rate == null ? 'n/a' : <Num v={x.rate} f="pct" />}</b>
-              <span className="hint">{x.note}{x.weakest ? ' · weakest step' : ''}</span>
+              <span className="hint">{x.best ? <>best: {x.best.campaign_name} <Num v={x.best.rate} f="pct" /> · gap <Num v={x.gap} f="pct1" /></> : `no campaign with ≥ ${s.assumptions.bottleneckMinPeople} people at this step`}</span>
+              <span className="recover">{x.recoverable == null ? 'n/a' : <>+<Num v={x.recoverable} kind="assumption" note={`${BOTTLENECK_NOTE}${x.downstreamAssumed ? ' Uses the expected show-up assumption.' : ''}`} /> visitors if this step matched the best campaign</>}</span>
+              <span className="hint">{x.note}{x.top ? ' · biggest recoverable' : ''}</span>
             </div>))}
         </div>
+        <p className="hint">{BOTTLENECK_NOTE}</p>
       </div>
 
       <div className="panel" data-testid="flags">
@@ -85,7 +88,7 @@ export function Diagnose({ st, actions }: { st: AppState; actions: Actions }) {
           <table className="grid">
             <thead><tr><th>Signal (before the event)</th><th className="r">With: people</th><th className="r">With: show-up</th><th className="r">Without: people</th><th className="r">Without: show-up</th><th className="r">Lift</th><th>Verdict</th></tr></thead>
             <tbody>
-              {lifts.map(l => {
+              {lifts.filter(l => l.verdict !== 'not testable').map(l => {
                 const weak = l.verdict === 'too few people to judge' || l.verdict === 'insufficient data';
                 return (
                   <tr key={l.eventType}>
@@ -98,6 +101,8 @@ export function Diagnose({ st, actions }: { st: AppState; actions: Actions }) {
               })}
             </tbody>
           </table>)}
+        {lifts.some(l => l.verdict === 'not testable') && <p className="hint" data-testid="untestable-signals">
+          Not testable (no comparison group): {lifts.filter(l => l.verdict === 'not testable').map(l => `${l.signal} — ${l.untestable}`).join(' · ')}.</p>}
         <p className="hint">Verdict rules (minimum group size {s.assumptions.signalMinPeople}, noise floor {s.assumptions.signalNoiseFloorPP} pp) are assumptions<Mark kind="assumption" />. Correlation, not proof of cause.</p>
       </div>
     </>

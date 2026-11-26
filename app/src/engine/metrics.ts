@@ -84,7 +84,13 @@ export interface Snapshot {
     visitors: number; registeredVisitors: number; walkinVisitors: number; unattributedVisitors: number;
     /** external identified people attributed to some campaign (excludes walk-ins and other unattributed identities) */
     identifiedAttributed: number;
-    /** strictly nested funnel over ALL external people (identified includes walk-ins identified at the gate) */
+    /** counts against a goal's deadline (the moment the event opens): what counted in time vs what arrived later */
+    byDeadline: {
+      deadline: string;
+      identifiedBefore: number; identifiedAfter: number; identifiedAfterWalkIns: number;
+      registeredBefore: number; registeredAfter: number;
+    };
+    /** strictly nested funnel over campaign-identified people (walk-ins are only a side bucket) */
     funnel: Funnel;
     /** funnel.admitted + side.attendedWithoutConfirming + side.attendedWithoutRegistering + side.walkIns = visitors */
     side: FunnelSide;
@@ -362,6 +368,9 @@ export function snapshot(ds: Dataset, asOf: string, assumptions: Partial<Assumpt
     };
   }
 
+  // walk-ins (and anyone else without a campaign) are NOT part of the funnel's "identified": they only appear as a side bucket
+  const campaignIdentified = peopleExt.filter(p => campaignOf(String(p.person_id))).length;
+  const evStartMs = ts(ev.event_starts_at);
   const notes: string[] = [];
   const dup = ds.duplicatesRemoved;
   const dupTxt = Object.entries(dup).filter(([, v]) => v > 0).map(([k, v]) => `${k}: ${v}`).join(', ');
@@ -384,9 +393,17 @@ export function snapshot(ds: Dataset, asOf: string, assumptions: Partial<Assumpt
       identified: peopleExt.length, identifiedAllTypes: peopleAll.length, registered: regByPerson.size,
       confirmed: sc.confirmed || 0, cancelled: sc.cancelled || 0, waitlisted: sc.waitlisted || 0, interested: sc.interested || 0,
       visitors, registeredVisitors, walkinVisitors: walkins, unattributedVisitors: unattributed,
-      identifiedAttributed: peopleExt.filter(p => campaignOf(String(p.person_id))).length,
+      identifiedAttributed: campaignIdentified,
+      byDeadline: {
+        deadline: String(ev.event_starts_at ?? ''),
+        identifiedBefore: peopleExt.filter(p => ts(p.first_seen_at) < evStartMs).length,
+        identifiedAfter: peopleExt.filter(p => !(ts(p.first_seen_at) < evStartMs)).length,
+        identifiedAfterWalkIns: peopleExt.filter(p => !(ts(p.first_seen_at) < evStartMs) && touch.get(String(p.person_id)) === 'walk_in').length,
+        registeredBefore: [...regByPerson.values()].filter(r => ts(r.registered_at) < evStartMs).length,
+        registeredAfter: [...regByPerson.values()].filter(r => !(ts(r.registered_at) < evStartMs)).length,
+      },
       funnel: {
-        identified: peopleExt.length, registered: regByPerson.size, confirmed: confirmedPeople.size,
+        identified: campaignIdentified, registered: regByPerson.size, confirmed: confirmedPeople.size,
         reachedGate: [...confirmedPeople].filter(p => scannedExt.has(p)).length, admitted: confirmedVisitors,
       },
       side: {
@@ -402,10 +419,10 @@ export function snapshot(ds: Dataset, asOf: string, assumptions: Partial<Assumpt
       impressions: sum(daily, 'impressions'), clicks: sum(daily, 'clicks'), sessions: sum(daily, 'landing_page_sessions'), starts: sum(daily, 'registration_starts'),
       reachSum: sum(daily, 'reported_reach'),
       ctr: div(sum(daily, 'clicks'), sum(daily, 'impressions')),
-      regRate: div(regByPerson.size, peopleExt.length),
+      regRate: div(regByPerson.size, campaignIdentified),
       showRate: phase === 'pre-event' ? null : div(registeredVisitors, regByPerson.size),
       confirmedShowRate: phase === 'pre-event' ? null : div(confirmedVisitors, sc.confirmed || 0),
-      cpl: cost(spend, peopleExt.length), cpr: cost(spend, regByPerson.size), cpv: phase === 'pre-event' ? null : cost(spend, visitors),
+      cpl: cost(spend, campaignIdentified), cpr: cost(spend, regByPerson.size), cpv: phase === 'pre-event' ? null : cost(spend, visitors),
     },
     campaigns, blended, engagementAttribution: ENGAGEMENT_ATTRIBUTION_NOTE, series, projection, notes,
   };

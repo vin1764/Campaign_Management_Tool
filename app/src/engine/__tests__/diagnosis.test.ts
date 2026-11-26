@@ -15,14 +15,36 @@ const d26 = Object.keys(JSON.parse(readFileSync(fixture('generated-2026.expected
 const cases = [{ name: '2025', ds: ds25, pre: '2025-03-15', end: '2025-04-20' }, { name: '2026 generated', ds: ds26, pre: d26[1], end: d26[3] }];
 
 describe.each(cases)('diagnose screen: $name', ({ ds, pre, end }) => {
-  it('bottleneck strip: rates per nested step, gate steps not observable before the event, weakest highlighted', () => {
-    const p = bottleneckStrip(snapshot(ds, pre));
-    expect(p.slice(2).every(x => !x.observable && x.rate === null && !x.weakest)).toBe(true);
-    const s = snapshot(ds, end), b = bottleneckStrip(s), F = s.totals.funnel;
-    expect(b.map(x => x.rate)).toEqual([F.registered / F.identified, F.confirmed / F.registered, F.reachedGate / F.confirmed, F.admitted / F.reachedGate]);
-    const weakest = b.filter(x => x.weakest);
-    expect(weakest.length).toBeGreaterThanOrEqual(1);
-    expect(weakest[0].rate).toBe(Math.min(...b.map(x => x.rate!)));
+  it('bottleneck: ranked by recoverable visitors = entering × (best campaign rate − overall rate) × downstream to admitted', () => {
+    const s = snapshot(ds, end), F = s.totals.funnel, min = s.assumptions.bottleneckMinPeople;
+    const b = bottleneckStrip(s);
+    const keys = [['identified', 'registered'], ['registered', 'confirmed'], ['confirmed', 'reachedGate'], ['reachedGate', 'admitted']] as const;
+    expect(b).toHaveLength(4);
+    b.forEach((x, i) => {
+      const [k0, k1] = keys[i];
+      const rate = F[k1] / F[k0];
+      const elig = s.campaigns.filter(c => c.funnel[k0] >= min);
+      const best = Math.max(...elig.map(c => c.funnel[k1] / c.funnel[k0]));
+      const down = k1 === 'admitted' ? 1 : F.admitted / F[k1];
+      expect(x.rate).toBeCloseTo(rate, 12);
+      expect(x.best!.rate).toBeCloseTo(best, 12);
+      expect(x.recoverable).toBeCloseTo(F[k0] * Math.max(0, best - rate) * down, 9);
+    });
+    const top = b.filter(x => x.top);
+    expect(top).toHaveLength(1);
+    expect(top[0].recoverable).toBe(Math.max(...b.map(x => x.recoverable ?? 0)));
+  });
+
+  it('bottleneck before the event: only pre-event steps, downstream flagged as the show-up assumption', () => {
+    const b = bottleneckStrip(snapshot(ds, pre));
+    expect(b.map(x => x.to)).toEqual(['Registered', 'Confirmed']);
+    expect(b.every(x => x.downstreamAssumed)).toBe(true);
+  });
+
+  it('a campaign below the minimum-people threshold can never set the best rate', () => {
+    const s = snapshot(ds, end);
+    const b = bottleneckStrip(snapshot(ds, end, { ...s.assumptions, bottleneckMinPeople: 1e9 }));
+    expect(b.every(x => x.best === null && x.recoverable === null && !x.top)).toBe(true);
   });
 
   it('every leak lists all affected people, grouped by campaign, matching its count', () => {

@@ -1,6 +1,12 @@
 {
   "as_of": {
     "2026-01-20": {
+      "by_deadline": {
+        "identified_after": 0,
+        "identified_after_walk_ins": 0,
+        "identified_before": 458,
+        "registrations_before": 177
+      },
       "event_days": [
         "2026-02-27",
         "2026-02-28",
@@ -134,6 +140,12 @@
       "walkin_visitors": 0
     },
     "2026-02-20": {
+      "by_deadline": {
+        "identified_after": 0,
+        "identified_after_walk_ins": 0,
+        "identified_before": 2179,
+        "registrations_before": 1387
+      },
       "event_days": [
         "2026-02-27",
         "2026-02-28",
@@ -267,6 +279,12 @@
       "walkin_visitors": 0
     },
     "2026-02-28": {
+      "by_deadline": {
+        "identified_after": 63,
+        "identified_after_walk_ins": 63,
+        "identified_before": 2470,
+        "registrations_before": 1780
+      },
       "event_days": [
         "2026-02-27",
         "2026-02-28",
@@ -275,7 +293,7 @@
       "funnel": {
         "admitted": 740,
         "confirmed": 1313,
-        "identified": 2533,
+        "identified": 2470,
         "reached_gate": 758,
         "registered": 1780
       },
@@ -400,6 +418,12 @@
       "walkin_visitors": 63
     },
     "2026-03-10": {
+      "by_deadline": {
+        "identified_after": 95,
+        "identified_after_walk_ins": 95,
+        "identified_before": 2470,
+        "registrations_before": 1780
+      },
       "event_days": [
         "2026-02-27",
         "2026-02-28",
@@ -408,7 +432,7 @@
       "funnel": {
         "admitted": 930,
         "confirmed": 1313,
-        "identified": 2565,
+        "identified": 2470,
         "reached_gate": 962,
         "registered": 1780
       },

@@ -132,7 +132,7 @@
       "expect": [
         {
           "tool": "get_overview",
-          "expr": "{totals.registrations} / {totals.identified_external} * 100"
+          "path": "totals.identified_to_registered_rate"
         }
       ]
     },
@@ -228,7 +228,7 @@
     {
       "id": "q14",
       "category": "diagnosis",
-      "question": "Where is the biggest bottleneck in the funnel?",
+      "question": "Which funnel step should we fix first, and how many visitors could it recover?",
       "as_of": "latest",
       "expect_tools": [
         "diagnose"
@@ -236,7 +236,7 @@
       "expect": [
         {
           "tool": "diagnose",
-          "path": "bottleneck[weakest=true].rate"
+          "path": "bottleneck[top=true].recoverable_visitors"
         }
       ]
     },

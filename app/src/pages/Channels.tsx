@@ -3,7 +3,7 @@ import { Fragment, useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { diagnose, simulateReallocation, type Recommendation, type SimResult } from '../engine/insights';
 import type { CampaignMetrics } from '../engine/metrics';
-import { COST_LABELS, outcomeShares, personaOfChannel, personaRollup } from '../engine/overview';
+import { COST_LABELS, defaultCampaignOrder, outcomeShares, personaOfChannel, personaRollup } from '../engine/overview';
 import type { AppState } from '../state/useApp';
 import { fmt } from '../ui/format';
 import { Mark, Num } from '../ui/Num';
@@ -22,7 +22,8 @@ export function Channels({ st }: { st: AppState }) {
   const d = useMemo(() => diagnose(s), [s]);
   const rec = useMemo(() => new Map(d.recommendations.map(r => [r.campaign_id, r])), [d]);
   const [view, setView] = useState<'campaigns' | 'personas'>('campaigns');
-  const [sort, setSort] = useState<{ key: string; dir: 1 | -1 }>({ key: 'visitors', dir: -1 });
+  // default: decision severity (STOP, FIX, KEEP, SCALE), then cost per outcome — never an all-zero column
+  const [sort, setSort] = useState<{ key: string; dir: 1 | -1 }>({ key: 'default', dir: 1 });
   const [open, setOpen] = useState<string | null>(null);
   const post = s.phase !== 'pre-event';
   const personas = s.assumptions.personas;
@@ -41,6 +42,7 @@ export function Channels({ st }: { st: AppState }) {
     { key: 'decision', label: 'Decision', get: (_c, r) => ['STOP', 'FIX', 'KEEP', 'SCALE'].indexOf(r?.decision ?? 'KEEP') },
   ];
   const rows = useMemo(() => {
+    if (sort.key === 'default') return defaultCampaignOrder(s, new Map([...rec].map(([k, v]) => [k, v.decision])));
     const col = cols.find(c => c.key === sort.key)!;
     return [...s.campaigns].sort((a, b) => {
       const x = col.get(a, rec.get(a.campaign_id)), y = col.get(b, rec.get(b.campaign_id));
@@ -64,7 +66,9 @@ export function Channels({ st }: { st: AppState }) {
         <p data-testid="channels-benchmark">Decisions compare each campaign's {d.recommendations[0]?.metricUsed ?? 'cost per outcome'} with the benchmark ({COST_LABELS.benchmark}){' '}
           <Num v={post ? s.blended.cpv : s.blended.cpr} f="inr" note={COST_LABELS.explain} /> <span className="info" title={COST_LABELS.explain}>ⓘ</span>
           {' '}— not the same as the Overview's cost per visitor ({COST_LABELS.overall}).
-          Thresholds are editable assumptions.</p>
+          Thresholds are editable assumptions.{' '}
+          {sort.key === 'default' ? <span className="hint" data-testid="default-sort">Sorted by decision severity, then cost per outcome.</span>
+            : <button className="btn small" onClick={() => setSort({ key: 'default', dir: 1 })}>Default order</button>}</p>
       </div>
 
       {view === 'campaigns' && (

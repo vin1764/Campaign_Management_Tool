@@ -143,8 +143,16 @@ def compute(event, t, as_of):
         "net_spend": spend,
         "visitors_by_event_day": by_day,
         "visitors_multi_day": multi_day,
+        # goals with a deadline count only what happened before the event opened
+        "by_deadline": {
+            "identified_before": int((pd.to_datetime(identified["first_seen_at"]) < pd.Timestamp(event["event_starts_at"])).sum()),
+            "identified_after": int((pd.to_datetime(identified["first_seen_at"]) >= pd.Timestamp(event["event_starts_at"])).sum()),
+            "identified_after_walk_ins": int(((pd.to_datetime(identified["first_seen_at"]) >= pd.Timestamp(event["event_starts_at"])) & (identified["first_touch_source"] == "walk_in")).sum()),
+            "registrations_before": int((pd.to_datetime(r["registered_at"]) < pd.Timestamp(event["event_starts_at"])).sum()),
+        },
+        # funnel "identified" = campaign-identified people only; walk-ins appear only as a side bucket
         "funnel": {
-            "identified": int(identified["person_id"].nunique()), "registered": len(registered_people),
+            "identified": sum(1 for p in identified_ids if campaign_of(p) is not None), "registered": len(registered_people),
             "confirmed": len(confirmed_people), "reached_gate": len(confirmed_people & scanned), "admitted": len(confirmed_people & visitors),
         },
         "side": {

@@ -15,7 +15,7 @@ const PLANS = [
       return [`**${w.name}** has the weakest show-up.`, '', 'From the data:',
         `- ${w.name}: show-up ${pct(w.show_up_rate)} (${w.registered.toLocaleString('en-IN')} registered, ${w.verified_visitors.toLocaleString('en-IN')} verified visitors); decision **${w.decision}**.`,
         `- Best show-up: ${b.name} at ${pct(b.show_up_rate)}.`,
-        `- Weakest funnel step: ${r.diagnose.bottleneck.find(x => x.weakest)?.step ?? 'n/a'}.`,
+        `- Step to fix first: ${r.diagnose.bottleneck.find(x => x.top)?.step ?? "n/a"} (up to +${r.diagnose.bottleneck.find(x => x.top)?.recoverable_visitors ?? "n/a"} visitors, upper bound).`,
         'Assumption:', '- The decision thresholds behind SCALE/FIX/STOP are editable assumptions (Settings).',
         `Recommendation: this week, ${w.owner} should re-confirm ${w.name} registrants with a personal reminder from their acquirer; measure show-up for this campaign.`].join('\n');
     },

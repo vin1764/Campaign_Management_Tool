@@ -55,7 +55,7 @@ All rules come from the dataset's own "Read me" and "Field guide" sheets, plus p
 |---|---|
 | **As-of date** | End of that day in IST. Nothing after it is used, so moving the date replays history without leakage. Target versions and status history use the latest version on or before the date. |
 | **Duplicates** | Rows repeating the same stable ID (activity, history, check-in, …) are import copies and count once. |
-| **Identified** | Distinct external people first seen on or before the date. |
+| **Identified** | Distinct external people first seen on or before the date. The **funnel and its rates use campaign-identified people only** (attributed to a campaign); walk-ins are a side bucket. The Identified **goal counts only people identified on or before its deadline** (the event opening); people identified later, such as walk-ins at the gate, are shown separately on the card. |
 | **Registration** | Distinct external people with a registration on or before the date (earliest registration if several). |
 | **Verified visitor** | Distinct external person with an **admitted + verified** check-in on or before the date. Internal/staff/test people, denied, pending and unverified scans never count. |
 | **Attribution** | One campaign per person for the whole funnel: the campaign on their registration if they registered, otherwise their first-touch campaign. People with neither (walk-ins) are unattributed. Email and engagement rates use each interaction's own campaign (labelled in the UI). |
@@ -65,6 +65,7 @@ All rules come from the dataset's own "Read me" and "Field guide" sheets, plus p
 | **Cost per registration / visitor** | Net spend ÷ outcomes. **Null ("not available") when spend ≤ 0**, never ₹0. |
 | **Blended cost benchmark** | Net spend of campaigns with spend > 0 ÷ the outcomes attributed to those campaigns. Walk-ins and zero-spend campaigns are excluded. Used by the SCALE/FIX/STOP rules. Labelled "campaign visitors only, benchmark for decisions". It differs from the Overview's headline cost per verified visitor, labelled "all visitors incl. walk-ins", which divides all spend by every visitor. Both labels appear in the UI (with an ⓘ explanation) and in the copilot's tool outputs. |
 | **Decisions** | SCALE / KEEP / FIX / STOP from cost ratio vs the benchmark, show-up and conversion. Every threshold is an editable assumption (Settings). Zero-spend campaigns are decided on show-up and conversion only. |
+| **Bottleneck** | Ranked by **recoverable visitors**, not raw rate: for each step, +N = people entering × (best campaign's rate − overall rate) × conversion from the next stage to admitted. Only campaigns with ≥ `bottleneckMinPeople` (assumption, 50) people at the step can be "best". Each +N is an upper bound for that step alone; the values are not additive. Before the event, only the pre-event steps are ranked. |
 | **Projection** | Before the event: registration run-rate × expected show-up (assumption) + walk-in share (assumption). From the event's start: actuals. |
 
 <!-- PART 1: research, prioritization framework, assumptions and detailed calculations (funnel math, base vs stretch target) go here. -->
@@ -105,7 +106,7 @@ The browser check runs every screen on both datasets (see Testing).
 
 ## Testing
 
-`cd app && npm test` runs offline (no network, no keys): **204 tests**.
+`cd app && npm test` runs offline (no network, no keys): **225 tests**.
 
 | File | Tests | What |
 |---|---|---|
@@ -114,15 +115,16 @@ The browser check runs every screen on both datasets (see Testing).
 | `engine/__tests__/generated.test.ts` | 14 | TS engine vs independent Python reference (296 values), adaptability, no 2025 leftovers |
 | `engine/__tests__/edge.test.ts` | 40 | pre-event, zero spend, single/no target, empty optional sheet, division audit, regressions for every bug fixed |
 | `engine/__tests__/funnel.test.ts` | 17 | nested funnel + side-bucket invariants on both datasets; 2025 pins incl. decisions |
-| `engine/__tests__/overview.test.ts` | 16 | targets/pace, version history (no leakage), funnel steps, personas, shares |
-| `engine/__tests__/diagnosis.test.ts` | 9 | bottleneck strip, leak people lists, insight → task drafts |
+| `engine/__tests__/overview.test.ts` | 20 | targets/pace, deadline split (walk-ins), pre-event projected visitors and "not yet" stages, version history (no leakage), funnel steps, personas, shares |
+| `engine/__tests__/diagnosis.test.ts` | 13 | bottleneck ranked by recoverable visitors (formula, threshold, pre-event steps), leak people lists, insight → task drafts |
+| `engine/__tests__/qa-fixes.test.ts` | 10 | Sample tasks before the event with owners spread, workspace upgrade, untestable signals, Channels default order (both datasets) |
 | `engine/__tests__/settings-bets.test.ts` | 8 | assumption validation, bets KPIs on both datasets, suggestions |
 | `state/__tests__/manage.test.ts` | 18 | data edits flow into analytics, undo/reset, reload persistence, saving policy, API stub |
-| `copilot/__tests__/copilot.test.ts` | 35 | every tool on both datasets and after an edit, scripted-model loop (confirmation, round cap, errors, follow-ups), grounding, server validation + mocked Gemini call, cost labels |
+| `copilot/__tests__/copilot.test.ts` | 37 | every tool on both datasets and after an edit, scripted-model loop (confirmation, round cap, errors, follow-ups), grounding, server validation + mocked Gemini call, cost labels, Identified by deadline |
 | `copilot/__tests__/retry.test.ts` | 12 | mocked SDK: 503 → success, 429 → success, primary exhausted → fallback, all fail → friendly busy, 400 not retried, 404 skips model, time budget; client busy retry + messages |
-| `copilot/__tests__/evals.test.ts` | 5 | eval set validity; every expectation resolves on both datasets; scoring |
+| `copilot/__tests__/evals.test.ts` | 6 | eval set validity; every expectation resolves on both datasets; scoring |
 
-**Browser check** (`app/scripts/browser-check.mjs`, Playwright + Chromium, against the production build): **90 checks** across every screen on the original **and** the uploaded 2026 dataset, plus the full demo workflow with a test-only scripted model. All pass. Screenshots are in `docs/screenshots/`.
+**Browser check** (`app/scripts/browser-check.mjs`, Playwright + Chromium, against the production build): **106 checks** across every screen on the original **and** the uploaded 2026 dataset, plus the full demo workflow with a test-only scripted model. All pass. Screenshots are in `docs/screenshots/`.
 
 Other gates at every checkpoint: `tsc` (app, tests, api, evals), `oxlint`, `npm run build`, and a secret scan before every commit.
 

@@ -11,20 +11,27 @@ const axisNum = (v: number) => (Math.abs(v) >= 1e5 ? `${(v / 1e5).toFixed(1)}L` 
 
 function ProgressCard({ p }: { p: TargetProgress }) {
   const st = p.status.replace(' ', '-');
+  const statusText = p.projected != null ? `${p.status} (projected)` : p.status;
   return (
     <div className="kpi" data-testid={`kpi-${p.key}`}>
-      <div className="k">{p.label} <span className={`status ${st}`}>{p.status}</span></div>
+      <div className="k">{p.label} <span className={`status ${st}`}>{statusText}</span></div>
       <div className="v"><Num v={p.actual} /></div>
       {p.target != null ? <>
         <div className="g">Target <Num v={p.target} note="target version in force" /> · <Num v={p.share} f="pct" /> of target</div>
         <div className="bar"><i style={{ width: `${Math.min(1, p.share ?? 0) * 100}%` }} /></div>
+        {p.afterDeadline > 0 && <div className="line" data-testid={`split-${p.key}`} title="Goals with a deadline count only what happened before it (the event opening).">
+          <Num v={p.actual} /> by deadline · +<Num v={p.afterDeadline} /> {p.afterDeadlineWalkIns === p.afterDeadline ? 'walk-ins at the gate' : `after the deadline${p.afterDeadlineWalkIns ? ` (incl. ${p.afterDeadlineWalkIns} walk-ins)` : ''}`}</div>}
         <div className="line">Gap {p.gap! > 0 ? <Num v={p.gap} /> : <b>none — met</b>}</div>
-        <div className="line">
-          {p.requiredPerDay == null ? <>Deadline {p.deadline} passed</>
-            : p.requiredPerDay === 0 ? <>Nothing more needed by {p.deadline}</>
-            : <>Needs <Num v={p.requiredPerDay} f="dec1" />/day for {p.daysLeft} day{p.daysLeft === 1 ? '' : 's'} (to {p.deadline})</>}
-        </div>
-        <div className="line">Recent pace {p.currentPerDay == null ? <span title="not observable yet">n/a</span> : <><Num v={p.currentPerDay} f="dec1" />/day</>}</div>
+        {p.projected != null ? (
+          <div className="line" data-testid="visitors-projected">Projected <Num v={p.projected} kind="assumption" note="pre-event projection (run-rate × expected show-up + walk-ins)" /> vs goal <Num v={p.target} /> (event not started yet)</div>
+        ) : <>
+          <div className="line">
+            {p.requiredPerDay == null ? <>Deadline {p.deadline} passed</>
+              : p.requiredPerDay === 0 ? <>Nothing more needed by {p.deadline}</>
+              : <>Needs <Num v={p.requiredPerDay} f="dec1" />/day for {p.daysLeft} day{p.daysLeft === 1 ? '' : 's'} (to {p.deadline})</>}
+          </div>
+          <div className="line">Recent pace {p.currentPerDay == null ? <span title="not observable yet">n/a</span> : <><Num v={p.currentPerDay} f="dec1" />/day</>}</div>
+        </>}
       </> : <div className="g">No target version in force on this date</div>}
     </div>
   );
@@ -88,8 +95,8 @@ export function Overview({ st }: { st: AppState }) {
             <tbody>
               {steps.map(x => (
                 <tr key={x.key}>
-                  <td>{x.label}{x.unit === 'events' && <span className="unit-tag">events, not people</span>}{x.note && <span className="sub">{x.note}</span>}</td>
-                  <td className="r"><Num v={x.value} /></td>
+                  <td>{x.label}{x.unit === 'events' && <span className="unit-tag">events, not people</span>}{x.note && x.value != null && <span className="sub">{x.note}</span>}</td>
+                  <td className="r">{x.value == null ? <span className="hint">{x.note}</span> : <Num v={x.value} />}</td>
                   <td className="r">{x.dropPct == null ? <span className="hint">—</span> : <Num v={x.dropPct} f="pct" />}</td>
                 </tr>))}
             </tbody>

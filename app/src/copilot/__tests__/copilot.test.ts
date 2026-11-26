@@ -34,6 +34,18 @@ describe.each([['2025', ds25, END25], ['2026 generated', ds26, END26]] as const)
     expect(r.as_of).toBe(end);
     expect(r.projection.basis).toBe('actual');
   });
+  it('get_overview: Identified excludes walk-ins; the goal counts only people identified by the deadline (live QA)', () => {
+    const r: any = run(ctx, 'get_overview').result;
+    const T = ctx.s.totals;
+    expect(r.totals.identified_via_campaigns).toBe(T.funnel.identified);
+    expect(r.totals.identified_external_all_incl_walk_ins).toBe(T.identified);
+    expect(r.totals.identified_to_registered_rate).toBeCloseTo(T.funnel.registered / T.funnel.identified, 2);
+    const id = r.target_progress.find((p: any) => p.metric === 'identified');
+    expect(id.actual_by_deadline).toBe(T.byDeadline.identifiedBefore);
+    expect(id.after_deadline).toBe(T.byDeadline.identifiedAfter);
+    expect(id.actual_by_deadline + id.after_deadline).toBe(T.identified);
+    expect(r.target_rule).toMatch(/deadline/);
+  });
   it('get_campaigns: every campaign with decision + reasons; a filter; unknown campaign is an error result', () => {
     const r: any = run(ctx, 'get_campaigns').result;
     expect(r.campaigns.map((c: any) => c.id).sort()).toEqual(ctx.s.campaigns.map(c => c.campaign_id).sort());

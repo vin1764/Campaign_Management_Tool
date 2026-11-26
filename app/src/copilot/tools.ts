@@ -4,7 +4,7 @@
 
 import type { Dataset } from '../engine/data';
 import { betKpiValue, kpiDef, suggestBetStatus } from '../engine/bets';
-import { bottleneckStrip } from '../engine/diagnosis';
+import { BOTTLENECK_NOTE, bottleneckStrip } from '../engine/diagnosis';
 import { diagnose, leaks, signalLifts, simulateReallocation } from '../engine/insights';
 import type { Snapshot } from '../engine/metrics';
 import { COST_LABELS, personaOfChannel, targetProgress } from '../engine/overview';
@@ -48,9 +48,10 @@ export const TOOLS: ToolDef[] = [
       return {
         dataset: datasetLabel, event: s.event.event_name, as_of: s.asOf, phase: s.phase, event_days: s.eventDays,
         targets_in_force: s.targets ? { version: s.targets.target_version, identified_goal: s.targets.identified_external_people_goal, registration_goal: s.targets.registration_goal, visitor_goal: s.targets.unique_external_visitors_goal, budget_inr: s.targets.marketing_budget_inr } : null,
-        target_progress: targetProgress(s).map(p => ({ metric: p.key, actual: p.actual, target: p.target, gap: p.gap, share_of_target: r2(p.share), deadline: p.deadline, days_left: p.daysLeft, required_per_day: r2(p.requiredPerDay, 1), recent_per_day: r2(p.currentPerDay, 1), status: p.status })),
+        target_progress: targetProgress(s).map(p => ({ metric: p.key, actual_by_deadline: p.actual, after_deadline: p.afterDeadline, after_deadline_walk_ins: p.afterDeadlineWalkIns, target: p.target, gap: p.gap, share_of_target: r2(p.share), deadline: p.deadline, days_left: p.daysLeft, required_per_day: r2(p.requiredPerDay, 1), recent_per_day: r2(p.currentPerDay, 1), projected_assumption: p.projected, status: p.status })),
+        target_rule: 'A goal counts only what happened on or before its deadline (the event opening). People first identified at the gate (walk-ins) or after the deadline are shown separately in after_deadline, never added to actual_by_deadline.',
         totals: {
-          identified_external: T.identified, registrations: T.registered, status_counts: { confirmed: T.confirmed, interested: T.interested, cancelled: T.cancelled, waitlisted: T.waitlisted },
+          identified_via_campaigns: T.funnel.identified, identified_external_all_incl_walk_ins: T.identified, identified_to_registered_rate: r2(T.regRate), registrations: T.registered, status_counts: { confirmed: T.confirmed, interested: T.interested, cancelled: T.cancelled, waitlisted: T.waitlisted },
           verified_visitors: T.visitors, show_up_rate: r2(T.showRate), net_spend_inr: T.spend, budget_inr: T.budget,
           cost_per_registration_all_registrations_inr: money(T.cpr), cost_per_verified_visitor_all_visitors_incl_walk_ins_inr: money(T.cpv),
           visitors_by_event_day: T.visitorsByDay, visitors_on_2plus_days: T.visitorsMultiDay,
@@ -60,7 +61,7 @@ export const TOOLS: ToolDef[] = [
         cost_benchmark_for_decisions: { cost_per_registration_campaigns_with_spend_only_inr: money(s.blended.cpr), cost_per_verified_visitor_campaign_visitors_only_inr: money(s.blended.cpv), label: COST_LABELS.benchmark },
         cost_labels: { overall: COST_LABELS.overall, benchmark: COST_LABELS.benchmark, why_they_differ: COST_LABELS.explain },
         projection: { basis: s.projection.basis, projected_visitors: s.projection.projectedVisitors, projected_registrations: s.projection.projectedRegistrations, projected_spend_inr: s.projection.projectedSpend, days_to_event: s.projection.daysToEvent, assumptions_used: s.projection.assumptionsUsed },
-        definitions: { verified_visitor: 'distinct external person with an admitted + verified check-in on or before the date', nested_funnel: 'identified ⊇ registered ⊇ confirmed ⊇ reached gate (confirmed with any check-in) ⊇ admitted (confirmed and verified)' },
+        definitions: { verified_visitor: 'distinct external person with an admitted + verified check-in on or before the date', identified_via_campaigns: 'external people attributed to a campaign (walk-ins excluded); the base of the funnel and of identified_to_registered_rate', nested_funnel: 'identified (via campaigns) ⊇ registered ⊇ confirmed ⊇ reached gate (confirmed with any check-in) ⊇ admitted (confirmed and verified)' },
       };
     },
   },
@@ -96,9 +97,18 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: 'diagnose',
-    description: 'Flags (severity, message, evidence) and the bottleneck strip: conversion at each nested funnel step with the weakest step marked.',
+    description: 'Flags (severity, message, evidence) and the bottleneck: each nested funnel step (campaign-identified people; walk-ins excluded) with its rate, the best campaign at that step, the gap, and the visitors recoverable if the step matched the best campaign. The step with the most recoverable visitors is marked top.',
     parameters: NO_ARGS,
-    run: ({ s }) => ({ as_of: s.asOf, phase: s.phase, flags: diagnose(s).flags, bottleneck: bottleneckStrip(s).map(b => ({ step: `${b.from} → ${b.to}`, rate: r2(b.rate), observable: b.observable, weakest: b.weakest, note: b.note })) }),
+    run: ({ s }) => ({
+      as_of: s.asOf, phase: s.phase, flags: diagnose(s).flags,
+      bottleneck: bottleneckStrip(s).map(b => ({
+        step: `${b.from} → ${b.to}`, people_entering: b.entering, rate: r2(b.rate),
+        best_campaign: b.best ? { name: b.best.campaign_name, rate: r2(b.best.rate), people_entering: b.best.entering } : null,
+        gap: r2(b.gap), downstream_to_admitted: r2(b.downstream), downstream_is_assumption: b.downstreamAssumed,
+        recoverable_visitors: b.recoverable == null ? null : Math.round(b.recoverable), top: b.top, lowest_rate: b.weakest, note: b.note,
+      })),
+      bottleneck_note: `${BOTTLENECK_NOTE} Only campaigns with at least ${s.assumptions.bottleneckMinPeople} people entering a step can set its best rate (assumption).`,
+    }),
   },
   {
     name: 'get_leaks',
@@ -113,7 +123,8 @@ export const TOOLS: ToolDef[] = [
     run: ({ ds, s }) => {
       const l = signalLifts(ds, s.asOf, s.assumptions);
       return { as_of: s.asOf, measurable: l.length > 0, note: l.length ? `Verdict rules are assumptions: minimum ${s.assumptions.signalMinPeople} people per side, noise floor ${s.assumptions.signalNoiseFloorPP} pp. Correlation, not cause.` : 'Not measurable: no verified admissions (or no pre-event engagement records) on or before this date.',
-        signals: l.map(x => ({ signal: x.signal, event_type: x.eventType, with_signal_people: x.withSignal.n, with_signal_show_up: r2(x.withSignal.showRate), without_people: x.without.n, without_show_up: r2(x.without.showRate), lift_pp: r2(x.liftPP, 1), verdict: x.verdict })) };
+        signals: l.filter(x => x.verdict !== 'not testable').map(x => ({ signal: x.signal, event_type: x.eventType, with_signal_people: x.withSignal.n, with_signal_show_up: r2(x.withSignal.showRate), without_people: x.without.n, without_show_up: r2(x.without.showRate), lift_pp: r2(x.liftPP, 1), verdict: x.verdict })),
+        not_testable: l.filter(x => x.verdict === 'not testable').map(x => ({ signal: x.signal, reason: x.untestable })) };
     },
   },
   {

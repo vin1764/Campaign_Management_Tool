@@ -3,7 +3,7 @@
 // with the app and an uploaded one lives in this browser's IndexedDB.
 
 import type { Dataset } from '../engine/data';
-import { normalizeWorkspace, seedWorkspace, type Workspace } from '../engine/workspace';
+import { normalizeWorkspace, seedTasks, seedWorkspace, WORKSPACE_VERSION, type Workspace } from '../engine/workspace';
 
 export const ORIGINAL_KEY = 'original';
 
@@ -42,7 +42,13 @@ export function parseDoc(x: unknown): AppDoc | null {
 
 /** The workspace for a dataset, created (with Sample tasks derived from that dataset) the first time it is used. */
 export function ensureWorkspace(doc: AppDoc, key: string, ds: Dataset, asOf: string): AppDoc {
-  if (doc.workspaces[key]) return doc;
+  const w = doc.workspaces[key];
+  if (w && (w.version ?? 0) < WORKSPACE_VERSION) {
+    // upgrade: replace Sample tasks nobody has touched (still todo) with ones planned before the event; keep everything else
+    const keep = w.tasks.filter(t => !(t.created_by === 'seed' && t.status === 'todo'));
+    return { ...doc, workspaces: { ...doc.workspaces, [key]: { ...w, version: WORKSPACE_VERSION, tasks: [...keep, ...seedTasks(ds, asOf, w.assumptions)] } } };
+  }
+  if (w) return doc;
   return { ...doc, workspaces: { ...doc.workspaces, [key]: seedWorkspace(ds, asOf) } };
 }
 

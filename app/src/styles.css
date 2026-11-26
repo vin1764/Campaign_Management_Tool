@@ -213,3 +213,7 @@ main { min-height: 0; }
 table.grid td select.cell { min-width: 84px; }
 .copilot .model-line { font-size: 11px; color: var(--faint); margin-top: 3px; }
 .info { color: var(--accent); cursor: help; font-size: 12px; }
+.strip .step .recover { font-size: 12px; font-weight: 600; color: var(--text); }
+.sub.clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+.sub.clamp.open { display: block; -webkit-line-clamp: unset; }
+table[data-testid="tasks-table"] td:first-child { max-width: 420px; }

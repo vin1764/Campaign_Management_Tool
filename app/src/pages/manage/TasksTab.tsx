@@ -20,6 +20,7 @@ export function TasksTab({ st, actions }: { st: AppState; actions: Actions }) {
   const [status, setStatus] = useState<'open' | TaskStatus | 'all'>('open');
   const [editing, setEditing] = useState<{ id: string | null; draft: TaskDraft } | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null); // task whose evidence is expanded
   const campaigns = new Map(s.campaigns.map(c => [c.campaign_id, c.campaign_name]));
   const names = peopleNames(st);
 
@@ -83,7 +84,7 @@ export function TasksTab({ st, actions }: { st: AppState; actions: Actions }) {
               <td style={{ maxWidth: 360 }}>
                 {t.label === 'Sample' && <span className="badge sample" title="Sample task generated from this dataset's diagnosis when the workspace was created">Sample</span>}{' '}
                 <b>{t.title}</b> <span className="badge">{t.priority}</span>
-                {t.evidence && <span className="sub" title={t.evidence}>{t.evidence.length > 140 ? t.evidence.slice(0, 140) + '…' : t.evidence}</span>}
+                {t.evidence && <span className={`sub clamp ${open === t.id ? 'open' : ''}`} title={t.evidence} onClick={() => setOpen(o => (o === t.id ? null : t.id))} data-testid="task-evidence">{t.evidence}</span>}
               </td>
               <td>{t.owner}</td>
               <td style={{ whiteSpace: 'nowrap' }}>{t.due ?? <span className="hint">—</span>} {isOverdue(t, asOf) && <span className="badge overdue">overdue</span>}</td>

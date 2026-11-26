@@ -213,7 +213,8 @@ describe('regressions for bugs fixed in step 0', () => {
   });
   it('signal verdict needs enough people on BOTH sides', () => {
     for (const l of signalLifts(ds, END))
-      if (Math.min(l.withSignal.n, l.without.n) < DEFAULT_ASSUMPTIONS.signalMinPeople) expect(l.verdict).toMatch(/too few|insufficient/);
+      if (Math.min(l.withSignal.n, l.without.n) === 0) expect(l.verdict).toBe('not testable');
+      else if (Math.min(l.withSignal.n, l.without.n) < DEFAULT_ASSUMPTIONS.signalMinPeople) expect(l.verdict).toMatch(/too few|insufficient/);
   });
   it('workspace seed tasks are derived from the active data (no 2025 tasks on 2026 data)', () => {
     expect(seedWorkspace().tasks).toEqual([]);
@@ -221,7 +222,7 @@ describe('regressions for bugs fixed in step 0', () => {
     expect(w.tasks.length).toBeGreaterThan(0);
     const owners = new Set(ds.tables.campaigns.map(c => c.owner_name).concat('Growth lead'));
     for (const t of w.tasks) {
-      expect(owners.has(t.owner)).toBe(true); expect(t.due! > MID).toBe(true);
+      expect(owners.has(t.owner)).toBe(true); expect(t.due! <= snapshot(ds, MID).eventDays[0]).toBe(true);
       expect(t.created_by).toBe('seed'); expect(t.label).toBe('Sample'); // never 'ai'
     }
     expect(w.activity[0].by).toBe('seed');

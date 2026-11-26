@@ -25,7 +25,13 @@ describe.each(cases)('overview views: $name', ({ ds, pre, mid, end }) => {
       if (p.key === 'visitors') {
         expect(p.daysLeft).toBe(s.eventDays.length); // every event day still ahead
         expect(p.currentPerDay).toBeNull();          // visitors are not observable before the event
-      } else expect(p.daysLeft).toBe(daysBetween(pre, evStart));
+        // before the event the visitors goal is judged on the projection (assumption), not on a daily pace
+        expect(p.projected).toBe(s.projection.projectedVisitors);
+        expect(p.requiredPerDay).toBeNull();
+        expect(p.status).toBe(p.projected! >= p.target ? 'on track' : 'behind');
+        continue;
+      }
+      expect(p.daysLeft).toBe(daysBetween(pre, evStart));
       if (p.gap! > 0) expect(p.requiredPerDay).toBeCloseTo(p.gap! / p.daysLeft, 9); else expect(p.requiredPerDay).toBe(0);
     }
     expect(targetProgress(s).find(p => p.key === 'registered')!.target).toBe(s.targets!.registration_goal);
@@ -54,15 +60,34 @@ describe.each(cases)('overview views: $name', ({ ds, pre, mid, end }) => {
     expect(before.map(v => v.version)).toEqual([first.target_version]);
   });
 
+  it('before the event, stages after "confirmed" are "not yet" (no 0, no 100 % drop)', () => {
+    const st = funnelSteps(snapshot(ds, pre));
+    for (const k of ['reachedGate', 'admitted']) {
+      const x = st.find(y => y.key === k)!;
+      expect([x.value, x.dropPct]).toEqual([null, null]);
+      expect(x.note).toMatch(/^not yet — event starts \d{4}-\d{2}-\d{2}$/);
+    }
+  });
+
+  it('identified-type goals count only what happened before the deadline; later walk-ins are split out', () => {
+    const s = snapshot(ds, end);
+    const p = targetProgress(s).find(x => x.key === 'identified')!;
+    expect(p.actual).toBe(s.totals.byDeadline.identifiedBefore);
+    expect(p.actual + p.afterDeadline).toBe(s.totals.identified);
+    expect(p.afterDeadlineWalkIns).toBe(s.totals.side.walkIns); // in both datasets every late identity is a walk-in
+    expect(s.totals.funnel.identified).toBe(s.totals.identifiedAttributed); // the funnel never counts walk-ins
+    expect(s.totals.regRate).toBeCloseTo(s.totals.funnel.registered / s.totals.funnel.identified, 12);
+  });
+
   it('funnel steps: events then nested people; drop % only within a unit', () => {
-    for (const d of [pre, mid, end]) {
+    for (const d of [mid, end]) {
       const st = funnelSteps(snapshot(ds, d));
-      const people = st.filter(x => x.unit === 'people');
+      const people = st.filter(x => x.unit === 'people') as { key: string; value: number }[];
       expect(people.map(x => x.key)).toEqual(['identified', 'registered', 'confirmed', 'reachedGate', 'admitted']);
       for (let i = 1; i < people.length; i++) expect(people[i].value).toBeLessThanOrEqual(people[i - 1].value);
       expect(st.find(x => x.key === 'identified')!.dropPct).toBeNull();
       const reg = st.find(x => x.key === 'registered')!, idf = st.find(x => x.key === 'identified')!;
-      if (idf.value > 0) expect(reg.dropPct).toBeCloseTo(1 - reg.value / idf.value, 12);
+      if (idf.value! > 0) expect(reg.dropPct).toBeCloseTo(1 - reg.value! / idf.value!, 12);
     }
   });
 

@@ -53,6 +53,10 @@ describe('generated 2026 dataset: TS engine == independent Python reference', ()
       check(asOf, 'side: attended without confirming', e.side.attended_without_confirming, T.side.attendedWithoutConfirming);
       check(asOf, 'side: attended without registering', e.side.attended_without_registering, T.side.attendedWithoutRegistering);
       check(asOf, 'side: walk-ins', e.side.walk_ins, T.side.walkIns);
+      check(asOf, 'identified before the deadline (event opening)', e.by_deadline.identified_before, T.byDeadline.identifiedBefore);
+      check(asOf, 'identified after the deadline', e.by_deadline.identified_after, T.byDeadline.identifiedAfter);
+      check(asOf, '… of which walk-ins', e.by_deadline.identified_after_walk_ins, T.byDeadline.identifiedAfterWalkIns);
+      check(asOf, 'registrations before the deadline', e.by_deadline.registrations_before, T.byDeadline.registeredBefore);
       for (const [cid, pc] of Object.entries<any>(e.per_campaign)) {
         const c = s.campaigns.find(x => x.campaign_id === cid);
         check(asOf, `${cid} identified`, pc.identified, c?.identified);

@@ -43,7 +43,9 @@ export function showUpByStatus(ds: Dataset, asOf: string): { measurable: boolean
 export interface SignalLift {
   signal: string; eventType: string;
   withSignal: { n: number; showRate: number | null }; without: { n: number; showRate: number | null };
-  liftPP: number | null; verdict: 'predicts show-up' | 'predicts no-show' | 'no predictive value' | 'too few people to judge' | 'insufficient data';
+  liftPP: number | null; verdict: 'predicts show-up' | 'predicts no-show' | 'no predictive value' | 'too few people to judge' | 'insufficient data' | 'not testable';
+  /** why a signal can't be tested: every registrant did it, or none did (no comparison group) */
+  untestable?: 'every registrant did this' | 'no registrant did this';
 }
 
 /** Compares show-up of registrants with vs without each pre-event engagement signal.
@@ -69,6 +71,8 @@ export function signalLifts(ds: Dataset, asOf?: string, assumptions?: Partial<As
     const rate = (xs: string[]) => (xs.length ? xs.filter(p => visitors.has(p)).length / xs.length : null);
     const ra = rate(a), rb = rate(b);
     const lift = ra != null && rb != null ? (ra - rb) * 100 : null;
+    if (!b.length || !a.length) // no comparison group: not a weak result, simply not testable
+      return { signal: signalLabel(t), eventType: t, withSignal: { n: a.length, showRate: ra }, without: { n: b.length, showRate: rb }, liftPP: null, verdict: 'not testable' as const, untestable: !b.length ? 'every registrant did this' as const : 'no registrant did this' as const };
     const verdict: SignalLift['verdict'] = lift == null ? 'insufficient data'
       : Math.min(a.length, b.length) < A.signalMinPeople ? 'too few people to judge'
       : Math.abs(lift) < A.signalNoiseFloorPP ? 'no predictive value' : lift > 0 ? 'predicts show-up' : 'predicts no-show';

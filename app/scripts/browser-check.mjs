@@ -78,7 +78,9 @@ async function checkScreens(label, exp) {
   await go('overview', '[data-testid="kpi-visitors"]');
   check(`[${label}] overview: verified visitors`, (await kpi('kpi-visitors')) === exp.visitors, String(await kpi('kpi-visitors')));
   check(`[${label}] overview: registrations`, (await kpi('kpi-registered')) === exp.registrations);
-  check(`[${label}] overview: identified`, (await kpi('kpi-identified')) === exp.identified);
+  check(`[${label}] overview: identified counts only people identified by the deadline`, (await kpi('kpi-identified')) === exp.identified, String(await kpi('kpi-identified')));
+  if (exp.identifiedAfter) check(`[${label}] overview: identified card shows the deadline split with walk-ins`, (await text('[data-testid="split-identified"]')).replace(/[DA]/g, '').includes(`+${exp.identifiedAfter.toLocaleString('en-IN')} walk-ins at the gate`), await text('[data-testid="split-identified"]'));
+  check(`[${label}] overview: funnel identified is "via campaigns"`, (await text('[data-testid="funnel"]')).includes('Identified (via campaigns)'));
   check(`[${label}] overview: phase badge`, (await page.locator('[data-testid="phase"]').textContent()) === exp.phase);
   check(`[${label}] overview: target version in force`, (await text('[data-testid="target-version"]')) === exp.targetVersion);
   const side = await sideNumbers();
@@ -89,6 +91,10 @@ async function checkScreens(label, exp) {
   check(`[${label}] overview: target versions listed`, (await page.locator('[data-testid="target-versions"] tbody tr').count()) === exp.versions);
 
   await go('channels', '[data-testid="channels-table"]');
+  check(`[${label}] channels: default order is decision severity, then cost`, (await text('[data-testid="default-sort"]')).includes('decision severity'));
+  const decs = await page.locator('[data-testid="decision"]').allInnerTexts();
+  const sev = decs.map(d => ['STOP', 'FIX', 'KEEP', 'SCALE'].findIndex(k => d.includes(k)));
+  check(`[${label}] channels: rows go STOP → FIX → KEEP → SCALE`, sev.every((v, i) => i === 0 || v >= sev[i - 1]), decs.join(','));
   check(`[${label}] channels: one row per campaign`, (await page.locator('[data-testid="channels-table"] tbody tr[data-testid^="row-"]').count()) === exp.campaigns);
   check(`[${label}] channels: every row has a decision badge`, (await page.locator('[data-testid="decision"]').count()) === exp.campaigns);
   await page.locator('[data-testid="channels-table"] tbody tr[data-testid^="row-"]').first().click();
@@ -106,7 +112,9 @@ async function checkScreens(label, exp) {
 
   // ---- Diagnose
   await go('diagnose', '[data-testid="bottleneck"]');
-  check(`[${label}] diagnose: weakest bottleneck step highlighted`, (await page.locator('[data-testid="weakest-step"]').count()) >= 1);
+  check(`[${label}] diagnose: bottleneck step with the most recoverable visitors highlighted`, (await page.locator('[data-testid="top-step"]').count()) === 1 && /\+[\d,]+\s*A?\s*visitors/.test(await text('[data-testid="top-step"]')), await text('[data-testid="top-step"]'));
+  check(`[${label}] diagnose: +N values labelled upper bounds, not additive`, /upper bound/i.test(await text('[data-testid="bottleneck"]')) && /not additive|don.t add|do not add/i.test(await text('[data-testid="bottleneck"]')));
+  if (exp.untestable) check(`[${label}] diagnose: untestable signals listed in one line`, /not testable/i.test(await text('[data-testid="untestable-signals"]')));
   check(`[${label}] diagnose: flags listed with evidence`, (await page.locator('[data-testid="flags"] tbody tr').count()) > 0);
   check(`[${label}] diagnose: leak cards`, (await page.locator('[data-testid="leaks"] > .panel').count()) >= 5);
   check(`[${label}] diagnose: show-up signal lifts table`, (await page.locator('[data-testid="signals"] tbody tr').count()) > 0);
@@ -125,8 +133,14 @@ async function checkScreens(label, exp) {
   await page.click('[data-testid="task-save"]');
   await page.waitForSelector('[data-testid="task-created"]');
   await go('manage/tasks', '[data-testid="tasks-table"]');
-  const row = page.locator('[data-testid="tasks-table"] tbody tr', { hasText: title }).first();
-  check(`[${label}] diagnose → task appears in Manage, created_by user`, (await row.count()) === 1 && (await row.locator('.badge.user').count()) === 1);
+  // a Sample task for the same leak can share the title, so look for the user-created one
+  const rows = page.locator('[data-testid="tasks-table"] tbody tr', { hasText: title }).filter({ has: page.locator('.badge.user') });
+  check(`[${label}] diagnose → task appears in Manage, created_by user`, (await rows.count()) === 1, String(await rows.count()));
+  const ev = page.locator('[data-testid="task-evidence"]').first();
+  const clamp = await ev.evaluate(e => ({ h: e.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(e).lineHeight) || parseFloat(getComputedStyle(e).fontSize) * 1.3, title: e.getAttribute('title')?.length ?? 0 }));
+  await ev.click();
+  const openH = await ev.evaluate(e => e.getBoundingClientRect().height);
+  check(`[${label}] tasks: description clamped to 2 lines, full text on hover/expand`, clamp.h <= clamp.lh * 2 + 2 && clamp.title > 0 && openH >= clamp.h, JSON.stringify({ ...clamp, openH }));
 }
 
 await page.goto(`${BASE}/#/overview`);
@@ -144,7 +158,7 @@ await page.reload();
 await page.waitForSelector('[data-testid="kpi-visitors"]');
 
 
-await checkScreens('2025', { visitors: 2050, registrations: 2800, identified: 3625, phase: 'Post-event', targetVersion: lastTarget25.target_version,
+await checkScreens('2025', { visitors: 2050, registrations: 2800, identified: 3500, identifiedAfter: 125, untestable: true, phase: 'Post-event', targetVersion: lastTarget25.target_version,
   admitted: 1925, awc: 0, awr: 0, walkIns: 125, versions: 2, campaigns: campaigns25.length, unmapped: null });
 await go('overview', '[data-testid="kpi-visitors"]');
 await shot('01-overview-2025.png', true);
@@ -159,6 +173,11 @@ await go('overview', '[data-testid="kpi-visitors"]');
 await page.getByRole('button', { name: 'Pre-event' }).click();
 await page.waitForFunction(() => document.querySelector('[data-testid="phase"]')?.textContent === 'Pre-event');
 check('as-of replay: pre-event shows 0 visitors and a projected basis', (await kpi('kpi-visitors')) === 0 && (await text('[data-testid="projection"]')).includes('projected'));
+check('as-of replay: pre-event visitors card shows projected vs goal (assumption)', (await text('[data-testid="visitors-projected"]')).includes('event not started yet') && (await page.locator('[data-testid="visitors-projected"] .mk-assumption').count()) === 1);
+check('as-of replay: stages after confirmed say "not yet — event starts"', ((await text('[data-testid="funnel"]')).match(/not yet — event starts/g) ?? []).length === 2);
+await go('diagnose', '[data-testid="bottleneck"]');
+check('as-of replay: pre-event bottleneck excludes post-event steps', (await page.locator('[data-testid="bottleneck"] .step').count()) === 2 && !/gate|Admitted/.test(await text('[data-testid="bottleneck"]')), await text('[data-testid="bottleneck"]'));
+await go('overview', '[data-testid="kpi-visitors"]');
 await shot('03-overview-2025-pre-event.png', true);
 await page.getByRole('button', { name: 'Latest' }).click();
 
@@ -170,7 +189,7 @@ await shot('04-upload-dialog.png');
 await page.click('[data-testid="upload-accept"]');
 await page.waitForFunction(() => document.querySelector('[data-testid="dataset-badge"]')?.textContent?.includes('Uploaded'));
 check('as-of range follows the uploaded dataset', (await page.locator('[data-testid="asof"]').getAttribute('max')) === D26[D26.length - 1]);
-await checkScreens('2026', { visitors: E26.visitors, registrations: E26.registrations, identified: E26.identified_external, phase: 'Post-event', targetVersion: E26.target_version,
+await checkScreens('2026', { visitors: E26.visitors, registrations: E26.registrations, identified: E26.by_deadline.identified_before, identifiedAfter: E26.by_deadline.identified_after_walk_ins, phase: 'Post-event', targetVersion: E26.target_version,
   admitted: E26.funnel.admitted, awc: E26.side.attended_without_confirming, awr: E26.side.attended_without_registering, walkIns: E26.side.walk_ins,
   versions: 3, campaigns: Object.keys(E26.per_campaign).length, zeroSpendId: Object.entries(E26.per_campaign).find(([, v]) => v.spend === 0)?.[0], unmapped: 'radio' });
 await shot('05-channels-personas-2026.png', true);

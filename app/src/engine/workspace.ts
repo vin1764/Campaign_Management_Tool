@@ -1,5 +1,5 @@
 import { uid } from './uid';
-import { addDays, type Dataset, type Edit } from './data';
+import { addDays, eventDays, istDate, type Dataset, type Edit } from './data';
 import { DEFAULT_ASSUMPTIONS, withDefaults, type Assumptions } from './config';
 import { fullSnapshot } from './insights';
 import { seedBets, type Bet } from './bets';
@@ -58,29 +58,60 @@ export function normalizeWorkspace(w: Workspace): Workspace {
 /** Starter workspace. With a dataset, seeds a few demo tasks DERIVED from that dataset's own diagnosis
  * (top leaks + SCALE/STOP calls), so every evidence string is computed — nothing is carried over from any
  * particular year's data. Seeded tasks are marked simulated. Without a dataset, the task list starts empty. */
-export function seedWorkspace(ds?: Dataset, asOf?: string, assumptions: Assumptions = DEFAULT_ASSUMPTIONS): Workspace {
-  const now = new Date().toISOString();
+export const WORKSPACE_VERSION = 4;
+
+/** Date the sample tasks are planned from: the as-of date, but never later than the day before the event starts. */
+export function seedDate(ds: Dataset, asOf: string): string {
+  const start = eventDays(ds.event)[0] ?? istDate(ds.event.event_starts_at);
+  return asOf < start ? asOf : addDays(start, -1);
+}
+
+/** Sample tasks DERIVED from the dataset's own diagnosis, planned as of the last day before the event (deadlines on or
+ * before the event start), each owned by its campaign's owner, spread so no owner gets most of them unless the data
+ * leaves no choice. Marked created_by "seed" + label "Sample". */
+export function seedTasks(ds: Dataset, asOf: string, assumptions: Assumptions = DEFAULT_ASSUMPTIONS, now = new Date().toISOString()): Task[] {
+  const day = seedDate(ds, asOf);
+  const start = eventDays(ds.event)[0] ?? istDate(ds.event.event_starts_at);
+  const due = (n: number) => { const d = addDays(day, n); return d > start ? start : d; };
+  const { s, d, leaks } = fullSnapshot(ds, day, assumptions);
+  const byId = new Map(s.campaigns.map(c => [c.campaign_id, c]));
+  const load = new Map<string, number>();
+  const ownerOf = (cid: string | null) => (cid && byId.get(cid)?.owner_name) || 'Growth lead';
   const tasks: Task[] = [];
-  if (ds && asOf) {
-    const { s, d, leaks } = fullSnapshot(ds, asOf, assumptions);
-    const byName = new Map(s.campaigns.map(c => [c.campaign_name, c]));
-    const byId = new Map(s.campaigns.map(c => [c.campaign_id, c]));
-    const t = (title: string, description: string, campaign_id: string | null, due: string, priority: Task['priority'], evidence: string, kpi: string): Task => ({
-      id: uid('T'), title, description, campaign_id, owner: (campaign_id && byId.get(campaign_id)?.owner_name) || 'Growth lead',
-      due, status: 'todo', priority, created_by: 'seed', created_at: now, evidence, kpi, label: 'Sample' });
-    for (const l of [...leaks].filter(x => x.count > 0).sort((a, b) => b.count - a.count).slice(0, 3)) {
-      const top = Object.entries(l.byCampaign).sort((a, b) => b[1] - a[1])[0];
-      const cm = top ? byName.get(top[0]) : undefined;
-      tasks.push(t(l.label, l.suggestedAction, cm?.campaign_id ?? null, addDays(asOf, 3), tasks.length === 0 ? 'P0' : 'P1',
-        `${l.count} people as of ${asOf}${top ? ` (largest group: ${top[0]}, ${top[1]})` : ''}. ${l.why}`, `${l.label}: count goes down`));
-    }
-    for (const r of d.recommendations.filter(x => x.decision === 'STOP' || x.decision === 'SCALE').slice(0, 2)) {
-      tasks.push(t(`${r.decision === 'STOP' ? 'Cut spend on' : 'Scale'} ${r.campaign_name}`, `${r.decision} per the decision rules.`, r.campaign_id, addDays(asOf, 7), 'P1',
-        r.reasons.join(' '), `${r.metricUsed} vs blended`));
+  const t = (title: string, description: string, campaign_id: string | null, dueDate: string, priority: Task['priority'], evidence: string, kpi: string) => {
+    const owner = ownerOf(campaign_id);
+    load.set(owner, (load.get(owner) ?? 0) + 1);
+    tasks.push({ id: uid('T'), title, description, campaign_id, owner, due: dueDate, status: 'todo', priority, created_by: 'seed', created_at: now, evidence, kpi, label: 'Sample' });
+  };
+  // leak tasks: one per leak (up to 3), each for one campaign; biggest groups first, preferring owners with the fewest tasks so far
+  const cands = leaks.filter(l => l.count > 0).flatMap(l => {
+    const by = new Map<string, number>();
+    for (const p of l.people) if (p.campaign_id) by.set(p.campaign_id, (by.get(p.campaign_id) ?? 0) + 1);
+    return [...by.entries()].map(([cid, n]) => ({ l, cid, n }));
+  }).sort((a, b) => b.n - a.n);
+  const usedLeaks = new Set<string>();
+  for (let cap = 0; usedLeaks.size < 3 && cap < 10; cap++) {
+    for (const c of cands) {
+      if (usedLeaks.size >= 3 || usedLeaks.has(c.l.key) || (load.get(ownerOf(c.cid)) ?? 0) > cap) continue;
+      usedLeaks.add(c.l.key);
+      const name = byId.get(c.cid)?.campaign_name ?? c.cid;
+      t(`${c.l.label} — ${name}`, c.l.suggestedAction, c.cid, due(3), tasks.length === 0 ? 'P0' : 'P1',
+        `${c.n} of ${c.l.count} people as of ${day} came through ${name}. ${c.l.why}`, `${c.l.label} (${name}): count goes down`);
     }
   }
+  // decision tasks: STOP / SCALE calls, preferring owners with the fewest tasks
+  const recs = d.recommendations.filter(x => x.decision === 'STOP' || x.decision === 'SCALE')
+    .sort((a, b) => (load.get(ownerOf(a.campaign_id)) ?? 0) - (load.get(ownerOf(b.campaign_id)) ?? 0) || (a.decision === 'STOP' ? -1 : 1));
+  for (const r of recs.slice(0, 2))
+    t(`${r.decision === 'STOP' ? 'Cut spend on' : 'Scale'} ${r.campaign_name}`, `${r.decision} per the decision rules.`, r.campaign_id, due(7), 'P1', r.reasons.join(' '), `${r.metricUsed} vs blended`);
+  return tasks;
+}
+
+export function seedWorkspace(ds?: Dataset, asOf?: string, assumptions: Assumptions = DEFAULT_ASSUMPTIONS): Workspace {
+  const now = new Date().toISOString();
+  const tasks: Task[] = ds && asOf ? seedTasks(ds, asOf, assumptions, now) : [];
   return {
-    version: 3,
+    version: WORKSPACE_VERSION,
     edits: [],
     tasks,
     campaignMeta: {},

@@ -70,10 +70,12 @@ describe('2025 regression pins after the attribution change (identified → admi
   ])('%s', (name, stages) => expect(by[name]).toEqual(stages));
   it('totals', () => {
     expect(s.totals.identifiedAttributed).toBe(3500);
-    expect(s.totals.identified).toBe(3625); // + 125 walk-ins identified at the gate (unattributed)
+    expect(s.totals.identified).toBe(3625); // all external identities incl. 125 walk-ins identified at the gate
     expect(s.totals.registered).toBe(2800);
     expect(s.totals.visitors).toBe(2050);
-    expect(s.totals.funnel).toEqual({ identified: 3625, registered: 2800, confirmed: 2500, reachedGate: 1985, admitted: 1925 });
+    // QA fix: the funnel counts campaign-identified people only (was 3,625 incl. walk-ins → identified→registered 80 %, not 77 %)
+    expect(s.totals.funnel).toEqual({ identified: 3500, registered: 2800, confirmed: 2500, reachedGate: 1985, admitted: 1925 });
+    expect(s.totals.byDeadline).toMatchObject({ identifiedBefore: 3500, identifiedAfter: 125, identifiedAfterWalkIns: 125, registeredBefore: 2800 });
     expect(s.totals.side).toEqual({ attendedWithoutConfirming: 0, attendedWithoutRegistering: 0, walkIns: 125 });
   });
   it('decisions after the benchmark change (walk-ins excluded from the blended cost)', () => {
