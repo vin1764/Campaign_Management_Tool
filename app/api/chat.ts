@@ -7,6 +7,71 @@ import { FunctionCallingConfigMode, GoogleGenAI } from '@google/genai';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 
 export const DEFAULT_MODEL = 'gemini-3.8-flash';
+/** Fallbacks when the primary model is overloaded. Both are labelled "Stable" on Google's model list, support function
+ * calling and are free on the free tier (aistudio.google.com/docs/models, checked 2026-11-26). Override with
+ * GEMINI_FALLBACK_MODELS (comma-separated; set it to "none" to disable fallback). */
+export const DEFAULT_FALLBACK_MODELS = ['gemini-3.6-flash', 'gemini-3.5-flash-lite'];
+
+/** Retry policy. Vercel Hobby allows 300 s per function; vercel.json caps this one at 60 s and we stay far below. */
+export const RETRY = { retries: 3, baseDelayMs: 1000, deadlineMs: 25_000, perAttemptMs: 20_000, minAttemptMs: 1500 };
+/** Injectable for tests (no real waiting). */
+export const deps = { sleep: (ms: number) => new Promise<void>(r => setTimeout(r, ms)), random: Math.random, now: () => Date.now() };
+
+export interface Attempt { model: string; attempt: number; ok: boolean; status: number | null; kind?: ErrorKind; message?: string }
+export type ErrorKind = 'retryable' | 'not-found' | 'fatal';
+
+/** Classify an SDK / network error. Retryable: overload, rate limit, server errors, timeouts. */
+export function classifyError(e: unknown): { status: number | null; kind: ErrorKind; message: string } {
+  const message = String((e as Error)?.message ?? e).slice(0, 800);
+  const st = (e as { status?: unknown })?.status;
+  const status = typeof st === 'number' ? st : Number((/"code"\s*:\s*(\d{3})/.exec(message) ?? /\b(4\d\d|5\d\d)\b/.exec(message) ?? [])[1]) || null;
+  const name = (e as Error)?.name ?? '';
+  if (status === 404 || /NOT_FOUND|is not found|not supported for generateContent/i.test(message)) return { status, kind: 'not-found', message };
+  if ([429, 500, 502, 503, 504].includes(status ?? 0) || /UNAVAILABLE|RESOURCE_EXHAUSTED|overloaded|high demand|try again later|DEADLINE_EXCEEDED/i.test(message)
+    || name === 'AbortError' || /timed? ?out|aborted/i.test(message)) return { status, kind: 'retryable', message };
+  return { status, kind: 'fatal', message };
+}
+
+export function modelList(): string[] {
+  const primary = process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
+  const raw = process.env.GEMINI_FALLBACK_MODELS?.trim();
+  const fallbacks = raw == null || raw === '' ? DEFAULT_FALLBACK_MODELS : raw.toLowerCase() === 'none' ? [] : raw.split(',').map(x => x.trim()).filter(Boolean);
+  return [...new Set([primary, ...fallbacks])];
+}
+
+export type CallResult<T> = { ok: true; value: T; model: string; attempts: Attempt[] } | { ok: false; kind: 'busy' | 'failed'; attempts: Attempt[]; last: string };
+
+/** Try each model in order; retry retryable errors with exponential backoff + jitter, inside an overall deadline.
+ * A fatal error (e.g. 400 bad request) stops at once: no retry, no fallback. A 404 model moves to the next model. */
+export async function callModels<T>(models: string[], fn: (model: string, timeoutMs: number) => Promise<T>, policy = RETRY): Promise<CallResult<T>> {
+  const start = deps.now();
+  const attempts: Attempt[] = [];
+  let last = 'no attempt made';
+  let sawRetryable = false;
+  for (const model of models) {
+    for (let i = 0; i <= policy.retries; i++) {
+      const remaining = policy.deadlineMs - (deps.now() - start);
+      if (remaining < policy.minAttemptMs) return { ok: false, kind: sawRetryable ? 'busy' : 'failed', attempts, last };
+      try {
+        const value = await fn(model, Math.min(policy.perAttemptMs, remaining));
+        attempts.push({ model, attempt: i + 1, ok: true, status: 200 });
+        return { ok: true, value, model, attempts };
+      } catch (e) {
+        const c = classifyError(e);
+        last = c.message;
+        attempts.push({ model, attempt: i + 1, ok: false, status: c.status, kind: c.kind, message: c.message.slice(0, 300) });
+        if (c.kind === 'fatal') return { ok: false, kind: 'failed', attempts, last };
+        if (c.kind === 'not-found') break; // this model id is unavailable: next model
+        sawRetryable = true;
+        if (i === policy.retries) break; // retries used up: next model
+        const delay = policy.baseDelayMs * 2 ** i * (0.75 + 0.5 * deps.random()); // ≈1 s, 2 s, 4 s ± 25 %
+        if (deps.now() - start + delay + policy.minAttemptMs > policy.deadlineMs) break;
+        await deps.sleep(delay);
+      }
+    }
+  }
+  return { ok: false, kind: sawRetryable ? 'busy' : 'failed', attempts, last };
+}
 export const ALLOWED_TOOLS = ['get_overview', 'get_campaigns', 'diagnose', 'get_leaks', 'get_signal_lifts', 'simulate_reallocation', 'query', 'calculate', 'get_schema', 'list_tasks', 'list_bets', 'propose_task'];
 
 export const SYSTEM_PROMPT = `You are the Growth Analyst copilot inside a college-fest growth command center. Users: the growth lead, campaign owners and volunteers.
@@ -53,10 +118,10 @@ export function validateRequest(body: unknown): string | null {
 }
 
 export const isConfigured = () => !!process.env.GEMINI_API_KEY?.trim();
-export const modelName = () => process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
+export const modelName = () => modelList()[0];
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  if (req.method === 'GET') return res.status(200).json({ configured: isConfigured(), model: isConfigured() ? modelName() : null });
+  if (req.method === 'GET') return res.status(200).json({ configured: isConfigured(), model: isConfigured() ? modelName() : null, fallbacks: isConfigured() ? modelList().slice(1) : [] });
   if (req.method !== 'POST') { res.setHeader('Allow', 'GET, POST'); return res.status(405).json({ error: 'method not allowed' }); }
   if (!isConfigured()) {
     return res.status(501).json({ error: 'copilot not configured', detail: 'Set GEMINI_API_KEY (and optionally GEMINI_MODEL) in the Vercel project settings, then redeploy.' });
@@ -65,26 +130,26 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const problem = validateRequest(body);
   if (problem) return res.status(400).json({ error: 'bad request', detail: problem });
   const b = body as { contents: unknown[]; tools: Json[]; context?: string };
-  try {
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-    const out = await ai.models.generateContent({
-      model: modelName(),
-      contents: b.contents as never,
-      config: {
-        systemInstruction: `${SYSTEM_PROMPT}\n\nCONTEXT: ${b.context ?? 'none given'}`,
-        tools: [{ functionDeclarations: b.tools.map(t => ({ name: String(t.name), description: String(t.description), parametersJsonSchema: t.parametersJsonSchema })) }],
-        toolConfig: { functionCallingConfig: { mode: FunctionCallingConfigMode.AUTO } },
-        temperature: 0.2,
-      },
-    });
-    const content = out.candidates?.[0]?.content;
-    if (!content) return res.status(502).json({ error: 'empty response from the model', detail: String(out.promptFeedback?.blockReason ?? out.candidates?.[0]?.finishReason ?? 'no candidate') });
-    return res.status(200).json({ content: { role: 'model', parts: content.parts ?? [] }, model: modelName(), usage: out.usageMetadata ?? null });
-  } catch (e) {
-    const msg = (e as Error)?.message ?? String(e);
-    const status = /\b429\b|quota|rate/i.test(msg) ? 429 : 502;
-    return res.status(status).json({ error: status === 429 ? 'rate limited by the model provider' : 'model call failed', detail: msg.slice(0, 500) });
+  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+  const result = await callModels(modelList(), (model, timeoutMs) => ai.models.generateContent({
+    model,
+    contents: b.contents as never,
+    config: {
+      systemInstruction: `${SYSTEM_PROMPT}\n\nCONTEXT: ${b.context ?? 'none given'}`,
+      tools: [{ functionDeclarations: b.tools.map(t => ({ name: String(t.name), description: String(t.description), parametersJsonSchema: t.parametersJsonSchema })) }],
+      toolConfig: { functionCallingConfig: { mode: FunctionCallingConfigMode.AUTO } },
+      temperature: 0.2,
+      httpOptions: { timeout: timeoutMs }, // no SDK-level retries: callModels() owns retry + fallback
+    },
+  }));
+  if (!result.ok) {
+    // raw provider error goes in `detail` for "show working"; the panel shows a friendly message
+    return res.status(result.kind === 'busy' ? 503 : 502).json({ error: result.kind === 'busy' ? 'model busy' : 'model call failed', retryable: result.kind === 'busy', detail: result.last.slice(0, 500), attempts: result.attempts });
   }
+  const out = result.value;
+  const content = out.candidates?.[0]?.content;
+  if (!content) return res.status(502).json({ error: 'empty response from the model', retryable: true, detail: String(out.promptFeedback?.blockReason ?? out.candidates?.[0]?.finishReason ?? 'no candidate'), model: result.model, attempts: result.attempts });
+  return res.status(200).json({ content: { role: 'model', parts: content.parts ?? [] }, model: result.model, attempts: result.attempts, usage: out.usageMetadata ?? null });
 }
 
 function safeParse(s: string): unknown { try { return JSON.parse(s); } catch { return null; } }

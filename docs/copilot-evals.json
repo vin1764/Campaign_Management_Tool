@@ -93,7 +93,7 @@
     {
       "id": "q06",
       "category": "calculation",
-      "question": "What is our overall cost per verified visitor?",
+      "question": "What is our overall cost per verified visitor, counting all visitors including walk-ins?",
       "as_of": "latest",
       "expect_tools": [
         "get_overview"
@@ -101,7 +101,7 @@
       "expect": [
         {
           "tool": "get_overview",
-          "path": "totals.cost_per_verified_visitor_inr"
+          "path": "totals.cost_per_verified_visitor_all_visitors_incl_walk_ins_inr"
         }
       ]
     },
@@ -174,7 +174,7 @@
     {
       "id": "q11",
       "category": "comparison",
-      "question": "Which campaign has the cheapest cost per verified visitor, and how does it compare with the blended benchmark?",
+      "question": "Which campaign has the cheapest cost per verified visitor, and how does it compare with the benchmark used for decisions?",
       "as_of": "latest",
       "expect_tools": [
         "get_campaigns"
@@ -186,7 +186,7 @@
         },
         {
           "tool": "get_campaigns",
-          "path": "blended_benchmark_inr"
+          "path": "benchmark_for_decisions_campaign_visitors_only_inr"
         }
       ]
     },
@@ -411,13 +411,13 @@
     {
       "id": "q25",
       "category": "follow-up",
-      "question": "And how does that compare with the blended benchmark?",
+      "question": "And how does that compare with the benchmark used for decisions (campaign visitors only)?",
       "as_of": "latest",
       "expect_tools": [],
       "expect": [
         {
           "tool": "get_overview",
-          "path": "blended_cost_benchmark.cost_per_verified_visitor_inr"
+          "path": "cost_benchmark_for_decisions.cost_per_verified_visitor_campaign_visitors_only_inr"
         }
       ],
       "follow_up_of": "q06"

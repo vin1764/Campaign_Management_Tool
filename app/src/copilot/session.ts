@@ -15,6 +15,9 @@ export function withTurn(w: Workspace, turn: Turn, history: GContent[]): Workspa
   return { ...w, copilot: { history, turns: [...c.turns, turn].slice(-MAX_TURNS_KEPT) } };
 }
 
+/** Drop one turn (used by Retry: the failed turn is replaced by the new attempt). History is unaffected — failed turns never enter it. */
+export const removeTurn = (w: Workspace, turnId: string): Workspace => { const c = getCopilot(w); return { ...w, copilot: { history: c.history, turns: c.turns.filter(t => t.id !== turnId) } }; };
+
 export const clearConversation = (w: Workspace): Workspace => ({ ...w, copilot: { history: [], turns: [] } });
 
 export function proposalToDraft(p: TaskProposal): TaskDraft {

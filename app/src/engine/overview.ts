@@ -161,3 +161,12 @@ export function outcomeShares(s: Snapshot, by: 'campaign' | 'persona'): { outcom
   const ti = tot(r => r.identified), to = tot(r => (post ? r.visitors : r.registered ?? 0)), ts = tot(r => r.spend);
   return { outcome, rows: rows.map(r => ({ name: r.persona, identifiedShare: div(r.identified, ti), outcomeShare: div(post ? r.visitors : r.registered ?? 0, to), spendShare: r.spend >= 0 ? div(r.spend, ts) : null })) };
 }
+
+/** Two different "cost per verified visitor" figures exist on purpose. One wording for the UI and the copilot. */
+export const COST_LABELS = {
+  overall: 'all visitors incl. walk-ins',
+  benchmark: 'campaign visitors only, benchmark for decisions',
+  explain: 'Overall = all net spend ÷ every verified visitor, including walk-ins who came without any campaign. '
+    + 'Benchmark = net spend of campaigns that have spend ÷ only the visitors attributed to those campaigns (walk-ins and zero-spend campaigns excluded); '
+    + 'SCALE / KEEP / FIX / STOP compare each campaign with this benchmark. The two differ by design.',
+};

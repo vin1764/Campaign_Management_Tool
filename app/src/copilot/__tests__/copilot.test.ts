@@ -187,9 +187,11 @@ describe('conversation loop with a scripted fake model (offline)', () => {
 
   it('server not configured (501) and network failure: honest error, no answer, history unchanged', async () => {
     const r1 = await runTurn({ question: 'x', history: [], ctx, transport: scripted([() => ({ error: 'copilot not configured', status: 501 })]) });
-    expect([r1.turn.error, r1.turn.answer]).toEqual(['Copilot not configured', null]);
+    expect([r1.turn.error, r1.turn.errorKind, r1.turn.answer]).toEqual(['Copilot not configured', 'not-configured', null]);
     const r2 = await runTurn({ question: 'x', history: [], ctx, transport: async () => { throw new Error('offline'); } });
-    expect(r2.turn.error).toMatch(/Network error: offline/);
+    expect(r2.turn.errorKind).toBe('network');
+    expect(r2.turn.error).toMatch(/Can't reach the copilot server/);
+    expect(r2.turn.errorDetail).toMatch(/offline/); // raw detail kept for "show working" only
     expect(r2.history).toEqual([]);
   });
 
@@ -278,5 +280,22 @@ describe('starter questions come from the current diagnosis, with no fixed numbe
     expect(q.length).toBeGreaterThanOrEqual(3);
     const names = ds.tables.campaigns.map(c => String(c.campaign_name));
     for (const x of q) expect(names.reduce((t, n) => t.replace(n, ''), x)).not.toMatch(/\d/);
+  });
+});
+
+describe('cost labels: overall vs benchmark are never mixed up', () => {
+  it('get_overview and get_campaigns carry explicitly labelled, different values (2025 has walk-ins)', () => {
+    const ctx = ctxFor(ds25, END25);
+    const o: any = run(ctx, 'get_overview').result;
+    const overall = o.totals.cost_per_verified_visitor_all_visitors_incl_walk_ins_inr;
+    const bench = o.cost_benchmark_for_decisions.cost_per_verified_visitor_campaign_visitors_only_inr;
+    expect(overall).toBe(Math.round(ctx.s.totals.cpv!));
+    expect(bench).toBe(Math.round(ctx.s.blended.cpv!));
+    expect(overall).not.toBe(bench);
+    expect(o.cost_labels.why_they_differ).toMatch(/walk-ins/);
+    expect(JSON.stringify(o)).not.toMatch(/"cost_per_verified_visitor_inr"/); // no unlabelled overall figure
+    const c: any = run(ctx, 'get_campaigns').result;
+    expect(c.benchmark_for_decisions_campaign_visitors_only_inr).toBe(bench);
+    expect(c.benchmark_label).toMatch(/benchmark for decisions/);
   });
 });

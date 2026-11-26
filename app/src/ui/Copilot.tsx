@@ -1,7 +1,7 @@
 // Copilot side panel (every screen). The model runs on the server; tools run here on the current data + date.
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { httpTransport, runTurn, type Turn } from '../copilot/loop';
-import { acceptProposal, clearConversation, declineProposal, getCopilot, proposalToDraft, withTurn } from '../copilot/session';
+import { acceptProposal, clearConversation, declineProposal, getCopilot, proposalToDraft, removeTurn, withTurn } from '../copilot/session';
 import { starterQuestions } from '../copilot/starters';
 import type { ToolContext } from '../copilot/tools';
 import type { TaskDraft } from '../engine/workspace';
@@ -56,6 +56,7 @@ export function CopilotPanel({ open, onClose, st, actions }: { open: boolean; on
   const [status, setStatus] = useState<Status>({ kind: 'checking' });
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<string | null>(null);
   const chat = useRef<HTMLDivElement>(null);
   const { turns, history } = getCopilot(st.ws);
   const starters = useMemo(() => starterQuestions(st.ds, st.s), [st.ds, st.s]);
@@ -72,14 +73,16 @@ export function CopilotPanel({ open, onClose, st, actions }: { open: boolean; on
   // scroll only the chat list (scrollIntoView would also scroll the whole page)
   useEffect(() => { const el = chat.current; if (el) el.scrollTop = el.scrollHeight; }, [turns.length, busy]);
 
-  const ask = async (question: string) => {
+  /** ask a question; `replace` = id of a failed turn being retried (it is replaced by the new attempt) */
+  const ask = async (question: string, replace?: string) => {
     const text = question.trim();
     if (!text || busy) return;
-    setBusy(true); setQ('');
-    const { turn, history: h } = await runTurn({ question: text, history, ctx, transport: httpTransport() });
+    setBusy(true); setQ(''); setProgress(null);
+    if (replace) actions.mutateWs(w => removeTurn(w, replace));
+    const { turn, history: h } = await runTurn({ question: text, history, ctx, transport: httpTransport(), onProgress: setProgress });
     actions.mutateWs(w => withTurn(w, turn, h));
-    if (turn.error === 'Copilot not configured') setStatus({ kind: 'not-configured', reason: 'GEMINI_API_KEY is not set on the server.' });
-    setBusy(false);
+    if (turn.errorKind === 'not-configured') setStatus({ kind: 'not-configured', reason: 'GEMINI_API_KEY is not set on the server.' });
+    setBusy(false); setProgress(null);
   };
 
   return (
@@ -109,20 +112,24 @@ export function CopilotPanel({ open, onClose, st, actions }: { open: boolean; on
         {turns.map(t => (
           <div key={t.id} className="turn" data-testid="turn">
             <div className="q">{t.question}<span className="hint"> · {t.dataset}, as of {t.asOf}</span></div>
-            {t.error && <div className="msg err">{t.error}</div>}
+            {t.error && <div className={`msg ${t.errorKind === 'busy' ? 'info' : 'err'}`} data-testid="turn-error">{t.error}
+              {t.errorKind && ['busy', 'failed', 'network', 'empty'].includes(t.errorKind) && <button className="btn small" style={{ marginLeft: 8 }} disabled={busy} onClick={() => ask(t.question, t.id)} data-testid="turn-retry">Retry</button>}
+            </div>}
             {t.answer && <Answer text={t.answer} />}
             {t.grounding && (t.grounding.grounded
               ? <span className="badge ok" data-testid="grounded" title={`${t.grounding.checked} number(s) checked against this turn's tool results`}>grounded ✓</span>
               : <span className="badge bad" data-testid="ungrounded" title={t.grounding.missing.join(', ')}>{t.grounding.missing.length} number{t.grounding.missing.length === 1 ? '' : 's'} not found in tool results</span>)}
-            {t.steps.length > 0 && (
-              <details className="working"><summary>show working ({t.steps.length} tool call{t.steps.length === 1 ? '' : 's'})</summary>
+            {(t.steps.length > 0 || t.errorDetail) && (
+              <details className="working"><summary>show working ({t.steps.length} tool call{t.steps.length === 1 ? '' : 's'}{t.errorDetail ? ', error details' : ''})</summary>
                 {t.steps.map((s, i) => (
                   <div key={i} className="step"><code>{s.name}({JSON.stringify(s.args)})</code>{!s.ok && <span className="badge bad">error</span>}
                     <pre>{JSON.stringify(s.result, null, 1).slice(0, 4000)}</pre></div>))}
+                {t.errorDetail && <div className="step"><code>error from the server</code><pre data-testid="error-detail">{t.errorDetail}</pre></div>}
               </details>)}
+            {t.models && t.models.length > 0 && <div className="model-line" data-testid="model-line">replied by {[...new Set(t.models)].join(' → ')}</div>}
             {t.proposals.map(p => <ProposalCard key={p.id} turnId={t.id} p={p} st={st} actions={actions} />)}
           </div>))}
-        {busy && <div className="hint">Thinking — the copilot is calling tools on the data…</div>}
+        {busy && <div className={progress ? 'msg info' : 'hint'} data-testid="copilot-progress">{progress ?? 'Thinking — the copilot is calling tools on the data…'}</div>}
       </div>
       <div className="starters">
         {starters.map(s => <button key={s} className="chip" disabled={busy || status.kind !== 'ready'} onClick={() => ask(s)} data-testid="starter">{s}</button>)}

@@ -63,7 +63,7 @@ All rules come from the dataset's own "Read me" and "Field guide" sheets, plus p
 | **Side buckets** | Verified visitors outside the nested funnel: attended without confirming (registered, not confirmed), attended without registering (not walk-ins), walk-ins. **Admitted + the three side buckets = verified visitors** (tested on every date of both datasets). |
 | **Show-up rate** | Registered verified visitors ÷ registrations. Not available before the event. |
 | **Cost per registration / visitor** | Net spend ÷ outcomes. **Null ("not available") when spend ≤ 0**, never ₹0. |
-| **Blended cost benchmark** | Net spend of campaigns with spend > 0 ÷ the outcomes attributed to those campaigns. Walk-ins and zero-spend campaigns are excluded. Used by the SCALE/FIX/STOP rules. |
+| **Blended cost benchmark** | Net spend of campaigns with spend > 0 ÷ the outcomes attributed to those campaigns. Walk-ins and zero-spend campaigns are excluded. Used by the SCALE/FIX/STOP rules. Labelled "campaign visitors only, benchmark for decisions". It differs from the Overview's headline cost per verified visitor, labelled "all visitors incl. walk-ins", which divides all spend by every visitor. Both labels appear in the UI (with an ⓘ explanation) and in the copilot's tool outputs. |
 | **Decisions** | SCALE / KEEP / FIX / STOP from cost ratio vs the benchmark, show-up and conversion. Every threshold is an editable assumption (Settings). Zero-spend campaigns are decided on show-up and conversion only. |
 | **Projection** | Before the event: registration run-rate × expected show-up (assumption) + walk-in share (assumption). From the event's start: actuals. |
 
@@ -100,11 +100,12 @@ The browser check runs every screen on both datasets (see Testing).
 - **Execution with confirmation:** `propose_task` shows an editable card. Only **Yes** creates the task, as `created_by: ai`, and the activity log records who confirmed it. Seeded example tasks are `created_by: seed` and labelled Sample.
 - **Follow-ups** use the conversation history, which is kept per dataset in the workspace. **Starter questions** are generated from the current diagnosis.
 - **No key, no answers:** without `GEMINI_API_KEY` the panel says "Copilot not configured", with setup steps. It never shows canned replies.
+- **Overload handling:** when Google returns 503 "high demand", 429, other 5xx errors or a timeout, the server retries up to 3 times per model with exponential backoff and jitter (≈1 s, 2 s, 4 s), inside a 25 s budget (the function is capped at 60 s; Vercel Hobby allows 300 s). It then falls back to `GEMINI_FALLBACK_MODELS` (default `gemini-3.6-flash,gemini-3.5-flash-lite`, both labelled Stable by Google). A 400 is never retried. The panel shows "The AI model is busy — retrying…" while it retries once more, then a friendly message with **Retry**, never raw JSON (that goes under "show working"). Each answer shows which model replied.
 - **Evaluation:** [docs/copilot-evals.json](docs/copilot-evals.json) holds 30 questions: lookups, calculations, comparisons, diagnosis, recommendations, after-edit, follow-ups, cannot-answer and execution. Expected numbers are **not stored**: each names a tool and path, and the engine computes the value at run time. `cd app && npm run eval` runs them against the live model and writes `docs/eval-report.md`.
 
 ## Testing
 
-`cd app && npm test` runs offline (no network, no keys): **191 tests**.
+`cd app && npm test` runs offline (no network, no keys): **204 tests**.
 
 | File | Tests | What |
 |---|---|---|
@@ -117,10 +118,11 @@ The browser check runs every screen on both datasets (see Testing).
 | `engine/__tests__/diagnosis.test.ts` | 9 | bottleneck strip, leak people lists, insight → task drafts |
 | `engine/__tests__/settings-bets.test.ts` | 8 | assumption validation, bets KPIs on both datasets, suggestions |
 | `state/__tests__/manage.test.ts` | 18 | data edits flow into analytics, undo/reset, reload persistence, saving policy, API stub |
-| `copilot/__tests__/copilot.test.ts` | 34 | every tool on both datasets and after an edit, scripted-model loop (confirmation, round cap, errors, follow-ups), grounding, server validation + mocked Gemini call |
+| `copilot/__tests__/copilot.test.ts` | 35 | every tool on both datasets and after an edit, scripted-model loop (confirmation, round cap, errors, follow-ups), grounding, server validation + mocked Gemini call, cost labels |
+| `copilot/__tests__/retry.test.ts` | 12 | mocked SDK: 503 → success, 429 → success, primary exhausted → fallback, all fail → friendly busy, 400 not retried, 404 skips model, time budget; client busy retry + messages |
 | `copilot/__tests__/evals.test.ts` | 5 | eval set validity; every expectation resolves on both datasets; scoring |
 
-**Browser check** (`app/scripts/browser-check.mjs`, Playwright + Chromium, against the production build): **85 checks** across every screen on the original **and** the uploaded 2026 dataset, plus the full demo workflow with a test-only scripted model. All pass. Screenshots are in `docs/screenshots/`.
+**Browser check** (`app/scripts/browser-check.mjs`, Playwright + Chromium, against the production build): **90 checks** across every screen on the original **and** the uploaded 2026 dataset, plus the full demo workflow with a test-only scripted model. All pass. Screenshots are in `docs/screenshots/`.
 
 Other gates at every checkpoint: `tsc` (app, tests, api, evals), `oxlint`, `npm run build`, and a secret scan before every commit.
 
@@ -163,7 +165,7 @@ To rebuild the verification fixtures (Python 3 with `pandas` and `openpyxl`), se
 - **Uploads are per browser.** An uploaded dataset lives in that browser's IndexedDB. Another browser sees the original dataset; the upload's workspace (tasks, edits) is saved and comes back if the same file is uploaded again.
 - **Open demo access.** With Supabase, the demo RLS policy lets anyone with the anon key read and write the workspace. Real use needs Supabase Auth.
 - **Live copilot not yet evaluated.** It has not been run against the real model in this environment (no key). `npm run eval` produces the report. Model wording varies; the grounding badge and "show working" make each answer checkable.
-- **Free-tier limits.** The Gemini free tier has rate limits, and a burst of questions can return "rate limited" (shown as an error, never a fake answer).
+- **Free-tier limits and overload.** The Gemini free tier has rate limits, and Google sometimes returns "high demand" (503). Retries and fallback models absorb short spikes; a longer outage shows the friendly busy message with Retry, never a fake answer. Switching to a fallback model in the middle of a tool-calling turn has not been tested against the live API.
 - **IST only.** Snapshots use end-of-day IST, per the Field guide. A file declaring another timezone imports with a warning.
 - **Bundle size.** The main bundle is about 230 kB gzip (recharts). The xlsx parser and Supabase client load only when used.
 

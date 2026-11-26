@@ -23,6 +23,7 @@ Supabase is optional: without it, each browser saves its own workspace.
    |---|---|---|
    | `GEMINI_API_KEY` | the key from step 1 | yes, for the copilot |
    | `GEMINI_MODEL` | `gemini-3.8-flash` | optional; this is the default |
+   | `GEMINI_FALLBACK_MODELS` | `gemini-3.6-flash,gemini-3.5-flash-lite` | optional; this is the default. Used when the main model is busy; `none` turns fallback off |
    | `VITE_SUPABASE_URL` | from step 3 | optional |
    | `VITE_SUPABASE_ANON_KEY` | from step 3 | optional |
 
@@ -76,6 +77,6 @@ It asks the 30 questions in `docs/copilot-evals.json` through the same server co
 
 ## Troubleshooting
 - **404 on reload of a page:** check that Root Directory is `app`, so `vercel.json` is used.
-- **Copilot says "rate limited":** that's the free-tier limit; wait a minute.
-- **Copilot says "model call failed":** check the key, and that `GEMINI_MODEL` is a model your key can use. Remove it to use the default.
+- **Copilot says "The AI model is busy right now":** Google returned "high demand" (503) or a rate limit (429). The server has already retried 3 times with backoff on each model and tried the fallback models; the panel retried once more. Wait a minute and click **Retry**. The raw error is under "show working".
+- **Copilot says "could not get an answer from the AI model":** a non-retryable error such as an invalid key or an unknown model name. Open "show working" for the raw error, and check `GEMINI_API_KEY` and `GEMINI_MODEL`.
 - **Status pill says "Save failed — kept in this browser":** check the Supabase URL and key, and that `schema.sql` ran.

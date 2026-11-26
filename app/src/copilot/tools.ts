@@ -7,7 +7,7 @@ import { betKpiValue, kpiDef, suggestBetStatus } from '../engine/bets';
 import { bottleneckStrip } from '../engine/diagnosis';
 import { diagnose, leaks, signalLifts, simulateReallocation } from '../engine/insights';
 import type { Snapshot } from '../engine/metrics';
-import { personaOfChannel, targetProgress } from '../engine/overview';
+import { COST_LABELS, personaOfChannel, targetProgress } from '../engine/overview';
 import { calculate, runQuery, tableFields, TIME_FIELD, type QSpec, type QTable } from '../engine/query';
 import type { Workspace } from '../engine/workspace';
 import { validateArgs, type JSONSchema } from './args';
@@ -52,12 +52,13 @@ export const TOOLS: ToolDef[] = [
         totals: {
           identified_external: T.identified, registrations: T.registered, status_counts: { confirmed: T.confirmed, interested: T.interested, cancelled: T.cancelled, waitlisted: T.waitlisted },
           verified_visitors: T.visitors, show_up_rate: r2(T.showRate), net_spend_inr: T.spend, budget_inr: T.budget,
-          cost_per_registration_inr: money(T.cpr), cost_per_verified_visitor_inr: money(T.cpv),
+          cost_per_registration_all_registrations_inr: money(T.cpr), cost_per_verified_visitor_all_visitors_incl_walk_ins_inr: money(T.cpv),
           visitors_by_event_day: T.visitorsByDay, visitors_on_2plus_days: T.visitorsMultiDay,
         },
         nested_funnel: T.funnel,
         side_buckets: T.side,
-        blended_cost_benchmark: { cost_per_registration_inr: money(s.blended.cpr), cost_per_verified_visitor_inr: money(s.blended.cpv), note: 'net spend of campaigns with spend > 0 ÷ outcomes attributed to them' },
+        cost_benchmark_for_decisions: { cost_per_registration_campaigns_with_spend_only_inr: money(s.blended.cpr), cost_per_verified_visitor_campaign_visitors_only_inr: money(s.blended.cpv), label: COST_LABELS.benchmark },
+        cost_labels: { overall: COST_LABELS.overall, benchmark: COST_LABELS.benchmark, why_they_differ: COST_LABELS.explain },
         projection: { basis: s.projection.basis, projected_visitors: s.projection.projectedVisitors, projected_registrations: s.projection.projectedRegistrations, projected_spend_inr: s.projection.projectedSpend, days_to_event: s.projection.daysToEvent, assumptions_used: s.projection.assumptionsUsed },
         definitions: { verified_visitor: 'distinct external person with an admitted + verified check-in on or before the date', nested_funnel: 'identified ⊇ registered ⊇ confirmed ⊇ reached gate (confirmed with any check-in) ⊇ admitted (confirmed and verified)' },
       };
@@ -74,7 +75,8 @@ export const TOOLS: ToolDef[] = [
       if (args.campaign != null) { const c = findCampaign(s, args.campaign); if (!c) return { error: `No campaign "${args.campaign}". Known: ${s.campaigns.map(c => `${c.campaign_id} (${c.campaign_name})`).join(', ')}` }; cs = [c]; }
       const post = s.phase !== 'pre-event';
       return {
-        as_of: s.asOf, phase: s.phase, decision_metric: d.recommendations[0]?.metricUsed ?? null, blended_benchmark_inr: money(post ? s.blended.cpv : s.blended.cpr),
+        as_of: s.asOf, phase: s.phase, decision_metric: d.recommendations[0]?.metricUsed ?? null,
+        benchmark_for_decisions_campaign_visitors_only_inr: money(post ? s.blended.cpv : s.blended.cpr), benchmark_label: COST_LABELS.benchmark, cost_labels_note: COST_LABELS.explain,
         campaigns: cs.map(c => {
           const r = rec.get(c.campaign_id)!;
           return {

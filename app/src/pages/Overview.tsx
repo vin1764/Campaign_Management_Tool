@@ -1,7 +1,7 @@
 // Overview — the growth lead's job: "are we on track, and what will we end at?"
 import { useMemo } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { funnelSteps, targetProgress, targetVersions, type TargetProgress } from '../engine/overview';
+import { COST_LABELS, funnelSteps, targetProgress, targetVersions, type TargetProgress } from '../engine/overview';
 import type { AppState } from '../state/useApp';
 import { fmt } from '../ui/format';
 import { Mark, Num } from '../ui/Num';
@@ -61,7 +61,8 @@ export function Overview({ st }: { st: AppState }) {
             <div className="g">Budget <Num v={spendCard.budget} f="inr" /> · <Num v={spendCard.budget > 0 ? T.spend / spendCard.budget : null} f="pct" /> used</div>
             <div className="bar"><i style={{ width: `${Math.min(1, spendCard.budget > 0 ? T.spend / spendCard.budget : 0) * 100}%` }} /></div>
           </> : <div className="g">No budget in force</div>}
-          <div className="line">Overall cost per verified visitor <Num v={T.cpv} f="inr" /></div>
+          <div className="line" data-testid="cost-overall">Cost per verified visitor — {COST_LABELS.overall} <Num v={T.cpv} f="inr" /> <span className="info" title={COST_LABELS.explain}>ⓘ</span></div>
+          <div className="line" data-testid="cost-benchmark">Benchmark — {COST_LABELS.benchmark} <Num v={s.phase === 'pre-event' ? s.blended.cpr : s.blended.cpv} f="inr" />{s.phase === 'pre-event' ? ' per registration' : ''} <span className="info" title={COST_LABELS.explain}>ⓘ</span></div>
         </div>
       </div>
 

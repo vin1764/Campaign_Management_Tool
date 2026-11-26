@@ -3,7 +3,7 @@ import { Fragment, useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { diagnose, simulateReallocation, type Recommendation, type SimResult } from '../engine/insights';
 import type { CampaignMetrics } from '../engine/metrics';
-import { outcomeShares, personaOfChannel, personaRollup } from '../engine/overview';
+import { COST_LABELS, outcomeShares, personaOfChannel, personaRollup } from '../engine/overview';
 import type { AppState } from '../state/useApp';
 import { fmt } from '../ui/format';
 import { Mark, Num } from '../ui/Num';
@@ -61,8 +61,9 @@ export function Channels({ st }: { st: AppState }) {
           <button className={view === 'campaigns' ? 'on' : ''} onClick={() => setView('campaigns')} data-testid="view-campaigns">Campaigns</button>
           <button className={view === 'personas' ? 'on' : ''} onClick={() => setView('personas')} data-testid="view-personas">Personas</button>
         </div>
-        <p>Decisions compare each campaign's {d.recommendations[0]?.metricUsed ?? 'cost per outcome'} with the blended benchmark{' '}
-          <Num v={post ? s.blended.cpv : s.blended.cpr} f="inr" note="net spend of campaigns with spend ÷ outcomes attributed to them (walk-ins and zero-spend campaigns excluded)" />.
+        <p data-testid="channels-benchmark">Decisions compare each campaign's {d.recommendations[0]?.metricUsed ?? 'cost per outcome'} with the benchmark ({COST_LABELS.benchmark}){' '}
+          <Num v={post ? s.blended.cpv : s.blended.cpr} f="inr" note={COST_LABELS.explain} /> <span className="info" title={COST_LABELS.explain}>ⓘ</span>
+          {' '}— not the same as the Overview's cost per visitor ({COST_LABELS.overall}).
           Thresholds are editable assumptions.</p>
       </div>
 

@@ -211,3 +211,5 @@ main { min-height: 0; }
 .copilot .ask textarea { flex: 1; resize: vertical; }
 .copilot ol { padding-left: 18px; }
 table.grid td select.cell { min-width: 84px; }
+.copilot .model-line { font-size: 11px; color: var(--faint); margin-top: 3px; }
+.info { color: var(--accent); cursor: help; font-size: 12px; }

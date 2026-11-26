@@ -49,9 +49,12 @@ const go = async (hash, sel) => { await page.goto(`${BASE}/#/${hash}`); await pa
 /** numbers in the side-bucket panel: admitted, 3 buckets, total */
 const sideNumbers = async () => (await page.locator('[data-testid="side-buckets"] td.r').allInnerTexts()).map(t => num(t.replace(/[DA]\s*$/, '')));
 // ---- copilot helpers. The scripted model is TEST-ONLY and reaches the app only through this request interception.
+let fakeBusy = 0; // > 0: the next N POSTs answer like the live overload (503 after the server's own retries)
+const OVERLOADED = '{"error":{"code":503,"message":"This model is currently experiencing high demand... Please try again later.","status":"UNAVAILABLE"}}';
 const installFakeModel = () => page.route('**/api/chat', async route => {
   const req = route.request();
   if (req.method() === 'GET') return route.fulfill({ json: { configured: true, model: 'scripted-fake (browser check only)' } });
+  if (fakeBusy > 0) { fakeBusy--; return route.fulfill({ status: 503, json: { error: 'model busy', retryable: true, detail: OVERLOADED } }); }
   return route.fulfill({ json: { content: fakeModel(req.postDataJSON()), model: 'scripted-fake' } });
 });
 const openCopilot = async () => {
@@ -272,10 +275,31 @@ check('bets: running bet shows a suggested status', /Suggested: (scale|change|st
 await card.scrollIntoViewIfNeeded();
 await shot('10-manage-bets.png');
 
-// ---- M5 demo workflow (docs/DEMO.md) with the scripted model
+// ---- model overload (the live 503): "busy — retrying…", then a friendly message + Retry; raw JSON only in show working
 await go('overview', '[data-testid="kpi-visitors"]');
 await openCopilot();
 await copilotReady();
+fakeBusy = 2; // the first request and the client's one retry both come back busy
+await page.fill('[data-testid="copilot-input"]', 'How many verified visitors did we get?');
+await page.click('[data-testid="copilot-send"]');
+await page.waitForSelector('[data-testid="copilot-progress"]:has-text("busy — retrying")', { timeout: 10000 });
+check('busy model: the panel says "The AI model is busy — retrying…"', true);
+await page.waitForSelector('[data-testid="turn-error"]', { timeout: 15000 });
+const busyTurn = page.locator('[data-testid="turn"]').last();
+const busyMsg = await busyTurn.locator('[data-testid="turn-error"]').innerText();
+check('busy model: friendly message, no raw JSON, with a Retry button', busyMsg.includes('The AI model is busy right now. Try again in a minute. (Your data and dashboard are unaffected.)') && !/[{}]|UNAVAILABLE/.test(busyMsg) && (await busyTurn.locator('[data-testid="turn-retry"]').count()) === 1, busyMsg.split('\n')[0]);
+await busyTurn.locator('details.working summary').click();
+check('busy model: the raw error is kept under "show working"', /high demand/.test(await busyTurn.locator('[data-testid="error-detail"]').innerText()));
+const turnsBeforeRetry = await page.locator('[data-testid="turn"]').count();
+await busyTurn.locator('[data-testid="turn-retry"]').click();
+await page.waitForFunction(() => !document.querySelector('[data-testid="copilot-progress"]') && !!document.querySelector('[data-testid="turn"]:last-child [data-testid="grounded"]'), null, { timeout: 15000 });
+const retried = page.locator('[data-testid="turn"]').last();
+check('busy model: Retry resends the same question and replaces the failed turn', (await page.locator('[data-testid="turn"]').count()) === turnsBeforeRetry && (await retried.locator('[data-testid="grounded"]').count()) === 1);
+check('copilot: the answer shows which model replied', (await retried.locator('[data-testid="model-line"]').innerText()).includes('scripted-fake'));
+await shot('14-copilot-busy-retry.png');
+await page.locator('header button', { hasText: 'Clear' }).first().click();
+
+// ---- M5 demo workflow (docs/DEMO.md) with the scripted model
 check('copilot: starter questions generated from the diagnosis', (await page.locator('[data-testid="starter"]').count()) >= 3);
 const t1 = await ask(SHOWUP_Q);
 const a1 = await t1.innerText();
@@ -323,7 +347,10 @@ await go('manage/edits', '[data-testid="reset-edits"]');
 await page.click('[data-testid="reset-edits"]');
 
 
-check('no errors in the browser console', errors.length === 0, errors.slice(0, 3).join(' | '));
+// the two 503s injected for the busy-model scenario are logged by the browser itself; nothing else is allowed
+const injected503 = errors.filter(e => e.includes('status of 503'));
+const otherErrors = errors.filter(e => !e.includes('status of 503'));
+check('no errors in the browser console (except the 2 deliberately injected 503s)', otherErrors.length === 0 && injected503.length === 2, [...otherErrors.slice(0, 3), `${injected503.length} injected 503`].join(' | '));
 await browser.close();
 const failed = results.filter(r => !r.ok);
 console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
