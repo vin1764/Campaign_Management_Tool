@@ -8,6 +8,7 @@ import { Num } from '../../ui/Num';
 import { fmtDateTime } from '../../ui/format';
 import { Drawer, Info, RowMenu } from '../../ui/layout';
 import { initials } from '../../ui/listFormat';
+import { AskButton } from '../../ui/AskButton';
 
 type Msg = { kind: 'err' | 'ok'; text: string } | null;
 const Feedback = ({ m, clear }: { m: Msg; clear: () => void }) => (m ? <div className={`msg ${m.kind}`} onClick={clear}>{m.text}</div> : null);
@@ -191,6 +192,7 @@ function EditLog({ st, actions, onNew }: { st: AppState; actions: Actions; onNew
     <div className="panel card" data-testid="edit-log">
       <header className="card-header"><div className="ch-text"><h3>Data edits<Info text={`Edits are an overlay on the ${st.active.kind === 'original' ? 'original' : 'uploaded'} data: the source is never changed. Every edit is logged with who, when and before → after, and can be undone. Status changes take effect from the date you pick, so earlier "Data up to" dates are unaffected.`} /></h3></div>
         <div className="ch-actions">
+          <AskButton about={{ section: 'manage-edits', entities: [], asOf: st.asOf }} />
           <button className="btn link-quiet" disabled={!edits.length} data-testid="reset-edits" onClick={() => { if (confirm(`Undo all ${edits.length} data edits and go back to the source data?`)) actions.resetEdits(); }}>Reset all edits</button>
           <button className="btn primary" onClick={onNew} data-testid="new-edit">New data edit</button>
         </div></header>

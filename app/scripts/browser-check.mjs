@@ -598,6 +598,67 @@ check('limit: over 6 questions in 10 minutes → "To save the free AI quota for 
   /To save the free AI quota for everyone, wait \d+ s/.test(await text('[data-testid="copilot-limit"]')) && (await page.locator('[data-testid="turn"]').count()) === turnsBefore
   && (await page.locator('[data-testid="copilot-input"]').inputValue()) === 'How many walk-ins did we get?');
 await page.evaluate(() => localStorage.removeItem('growth-center:copilot-asks'));
+
+// ---- section-aware Ask: every data card's (and some rows') Ask opens the copilot about it — no model call until a pick
+let askPosts = [];
+const countAsk = r => { if (r.url().endsWith('/api/chat') && r.method() === 'POST') askPosts.push(r.postData() ?? ''); };
+page.on('request', countAsk);
+const ASK_CARDS = [['overview', '[data-testid="funnel"]', 'overview-funnel'], ['overview', '[data-testid="money-card"]', 'overview-money'], ['overview', '[data-testid="actions-card"]', 'overview-actions'],
+  ['channels', '[data-testid="cost-scatter"]', 'channels-chart'], ['channels', '[data-testid="channels-table"]', 'channels-table'], ['channels', '[data-testid="share-chart"]', 'channels-share'], ['channels', '[data-testid="simulator"]', 'channels-simulator'],
+  ['diagnose', '[data-testid="bottleneck"]', 'diagnose-steps'], ['diagnose', '[data-testid="problems"]', 'diagnose-problems'], ['diagnose', '[data-testid="signals-panel"]', 'diagnose-signals'],
+  ['manage/tasks', '[data-testid="tasks-table"]', 'manage-tasks'], ['manage/campaigns', '[data-testid="campaigns-table"]', 'manage-campaigns'], ['manage/bets', '[data-testid="bets"]', 'manage-bets'], ['manage/edits', '[data-testid="edit-log"]', 'manage-edits']];
+const askBad = [];
+const chipThen = async (label, want) => {
+  await page.waitForSelector('[data-testid="about-chip"]', { timeout: 10000 });
+  const chip = await text('[data-testid="about-chip"]');
+  const sug = await page.locator('[data-testid="about-suggestion"]').allInnerTexts();
+  const focused = await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'copilot-input', null, { timeout: 3000 }).then(() => 'copilot-input', async () => page.evaluate(() => document.activeElement?.getAttribute('data-testid')));
+  if (!chip.startsWith('About:') || (want && !chip.includes(want)) || sug.length < 1 || sug.length > 3 || sug.some(q => q.split(/\s+/).length > 15 || /NaN|undefined/.test(q)) || focused !== 'copilot-input') askBad.push(`${label}: chip "${chip}" · ${sug.length} suggestions · focus ${focused}`);
+  await page.click('[data-testid="about-remove"]');
+};
+for (const [screen, card, section] of ASK_CARDS) {
+  await go(screen, card);
+  const btn = page.locator(`${card} [data-testid="ask"][data-section="${section}"]`).first();
+  if (!(await btn.count())) { askBad.push(`${section}: no Ask button`); continue; }
+  await btn.click();
+  await chipThen(section);
+  if (section === 'channels-chart') await shot('16-ask-chip-channels.png');
+}
+check('ask: every data card on every screen has an Ask button that opens the copilot with an "About" chip, the input focused and 1–3 computed suggestions (≤ 15 words)', askBad.length === 0, askBad.join(' | '));
+// row variants: a campaign row (Channels), a problem row (Diagnose ⋯), a campaign row (Manage ⋯), a bet row (Manage ⋯)
+askBad.length = 0;
+await go('channels', '[data-testid="channels-table"]');
+const rowName = (await page.locator('[data-testid="channels-table"] tbody tr[data-testid^="row-"] td b').first().innerText()).trim();
+await page.locator('[data-testid="row-ask"]').first().click(); await chipThen('channels row', rowName);
+await go('diagnose', '[data-testid="problem-list"]');
+const probTitle = (await page.locator('[data-testid="problem-row"] .ar-title').first().innerText()).trim();
+await page.locator('[data-testid="problem-menu"]').first().click(); await page.locator('[data-testid="problem-ask"]').first().click(); await chipThen('problem row', probTitle);
+await go('manage/campaigns', '[data-testid="campaigns-table"]');
+const campName = (await page.locator('[data-testid="campaign-row"] .lt').first().innerText()).trim();
+await page.locator('[data-testid="campaign-menu"]').first().click(); await page.locator('[data-testid="campaign-ask"]').first().click(); await chipThen('manage campaign row', campName);
+await go('manage/bets', '[data-testid="bets"]');
+await page.locator('[data-testid="bet-menu"]').first().click(); await page.locator('[data-testid="bet-ask"]').first().click(); await chipThen('bet row', 'Bet');
+check('ask: row variants (Channels campaign, Diagnose problem, Manage campaign, bet) name their entity in the chip', askBad.length === 0, askBad.join(' | '));
+check('ask: clicking Ask never calls the model (0 /api/chat requests until a suggestion is picked or a question typed)', askPosts.length === 0, String(askPosts.length));
+// pick a suggestion: the About line (section + entity + as-of) is in the request; the answer shows the chip
+await go('diagnose', '[data-testid="problem-list"]');
+await page.locator('[data-testid="problem-menu"]').first().click(); await page.locator('[data-testid="problem-ask"]').first().click();
+await page.waitForSelector('[data-testid="about-suggestion"]');
+await page.evaluate(() => localStorage.removeItem('growth-center:copilot-asks'));
+const turnsBeforeAsk = await page.locator('[data-testid="turn"]').count();
+await page.locator('[data-testid="about-suggestion"]').first().click();
+await page.waitForFunction(k => document.querySelectorAll('[data-testid="turn"]').length > k, turnsBeforeAsk, { timeout: 30000 });
+const askedTurn = page.locator('[data-testid="turn"]').last();
+const asOfNow = await page.locator('[data-testid="asof"]').inputValue();
+check('ask: a picked suggestion sends the About line (section, entity id, as-of) with the question, and the answer shows the chip',
+  askPosts.length >= 1 && askPosts.some(b => b.includes('ABOUT section=diagnose-problems') && b.includes('entities=problem:') && b.includes(`as_of=${asOfNow}`)) && (await askedTurn.locator('[data-testid="turn-about"]').count()) === 1,
+  `${askPosts.length} posts`);
+await shot('17-ask-answer.png');
+page.on('dialog', () => {});
+await page.click('[data-testid="new-chat"]');
+await page.waitForTimeout(300);
+check('ask: "New chat" clears the About chip', (await page.locator('[data-testid="about-chip"]').count()) === 0);
+page.off('request', countAsk);
 await page.fill('[data-testid="copilot-input"]', '');
 
 // ---- grader help + layout

@@ -9,8 +9,10 @@ import type { Actions, AppState } from '../../state/useApp';
 import { CAMPAIGN_STATUSES } from '../../state/taskFilters';
 import { fmt } from '../../ui/format';
 import { Drawer, Info, RowMenu } from '../../ui/layout';
-import { initials, plainChannel } from '../../ui/listFormat';
+import { plainChannel } from '../../ui/listFormat';
 import { Num } from '../../ui/Num';
+import { askCopilot } from '../../ui/ask';
+import { AskButton } from '../../ui/AskButton';
 
 const blankMeta: CampaignMeta = { status: 'active', planned_budget_inr: null, notes: '' };
 
@@ -42,20 +44,20 @@ export function CampaignsTab({ st, actions }: { st: AppState; actions: Actions }
 
   return (
     <div className="panel card" data-testid="campaigns-table">
-      <header className="card-header"><div className="ch-text"><h3>Campaigns<Info text="Owner and planned dates are data fields: changing them goes into the edit log. Planned budget, status and notes are your team's plan (saved in the workspace)." /></h3></div></header>
+      <header className="card-header"><div className="ch-text"><h3>Campaigns<AskButton about={{ section: 'manage-campaigns', entities: [], asOf: st.asOf }} /><Info text="Owner and planned dates are data fields: changing them goes into the edit log. Planned budget, status and notes are your team's plan (saved in the workspace)." /></h3></div></header>
       {msg && <div className={`msg ${msg.kind}`} onClick={() => setMsg(null)}>{msg.text}</div>}
       <div className="lrows">
         {s.campaigns.map(x => {
           const mm = { ...blankMeta, ...ws.campaignMeta[x.campaign_id] };
           return (
             <div key={x.campaign_id} className="lrow" role="button" tabIndex={0} onClick={() => setOpenId(x.campaign_id)} onKeyDown={e => { if (e.key === 'Enter') setOpenId(x.campaign_id); }} data-testid="campaign-row">
-              <div className="lmain"><div className="lt"><span>{x.campaign_name}</span></div><div className="ls" title={`Channel id: ${x.channel}`}>{plainChannel(x.channel)}</div></div>
+              <div className="lmain"><div className="lt"><span>{x.campaign_name}</span></div><div className="ls">{x.owner_name ?? 'No owner'}</div></div>
               <div className="lr" onClick={e => e.stopPropagation()}>
                 <span title={mm.planned_budget_inr ? `Net spend ${fmt(x.spend, 'inr')} of the planned ${fmt(mm.planned_budget_inr, 'inr')}` : 'Net spend to date (no planned budget entered)'}>
-                  <Num v={x.spend} f="inr" />{mm.planned_budget_inr ? <span className="hint"> / {fmt(mm.planned_budget_inr, 'inr')}</span> : null}</span>
+                  <Num v={x.spend} f="inr" /> <span className="hint">spent{mm.planned_budget_inr ? ` of ${fmt(mm.planned_budget_inr, 'inr')}` : ''}</span></span>
                 <span className="hint" style={{ minWidth: 56, textAlign: 'right' }} title="Plan status (team)">{mm.status}</span>
-                <span className="avatar" title={x.owner_name ?? 'No owner'}>{initials(x.owner_name ?? '?')}</span>
-                <RowMenu testid="campaign-menu" items={[{ label: 'Edit', onClick: () => setOpenId(x.campaign_id), testid: 'campaign-edit' }]} />
+                <RowMenu testid="campaign-menu" items={[{ label: 'Edit', onClick: () => setOpenId(x.campaign_id), testid: 'campaign-edit' },
+                  { label: 'Ask Copilot', onClick: () => askCopilot({ about: { section: 'manage-campaigns', entities: [{ kind: 'campaign', id: x.campaign_id, label: x.campaign_name }], asOf: st.asOf } }), testid: 'campaign-ask' }]} />
               </div>
             </div>);
         })}

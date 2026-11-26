@@ -1,6 +1,8 @@
 // Building blocks of the clarity-first layout: one verdict line per screen, at most four tiles, and collapsed
 // "Details" for secondary content (open/closed remembered per browser).
 import { useState, type ReactNode } from 'react';
+import type { About } from '../copilot/sections';
+import { AskButton } from './AskButton';
 /** The one verdict line of a screen. The date and the phase are in the top bar only (no fact twice on a screen). */
 export function Verdict({ text, testid = 'verdict' }: { text: ReactNode; testid?: string }) {
   return (
@@ -44,12 +46,12 @@ export function Info({ text, testid }: { text: string; testid?: string }) {
 }
 
 /** A card whose title is a computed finding (≤ 8 words). No subtitle: `info` becomes the "i" tooltip next to the title. */
-export function Card({ title, info, testid, children, className = '', actions, footer }: { title: ReactNode; info?: string; testid?: string; children: ReactNode; className?: string; actions?: ReactNode; footer?: ReactNode }) {
+export function Card({ title, info, testid, children, className = '', actions, footer, ask }: { title: ReactNode; info?: string; testid?: string; children: ReactNode; className?: string; actions?: ReactNode; footer?: ReactNode; ask?: About }) {
   return (
     <div className={`panel card ${className}`} data-testid={testid}>
       <header className="card-header">
         <div className="ch-text"><h3>{title}{info && <Info text={info} />}</h3></div>
-        {actions && <div className="ch-actions">{actions}</div>}
+        {(actions || ask) && <div className="ch-actions">{actions}{ask && <AskButton about={ask} />}</div>}
       </header>
       {children}
       {footer && <footer className="card-footer">{footer}</footer>}

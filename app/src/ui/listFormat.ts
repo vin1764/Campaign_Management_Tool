@@ -5,6 +5,6 @@ export const shortDate = (d: string | null | undefined) => { const m = /^(\d{4})
 /** "Nisha Rao" → "NR" */
 export const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join('') || '?';
 /** an ISO timestamp as "12 Apr, 09:30" */
-export const when = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? iso : `${d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}, ${d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`; };
+export const when = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? iso : `${d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}, ${d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`; };
 /** "paid_social" → "Paid social" (raw channel ids are never shown as text) */
 export const plainChannel = (c: unknown) => { const s = String(c ?? '').replace(/[_-]+/g, ' ').trim(); return s ? s[0].toUpperCase() + s.slice(1) : 'No channel'; };

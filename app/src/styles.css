@@ -553,3 +553,9 @@ input.text-sm { height: 32px; width: 200px; }
 .lgroup .empty { font-size: 13px; padding: 4px 0; text-align: left; }
 .drawer .editor > header h3 { display: none; }
 .drawer-foot .spacer { flex: 1; }
+.btn.ask-btn { color: var(--muted); }
+.btn.ask-btn:hover { color: var(--text); }
+.about-bar { padding: 8px 12px 0; display: flex; flex-direction: column; gap: 8px; }
+.about-chip { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; max-width: 100%; font-size: 12px; padding: 3px 4px 3px 10px; border-radius: 12px; background: #eaf1f8; color: #1f4e79; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.about-chip button { all: unset; cursor: pointer; padding: 0 6px; color: var(--muted); }
+.about-chip.in-turn { align-self: flex-end; margin: 0 0 4px auto; padding-right: 10px; display: flex; width: fit-content; }

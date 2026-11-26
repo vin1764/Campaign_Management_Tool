@@ -10,6 +10,7 @@ import { fmt } from '../ui/format';
 import { Mark, Num } from '../ui/Num';
 import { Card, Info, Verdict } from '../ui/Layout';
 import { channelsVerdict, costRatios } from '../ui/verdicts';
+import { AskButton } from '../ui/AskButton';
 import { decisionLabel, TIP } from '../ui/glossary';
 
 const ROWS = 7;
@@ -74,7 +75,7 @@ export function Channels({ st }: { st: AppState }) {
       {view === 'campaigns' && (
         <div className="panel card" data-testid="channels-table">
           <header className="card-header"><div className="ch-text"><h3>Campaigns and decisions<Info testid="default-sort" text={`${sort.key === 'default' ? 'Sorted by decision severity, then cost per outcome. ' : ''}Click a row for the reasons and the full funnel. Decisions compare each campaign's ${d.recommendations[0]?.metricUsed ?? 'cost per outcome'} with the ${COST_LABELS.benchmark} (${fmt(post ? s.blended.cpv : s.blended.cpr, 'inr')}); thresholds are editable in Settings. ${COST_LABELS.explain} Email and engagement rates use each interaction's own campaign: ${s.engagementAttribution}`} /></h3></div>
-            {sort.key !== 'default' && <div className="ch-actions"><button className="btn" onClick={() => setSort({ key: 'default', dir: 1 })}>Default order</button></div>}</header>
+            <div className="ch-actions">{sort.key !== 'default' && <button className="btn" onClick={() => setSort({ key: 'default', dir: 1 })}>Default order</button>}<AskButton about={{ section: 'channels-table', entities: [], asOf: s.asOf }} /></div></header>
           <table className="grid">
             <thead><tr>{head(cols[0], '')}{cols.slice(1).map(c => head(c))}</tr></thead>
             <tbody>
@@ -90,7 +91,8 @@ export function Channels({ st }: { st: AppState }) {
                       <td className="r"><Num v={post ? c.visitors : c.registered} /></td>
                       <td className="r"><CostCell v={costOf(c)} spend={c.spend} pre={!post} n={post ? c.visitors : c.registered} /></td>
                       <td className="r">{c.showRate == null ? <span className="hint">{post ? 'n/a' : 'n/a — before event'}</span> : <Num v={c.showRate} f="pct" />}</td>
-                      <td className="r"><span className={`decision ${r.decision}`} data-testid="decision" title={r.decision}>{decisionLabel(r.decision)}</span> <span className="hint">{open === c.campaign_id ? '▴' : '▾'}</span></td>
+                      <td className="r"><span className={`decision ${r.decision}`} data-testid="decision" title={r.decision}>{decisionLabel(r.decision)}</span> <span className="hint">{open === c.campaign_id ? '▴' : '▾'}</span>
+                        <AskButton testid="row-ask" about={{ section: 'channels-table', entities: [{ kind: 'campaign', id: c.campaign_id, label: c.campaign_name }], asOf: s.asOf }} /></td>
                     </tr>
                     {open === c.campaign_id && (
                       <tr className="expand"><td colSpan={6}>
@@ -168,7 +170,8 @@ function CostScatter({ st, rec }: { st: AppState; rec: Map<string, Recommendatio
     };
     const at = new Map<string, { dx: number; dy: number; far: boolean; w: number }>();
     // left to right: bubbles near the axis have the fewest free spots, so they choose first
-    for (const p of [...plotted].sort((a, b) => a.x - b.x || b.z - a.z)) {
+    // left to right in 40 px columns, top first within a column: labels keep the bubbles' vertical order (no X)
+    for (const p of [...plotted].sort((a, b) => Math.floor(X(a.x) / 40) - Math.floor(X(b.x) / 40) || Y(a.y) - Y(b.y) || b.z - a.z)) {
       const cx = X(p.x), cy = Y(p.y), r = radius(p.z), w = p.name.length * 6.2 + 4, h = 13;
       const nearLine: [number, number][] = line != null && Math.abs(line - cx) < w ? ([4, -12, 20] as const).map(d => [line + Math.sign(line - cx || 1) * (w / 2 + 6) - cx, d] as [number, number]) : [];
       const tries: [number, number][] = [[0, -r - 6], [0, r + 13], [r + 4 + w / 2, 4], [-r - 4 - w / 2, 4], ...nearLine, [0, -r - 20], [0, r + 27], [r + 4 + w / 2, -12], [-r - 4 - w / 2, 18],
@@ -212,7 +215,7 @@ function CostScatter({ st, rec }: { st: AppState; rec: Map<string, Recommendatio
     + `Dashed line = the average ${xName.toLowerCase()} across paid campaigns. Red zone: ${yName.toLowerCase()} below the Fix rule (${fmt(fixBelow, 'pct')}) — every campaign there is Fix or Stop. Green zone: cost at most ${T0.scaleCostRatio}× the average and ${yName.toLowerCase()} at least ${fmt(investRate, 'pct')} — the Invest more rule (other checks can still make it Fix). Rules are in Settings.`
     + (left.length ? ` Not plotted (no cost or no rate at this date): ${left.map(p => p.name).join(', ')}.` : '');
   return (
-    <Card testid="cost-scatter" title={title} info={info}
+    <Card testid="cost-scatter" title={title} info={info} ask={{ section: 'channels-chart', entities: [], asOf: s.asOf }}
       actions={<span className="legend-chips" data-testid="scatter-legend">{present.map(k => <span key={k} className="lchip"><i style={{ background: DECISION_COLOR[k] }} />{decisionLabel(k)}</span>)}
         {left.length > 0 && <span className="lchip not-plotted" data-testid="not-plotted" title={`Not plotted (no cost or no rate at this date): ${left.map(p => p.name).join(', ')}`}>{left.length} not plotted</span>}</span>}>
       {plotted.length ? <div className="chart" style={{ height: 240 }}><ResponsiveContainer>
@@ -291,7 +294,7 @@ function ShareChart({ st, by }: { st: AppState; by: 'campaign' | 'persona' }) {
   const ya = shareAxis(data.flatMap(r => [r.identified, r.outcome, r.spend]));
   return (
     <div className="panel card" data-testid="share-chart">
-      <header className="card-header"><div className="ch-text"><h3>{title}<Info text={`Share of people who gave details, of ${outcome} and of spend, per ${by} (campaign-attributed people only). A ${by} whose ${outcome} share is well below its spend share is buying people who don't come; the red bar is the biggest such gap${over ? ` (${over.name}: ${over.spend.toFixed(0)}% of spend, ${over.outcome.toFixed(0)}% of ${outcome})` : ''}.`} /></h3></div></header>
+      <header className="card-header"><div className="ch-text"><h3>{title}<AskButton about={{ section: 'channels-share', entities: [], asOf: st.s.asOf }} /><Info text={`Share of people who gave details, of ${outcome} and of spend, per ${by} (campaign-attributed people only). A ${by} whose ${outcome} share is well below its spend share is buying people who don't come; the red bar is the biggest such gap${over ? ` (${over.name}: ${over.spend.toFixed(0)}% of spend, ${over.outcome.toFixed(0)}% of ${outcome})` : ''}.`} /></h3></div></header>
         <div className="chart-legend"><span className="legend-chips" data-testid="share-legend">
           <span className="lchip"><i style={{ background: '#c9d3de' }} />Gave details</span><span className="lchip"><i style={{ background: '#1f4e79' }} />{outcome[0].toUpperCase() + outcome.slice(1)}</span>
           <span className="lchip"><i style={{ background: '#8a96a5' }} />Spend</span>{over && <span className="lchip"><i style={{ background: '#b3261e' }} />Biggest gap</span>}</span></div>
@@ -331,7 +334,7 @@ function Simulator({ st }: { st: AppState }) {
   }, [s, from, to, amount]);
   return (
     <div className="panel card" data-testid="simulator">
-      <header className="card-header"><div className="ch-text"><h3>Budget-shift simulator<Info text="A planning estimate: every output rests on editable assumptions (diminishing returns per channel). Confirm with a 1–2 week holdout test before moving the full amount." /></h3></div></header>
+      <header className="card-header"><div className="ch-text"><h3>Budget-shift simulator<AskButton about={{ section: 'channels-simulator', entities: [], asOf: s.asOf }} /><Info text="A planning estimate: every output rests on editable assumptions (diminishing returns per channel). Confirm with a 1–2 week holdout test before moving the full amount." /></h3></div></header>
       <div className="form-grid">
         <label>Move from<select value={from} onChange={e => setFrom(e.target.value)} data-testid="sim-from">{s.campaigns.map(c => <option key={c.campaign_id} value={c.campaign_id}>{c.campaign_name}</option>)}</select></label>
         <label>Move to<select value={to} onChange={e => setTo(e.target.value)} data-testid="sim-to">{s.campaigns.map(c => <option key={c.campaign_id} value={c.campaign_id}>{c.campaign_name}</option>)}</select></label>

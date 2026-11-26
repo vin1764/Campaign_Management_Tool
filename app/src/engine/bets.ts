@@ -35,7 +35,7 @@ export const BET_KPIS: BetKpiDef[] = [
   { key: 'show_up_rate', label: 'Turn-up rate', unit: 'share', better: 'higher' },
   { key: 'reg_rate', label: 'Gave details → registered rate', unit: 'share', better: 'higher' },
   { key: 'confirmed_rate', label: 'Registered → confirmed rate', unit: 'share', better: 'higher' },
-  { key: 'cost_per_visitor', label: 'Cost per visitor, all campaigns', unit: 'inr', better: 'lower' },
+  { key: 'cost_per_visitor', label: 'Cost per visitor, incl. unpaid campaigns', unit: 'inr', better: 'lower' },
   { key: 'cost_per_registration', label: 'Cost per registration', unit: 'inr', better: 'lower' },
   { key: 'visitors', label: 'Visitors', unit: 'count', better: 'higher' },
   { key: 'registrations', label: 'Registrations', unit: 'count', better: 'higher' },

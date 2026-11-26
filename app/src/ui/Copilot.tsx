@@ -11,6 +11,7 @@ import type { ToolContext } from '../copilot/tools';
 import type { TaskDraft } from '../engine/workspace';
 import type { Actions, AppState } from '../state/useApp';
 import { ASK_EVENT, type AskDetail } from './ask';
+import { aboutLabel, aboutLine, suggestionsFor, type About } from '../copilot/sections';
 
 type Status = { kind: 'checking' } | { kind: 'ready'; model: string } | { kind: 'not-configured'; reason: string };
 
@@ -147,11 +148,13 @@ export function CopilotPanel({ open, onClose, st, actions }: { open: boolean; on
   useEffect(() => { if (lastSig.current !== editsSig) { cacheClear(kv, st.active.key); lastSig.current = editsSig; } }, [editsSig, kv, st.active.key]);
   const chat = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
-  // "Ask Copilot" from a row: draft the question in the box and focus it — nothing is sent until Send
+  // section-aware Ask: an "About" chip + up to 3 computed suggestions; nothing is sent until the person picks or types
+  const [about, setAbout] = useState<About | null>(null);
   useEffect(() => {
-    const f = (e: Event) => { const d = (e as CustomEvent<AskDetail>).detail; if (!d) return; setQ(d.question); setTimeout(() => input.current?.focus(), 50); };
+    const f = (e: Event) => { const d = (e as CustomEvent<AskDetail>).detail; if (!d) return; setAbout(d.about); setQ(d.question ?? ''); setTimeout(() => input.current?.focus(), 50); };
     addEventListener(ASK_EVENT, f); return () => removeEventListener(ASK_EVENT, f);
   }, []);
+  const suggestions = useMemo(() => (about ? suggestionsFor(about, st.ds, st.s, st.ws, st.me) : []), [about, st.ds, st.s, st.ws, st.me]);
   // the conversation lives in THIS browser (per dataset), never in the shared workspace
   const [conversation, setConv] = useState<CopilotState>(() => loadConversation(kv, st.active.key));
   const convRef = useRef(conversation);
@@ -179,7 +182,7 @@ export function CopilotPanel({ open, onClose, st, actions }: { open: boolean; on
     if (!text || busy) return;
     setLimit(null); setShowStarters(false);
     const previous = [...turns].reverse().find(t => t.id !== replace && t.answer) ?? null;
-    const key = cacheKey({ question: text, dataset: st.active.key, edits: st.ws.edits, asOf: st.asOf, assumptions: st.ws.assumptions, previous });
+    const key = cacheKey({ question: about ? `${aboutLine(about)}\n${text}` : text, dataset: st.active.key, edits: st.ws.edits, asOf: st.asOf, assumptions: st.ws.assumptions, previous });
     const hit = cacheGet(kv, key);
     if (hit) { // same question, same data, edits, date and context: reuse the answer, no model call
       const c = fromCache(hit, history, uid('Q'));
@@ -191,7 +194,7 @@ export function CopilotPanel({ open, onClose, st, actions }: { open: boolean; on
     rateRecord(kv);
     setBusy(true); setQ('');
     if (replace) update(x => removeTurn(x, replace));
-    const { turn, history: h } = await runTurn({ question: text, history, ctx, transport: httpTransport() });
+    const { turn, history: h } = await runTurn({ question: text, history, ctx, transport: httpTransport(), about });
     update(x => withTurn(x, turn, h));
     cachePut(kv, key, st.active.key, turn);
     if (turn.errorKind === 'not-configured') setStatus({ kind: 'not-configured', reason: 'GEMINI_API_KEY is not set on the server.' });
@@ -206,7 +209,7 @@ export function CopilotPanel({ open, onClose, st, actions }: { open: boolean; on
         {st.active.kind === 'upload' && <span className="chip-upload" data-testid="copilot-upload-chip" title={st.active.fileName}>Uploaded data</span>}
         <span className="spacer" />
         {turns.length > 0 && <button className="btn small icon" title="New chat" aria-label="New chat" data-testid="new-chat"
-          onClick={() => { if (confirm('Start a new chat? This conversation is cleared (it is kept in this browser only).')) setConversation(EMPTY_CONVERSATION); }}>✎</button>}
+          onClick={() => { if (confirm('Start a new chat? This conversation is cleared (it is kept in this browser only).')) { setConversation(EMPTY_CONVERSATION); setAbout(null); } }}>✎</button>}
         <button className="btn small" onClick={onClose}>Close</button>
       </header>
       {status.kind === 'not-configured' && (
@@ -224,6 +227,7 @@ export function CopilotPanel({ open, onClose, st, actions }: { open: boolean; on
         {ready && !turns.length && <div className="placeholder">Ask about this data as of {st.asOf}. Every number in an answer is checked against the dashboard's own calculations.</div>}
         {turns.map(t => (
           <div key={t.id} className="turn" data-testid="turn">
+            {t.about && <div className="about-chip in-turn" data-testid="turn-about" title={aboutLine(t.about)}>About: {aboutLabel(t.about)}</div>}
             <div className="bubble-user">{t.question}{t.cached && <span className="cached" data-testid="cached" title="Same question, data, edits and date as an earlier answer in this browser: reused without calling the AI."> (cached answer)</span>}</div>
             <div className="bot">
               {t.error && <div className={`msg ${t.errorKind === 'busy' || t.errorKind === 'quota' ? 'info' : 'err'}`} data-testid="turn-error">{t.error}
@@ -237,7 +241,12 @@ export function CopilotPanel({ open, onClose, st, actions }: { open: boolean; on
         {busy && <div className="thinking" data-testid="copilot-progress"><span className="dots"><i /><i /><i /></span> Thinking…</div>}
         {limit && <div className="msg info" data-testid="copilot-limit">{limit}</div>}
       </div>
-      {ready && (!turns.length || showStarters) && starters.length > 0 && (
+      {about && (
+        <div className="about-bar" data-testid="about-bar">
+          <span className="about-chip" data-testid="about-chip" title={aboutLine(about)}>About: {aboutLabel(about)}<button aria-label="Remove" title="Remove" onClick={() => setAbout(null)} data-testid="about-remove">✕</button></span>
+          {!q.trim() && suggestions.length > 0 && <div className="starters">{suggestions.map(s => <button key={s} className="chip" disabled={busy || !ready} onClick={() => ask(s)} data-testid="about-suggestion">{s}</button>)}</div>}
+        </div>)}
+      {ready && !about && (!turns.length || showStarters) && starters.length > 0 && (
         <div className="starters">{starters.map(s => <button key={s} className="chip" disabled={busy} onClick={() => ask(s)} data-testid="starter">{s}</button>)}</div>)}
       {ready && turns.length > 0 && !showStarters && starters.length > 0 && <button className="btn link small suggest" data-testid="show-starters" onClick={() => setShowStarters(true)}>Suggested questions</button>}
       <form className="ask" onSubmit={e => { e.preventDefault(); ask(q); }}>

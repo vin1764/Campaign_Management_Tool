@@ -9,6 +9,7 @@ import { Drawer, Info, RowMenu } from '../../ui/layout';
 import { initials, shortDate, when } from '../../ui/listFormat';
 import { peopleNames } from '../../ui/nav';
 import { TaskForm } from './TaskForm';
+import { AskButton } from '../../ui/AskButton';
 
 const STATUSES: TaskStatus[] = ['todo', 'doing', 'done'];
 const STATUS_LABEL: Record<TaskStatus, string> = { todo: 'To do', doing: 'Doing', done: 'Done' };
@@ -80,6 +81,7 @@ export function TasksTab({ st, actions }: { st: AppState; actions: Actions }) {
         {owners.length > 1 && <select value={owner} onChange={e => setOwner(e.target.value)} aria-label="Owner" data-testid="owner-filter">
           <option value="all">All owners</option>{owners.map(n => <option key={n} value={n}>{n}</option>)}</select>}
         <span className="spacer" />
+        <AskButton about={{ section: 'manage-tasks', entities: [], asOf }} />
         <button className="btn primary" onClick={() => { setErr(null); setCreating(emptyDraft(st.me)); }} data-testid="new-task">New task</button>
       </div>
 
@@ -131,9 +133,9 @@ function TaskRow({ t, campaign, overdue, onOpen, onCycle, onOwner, onDelete }: {
 function TaskDrawer({ t, st, names, focusOwner, onPatch, onDelete, onClose }: { t: Task; st: AppState; names: string[]; focusOwner: boolean; onPatch: (p: Partial<TaskDraft>) => void; onDelete: () => void; onClose: () => void }) {
   const [title, setTitle] = useState(t.title);
   const commitTitle = () => { const v = title.trim(); if (v && v !== t.title) onPatch({ title: v }); else setTitle(t.title); };
-  const by = t.created_by === 'ai' ? 'Copilot (confirmed by a person)' : t.created_by === 'seed' ? 'Sample (generated from the diagnosis)' : 'A person';
+  const by = t.created_by === 'ai' ? 'the Copilot (confirmed by a person)' : t.created_by === 'seed' ? 'the diagnosis (sample task)' : 'a person';
   // created by + date is the first history entry (said once)
-  const history = (t.history ?? [{ at: t.created_at, by: t.created_by, text: 'Created' }]).map((h, i) => (i === 0 ? { ...h, text: `${h.text} · ${by}` } : h));
+  const history = (t.history ?? [{ at: t.created_at, by: t.created_by, text: 'Created' }]).map((h, i) => (i === 0 ? { ...h, text: `Created by ${by}`, by: '' } : h));
   return (
     <Drawer testid="task-drawer" onClose={() => { commitTitle(); onClose(); }}
       title={<input value={title} onChange={e => setTitle(e.target.value)} onBlur={commitTitle} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} aria-label="Task title" data-testid="drawer-title" />}
@@ -161,7 +163,7 @@ function TaskDrawer({ t, st, names, focusOwner, onPatch, onDelete, onClose }: { 
       {t.evidence && <div className="dsection" data-testid="task-evidence"><h4>Evidence</h4><p>{t.evidence}</p></div>}
       <div className="dsection" data-testid="d-history">
         <h4>History</h4>
-        <ul className="timeline">{[...history].reverse().map((h, i) => <li key={i}><div>{h.text}</div><div className="when">{when(h.at)} · {h.by === 'seed' ? 'sample' : h.by}</div></li>)}</ul>
+        <ul className="timeline">{[...history].reverse().map((h, i) => <li key={i}><div>{h.text}</div><div className="when">{when(h.at)}{h.by ? ` · ${h.by}` : ''}</div></li>)}</ul>
       </div>
     </Drawer>
   );

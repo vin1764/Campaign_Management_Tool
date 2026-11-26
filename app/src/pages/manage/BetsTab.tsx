@@ -5,6 +5,8 @@ import type { Actions, AppState } from '../../state/useApp';
 import { fmt } from '../../ui/format';
 import { peopleNames } from '../../ui/nav';
 import { Num } from '../../ui/Num';
+import { askCopilot } from '../../ui/ask';
+import { AskButton } from '../../ui/AskButton';
 import { Drawer, Info, RowMenu } from '../../ui/layout';
 import { initials } from '../../ui/listFormat';
 
@@ -42,7 +44,7 @@ export function BetsTab({ st, actions }: { st: AppState; actions: Actions }) {
   return (
     <div className="panel card" data-testid="bets">
       <header className="card-header"><div className="ch-text"><h3>Bets and experiments<Info text="Each bet names a KPI the engine computes; its current value is compared with your scale / change / stop thresholds. Hypotheses, budgets, thresholds and expected lift are assumptions." /></h3></div>
-        <div className="ch-actions"><button className="btn primary" onClick={() => { setErr([]); setEdit(blank(st.me)); }} data-testid="new-bet">New bet</button></div></header>
+        <div className="ch-actions"><AskButton about={{ section: 'manage-bets', entities: [], asOf: st.asOf }} /><button className="btn primary" onClick={() => { setErr([]); setEdit(blank(st.me)); }} data-testid="new-bet">New bet</button></div></header>
       <div className="lrows">
         {bets.map(b => {
           const def = kpiDef(b.kpi);
@@ -53,10 +55,12 @@ export function BetsTab({ st, actions }: { st: AppState; actions: Actions }) {
               <div className="lmain"><div className="lt"><span>{b.name}</span></div>
                 <div className="ls">{def.label}{b.kpi_target != null ? ` · target ${show(b.kpi_target, def.unit)}` : ''}</div></div>
               <div className="lr" onClick={e => e.stopPropagation()}>
-                <span className="n" style={{ minWidth: 64, textAlign: 'right' }} title={`${def.label} at ${st.asOf}`}>{cur.value == null ? <span className="hint">n/a</span> : show(cur.value, def.unit)}</span>
+                <span className="n" style={{ minWidth: 64, textAlign: 'right' }} title={`${def.label} at ${st.asOf}`}><span className="hint">now </span>{cur.value == null ? <span className="hint">n/a</span> : show(cur.value, def.unit)}</span>
                 <span className="hint" style={{ minWidth: 56, textAlign: 'right' }}>{b.status}</span>
                 <span className="avatar" title={b.owner}>{initials(b.owner)}</span>
-                <RowMenu testid="bet-menu" items={[{ label: 'Edit', onClick: () => { setErr([]); setEdit(b); } }, { label: 'Delete', onClick: () => remove(b), danger: true }]} />
+                <RowMenu testid="bet-menu" items={[{ label: 'Edit', onClick: () => { setErr([]); setEdit(b); } },
+                  { label: 'Ask Copilot', onClick: () => askCopilot({ about: { section: 'manage-bets', entities: [{ kind: 'bet', id: b.id, label: b.name }], asOf: st.asOf } }), testid: 'bet-ask' },
+                  { label: 'Delete', onClick: () => remove(b), danger: true }]} />
               </div>
             </div>);
         })}

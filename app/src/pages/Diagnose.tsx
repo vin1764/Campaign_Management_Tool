@@ -9,6 +9,7 @@ import { addTask, type TaskDraft } from '../engine/workspace';
 import type { Actions, AppState } from '../state/useApp';
 import { draftError } from '../state/taskFilters';
 import { askCopilot } from '../ui/ask';
+import { AskButton } from '../ui/AskButton';
 import { fmt } from '../ui/format';
 import { TIP, VERDICT_LABEL } from '../ui/glossary';
 import { ActionList, ActionRow, Card, RowMenu, Verdict } from '../ui/layout';
@@ -62,22 +63,22 @@ export function Diagnose({ st, actions }: { st: AppState; actions: Actions }) {
         </div>
       )}
 
-      <Card testid="bottleneck" title="Where we lose people"
+      <Card testid="bottleneck" title="Where we lose people" ask={{ section: 'diagnose-steps', entities: [], asOf }}
         info={`Bar = % of people lost at each step. Could gain = extra visitors if the step converted as well as our best channel (at least ${s.assumptions.bottleneckMinPeople} people). ${BOTTLENECK_NOTE} Hover a row for its best channel.`}>
         <StepLoss steps={steps} strip={strip} />
       </Card>
 
-      <Card testid="problems" title="Problems to act on"
+      <Card testid="problems" title="Problems to act on" ask={{ section: 'diagnose-problems', entities: [], asOf }}
         info="Leaks and flags about the same problem are merged. Ranked by severity, then Could gain (this problem's share of its step's estimate), then people affected. Thresholds are editable in Settings."
         footer={list.length > SHOWN && <button className="btn" data-testid="problems-all" onClick={() => setAll(v => !v)}>{all ? 'Show fewer' : `Show all ${list.length}`}</button>}>
         <ActionList testid="problem-list">
-          {shown.map(p => <ProblemRow key={p.key} p={p} onTask={() => open(p.draft)} />)}
+          {shown.map(p => <ProblemRow key={p.key} p={p} asOf={asOf} onTask={() => open(p.draft)} />)}
           {!list.length && <p className="empty">No problems found at this date.</p>}
         </ActionList>
       </Card>
 
       <details className="more signals-line panel" data-testid="signals-panel">
-        <summary data-testid="details-diagnose-signals">{signalsLine(lifts)} · Details</summary>
+        <summary data-testid="details-diagnose-signals">{signalsLine(lifts)} · Details <AskButton about={{ section: 'diagnose-signals', entities: [], asOf }} /></summary>
         <div className="more-body" data-testid="signals">
           {!lifts.length ? <p className="hint">Not measurable yet: {s.totals.visitors === 0 ? `no verified admissions exist on or before ${asOf}.` : 'no pre-event engagement records in this data.'}</p> : (
             <table className="grid">
@@ -130,14 +131,14 @@ function StepLoss({ steps, strip }: { steps: FunnelStep[]; strip: BottleneckStep
   );
 }
 
-function ProblemRow({ p, onTask }: { p: Problem; onTask: () => void }) {
+function ProblemRow({ p, onTask, asOf }: { p: Problem; onTask: () => void; asOf: string }) {
   const [view, setView] = useState<'none' | 'details' | 'people'>('none');
   const toggle = (v: 'details' | 'people') => setView(x => (x === v ? 'none' : v));
   const sevTip = { high: 'High severity', medium: 'Medium severity', info: 'For information' }[p.severity];
   const items = [
     { label: view === 'details' ? 'Hide details' : 'Details', onClick: () => toggle('details'), testid: 'problem-details' },
     ...(p.leak && p.leak.count > 0 ? [{ label: view === 'people' ? 'Hide people' : `Show people (${fmt(p.leak.count)})`, onClick: () => toggle('people'), testid: 'leak-people' }] : []),
-    { label: 'Ask Copilot', onClick: () => askCopilot({ about: p.title, question: `About "${p.title}" (${p.where}): what should we change, and how would we know it worked?` }), testid: 'problem-ask' },
+    { label: 'Ask Copilot', onClick: () => askCopilot({ about: { section: 'diagnose-problems', entities: [{ kind: 'problem', id: p.key, label: p.title }], asOf } }), testid: 'problem-ask' },
   ];
   return (
     <div className="prow" data-testid={`problem-${p.key}`}>

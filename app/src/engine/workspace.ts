@@ -114,7 +114,7 @@ export function seedTasks(ds: Dataset, asOf: string, assumptions: Assumptions = 
   const recs = d.recommendations.filter(x => (x.decision === 'STOP' || x.decision === 'SCALE') && (!nowDec || nowDec.get(x.campaign_id) === x.decision))
     .sort((a, b) => (load.get(ownerOf(a.campaign_id)) ?? 0) - (load.get(ownerOf(b.campaign_id)) ?? 0) || (a.decision === 'STOP' ? -1 : 1));
   for (const r of recs.slice(0, 2))
-    t(decisionTaskTitle(r.decision), `${r.decision === 'STOP' ? 'Stop' : 'Invest more'} per the decision rules.`, r.campaign_id, due(7), 'P1', r.reasons.join(' '), `${r.metricUsed} vs blended`);
+    t(decisionTaskTitle(r.decision, r.value != null && r.benchmark ? r.value / r.benchmark : null), `${r.decision === 'STOP' ? 'Stop' : 'Invest more'} per the decision rules.`, r.campaign_id, due(7), 'P1', r.reasons.join(' '), `${r.metricUsed} vs blended`);
   return tasks;
 }
 
