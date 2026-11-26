@@ -123,6 +123,8 @@ async function alignAudit(label) {
   check(`[${label}] layout: action buttons line up on the right (±1px) and sit centred in their rows (±2px) at 1280/1440/1920 (${rowsSeen} rows)`, bad.length === 0 && rowsSeen > 0, bad.slice(0, 3).join(' | '));
 }
 
+/** Manage → Data edits: open the "New data edit" drawer on one editor */
+const openEditor = async kind => { await go('manage/edits', '[data-testid="edit-log"]'); await page.click('[data-testid="new-edit"]'); await page.click(`[data-testid="edit-kind-${kind}"]`); await page.waitForSelector(`[data-testid="edit-${kind === 'targets' ? 'target' : kind}"]`); };
 /** Diagnose: the text of one problem's ⋯ → Details (opening "Show all" if it is not among the first 5) */
 const problemDetail = async key => {
   await go('diagnose', '[data-testid="problem-list"]');
@@ -231,13 +233,42 @@ async function checkScreens(label, exp) {
   await page.waitForSelector('[data-testid="task-created"]');
   await go('manage/tasks', '[data-testid="tasks-table"]');
   // a Sample task for the same leak can share the title, so look for the user-created one
-  const rows = page.locator('[data-testid="tasks-table"] tbody tr', { hasText: title }).filter({ has: page.locator('.badge.user') });
+  const rows = page.locator('[data-testid="task-row"][data-by="user"]', { hasText: title });
   check(`[${label}] diagnose → task appears in Manage, created_by user`, (await rows.count()) === 1, String(await rows.count()));
-  const ev = page.locator('[data-testid="task-evidence"]').first();
-  const clamp = await ev.evaluate(e => ({ h: e.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(e).lineHeight) || parseFloat(getComputedStyle(e).fontSize) * 1.3, title: e.getAttribute('title')?.length ?? 0 }));
-  await ev.click();
-  const openH = await ev.evaluate(e => e.getBoundingClientRect().height);
-  check(`[${label}] tasks: description clamped to 2 lines, full text on hover/expand`, clamp.h <= clamp.lh * 2 + 2 && clamp.title > 0 && openH >= clamp.h, JSON.stringify({ ...clamp, openH }));
+  await checkTaskList(label, title);
+}
+
+/** Manage → Tasks under the budget: one line per task; the drawer opens, edits persist; the status circle cycles and persists */
+async function checkTaskList(label, title) {
+  const row = () => page.locator('[data-testid="task-row"][data-by="user"]', { hasText: title }).first();
+  const r = row();
+  const lines = await r.evaluate(e => ({ h: e.getBoundingClientRect().height, buttons: e.querySelectorAll('.lr > .btn, .lr > button').length, badges: e.querySelectorAll('.badge').length }));
+  check(`[${label}] tasks: one line per task (title + campaign), status circle, due, avatar, ⋯ — no badges, no inline Edit/Delete`, lines.h <= 64 && lines.badges === 0 && (await r.locator('[data-testid="status-circle"]').count()) === 1
+    && (await r.locator('.avatar').count()) === 1 && (await r.locator('[data-testid="task-menu"]').count()) === 1, JSON.stringify(lines));
+  check(`[${label}] tasks: grouped by status with counts; filters All · Overdue · Due soon · Mine`, (await page.locator('[data-testid^="group-"]').count()) === 3 && (await page.locator('[data-testid^="filter-"]').count()) === 4
+    && /Deadlines are judged against/.test((await page.locator('[data-testid="filter-overdue"]').getAttribute('title')) ?? ''));
+  await r.click();
+  await page.waitForSelector('[data-testid="task-drawer"]');
+  check(`[${label}] tasks: clicking a row opens the drawer with fields, evidence and history`, (await page.locator('[data-testid="task-drawer"] [data-testid="d-status"]').count()) === 1
+    && (await page.locator('[data-testid="task-drawer"] [data-testid="task-evidence"]').count()) === 1 && (await page.locator('[data-testid="d-history"] li').count()) >= 1);
+  const newTitle = `${title} (edited)`;
+  await page.fill('[data-testid="drawer-title"]', newTitle);
+  await page.locator('[data-testid="drawer-title"]').press('Enter');
+  await page.selectOption('[data-testid="d-priority"]', 'P0');
+  await page.click('[data-testid="drawer-close"]');
+  await page.waitForTimeout(300);
+  const edited = page.locator('[data-testid="task-row"][data-by="user"]', { hasText: newTitle });
+  check(`[${label}] tasks: edits made in the drawer show in the list (title, urgent dot)`, (await edited.count()) === 1 && (await edited.locator('.urgent-dot').count()) === 1);
+  await edited.locator('[data-testid="status-circle"]').click();
+  await page.waitForTimeout(300);
+  await page.reload();
+  await page.waitForSelector('[data-testid="tasks-table"]');
+  const after = page.locator('[data-testid="task-row"][data-by="user"]', { hasText: newTitle });
+  check(`[${label}] tasks: status circle cycles to Doing and it persists after a reload; the history records it`, (await after.getAttribute('data-status')) === 'doing');
+  await after.click();
+  await page.waitForSelector('[data-testid="task-drawer"]');
+  check(`[${label}] tasks: the drawer history shows the status change`, /Status: todo → doing/.test(await text('[data-testid="d-history"]')), await text('[data-testid="d-history"]'));
+  await page.click('[data-testid="drawer-close"]');
 }
 
 await page.goto(`${BASE}/#/overview`);
@@ -344,19 +375,21 @@ await page.waitForFunction(() => document.querySelector('[data-testid="dataset-b
 check('Reset to original restores 2,050', (await kpi('kpi-visitors')) === 2050);
 await go('manage/tasks', '[data-testid="tasks-table"]');
 check('Manage: the You picker sits above the tabs and lists the people', (await page.locator('.page-head [data-testid="me-picker"] option').count()) > 1);
-check('Reset to original also resets the workspace (tasks people created are gone, Sample tasks back)', (await page.locator('[data-testid="tasks-table"] .badge.user').count()) === 0 && (await page.locator('[data-testid="tasks-table"] .badge.seed').count()) > 0 && !(await badge()).includes('edit'));
+check('Reset to original also resets the workspace (tasks people created are gone, Sample tasks back)', (await page.locator('[data-testid="task-row"][data-by="user"]').count()) === 0 && (await page.locator('[data-testid="task-row"][data-by="seed"]').count()) > 0 && !(await badge()).includes('edit'));
 await go('overview', '[data-testid="kpi-visitors"]');
 
 // ---- data edits: cancel a confirmed registration, remove that visitor's only admission
-await go('manage/edits', '[data-testid="edit-status"]');
+await openEditor('status');
 await page.fill('[data-testid="status-search"]', target.registration_id);
 await page.selectOption('[data-testid="status-new"]', 'cancelled');
 await page.click('[data-testid="status-apply"]');
+await page.click('[data-testid="edit-kind-checkins"]');
 await page.fill('[data-testid="checkin-search"]', target.person_id);
 await page.locator('[data-testid="edit-checkins"] [data-testid="checkin-delete"]').first().click();
 await page.waitForFunction(() => document.querySelector('[data-testid="dataset-badge"]')?.textContent?.includes('2 edits'));
-check('edit log records both edits', (await page.locator('[data-testid="edit-log"] tbody tr').count()) === 2);
-await page.locator('[data-testid="edit-log"]').scrollIntoViewIfNeeded();
+await page.click('[data-testid="drawer-close"]');
+check('edit log records both edits, one line each (what changed; before → after muted; Undo in ⋯)', (await page.locator('[data-testid="edit-row"]').count()) === 2 && (await page.locator('[data-testid="edit-row"] [data-testid="edit-menu"]').count()) === 2
+  && /→/.test(await text('[data-testid="edit-row"] .ls')));
 await shot('07-manage-data-edits.png');
 await go('overview', '[data-testid="kpi-visitors"]');
 const sideAfter = await sideNumbers();
@@ -371,7 +404,10 @@ await page.waitForSelector('[data-testid="kpi-visitors"]');
 await page.waitForTimeout(1500);
 check('opening the app writes nothing and never shows "Saving…"', (await page.evaluate(() => window.__docWrites)) === 0 && !(await text('[data-testid="save-status"]')).includes('Saving'), String(await page.evaluate(() => window.__docWrites)));
 await go('manage/tasks', '[data-testid="tasks-table"]');
-check('seeded tasks show the Sample label', (await page.locator('[data-testid="tasks-table"] .badge.sample').count()) > 0);
+check('sample tasks: ONE banner with "Clear samples", a tooltip on each sample row, no per-row Sample badge', (await page.locator('[data-testid="samples-banner"]').count()) === 1 && (await page.locator('[data-testid="clear-samples"]').count()) === 1
+  && (await page.locator('[data-testid="task-row"][data-sample="1"]').count()) > 0 && (await page.locator('[data-testid="tasks-table"] .badge').count()) === 0);
+check('sample task titles are plain actions (≤ 60 characters), not leak names', (await page.locator('[data-testid="task-row"][data-sample="1"] [data-testid="task-title-text"]').allInnerTexts()).every(t => t.length <= 60 && !/ — /.test(t)),
+  (await page.locator('[data-testid="task-row"][data-sample="1"] [data-testid="task-title-text"]').allInnerTexts()).join(' | '));
 await page.click('[data-testid="new-task"]');
 await page.locator('[data-testid="task-form"] input').first().fill('Browser-check task');
 await page.click('[data-testid="task-save"]');
@@ -382,7 +418,10 @@ await page.waitForSelector('[data-testid="tasks-table"]');
 check('a new task survives a reload', (await text('[data-testid="tasks-table"]')).includes('Browser-check task'));
 await shot('08-manage-tasks.png');
 await go('manage/campaigns', '[data-testid="campaigns-table"]');
-check('manage: campaigns table lists every campaign with spend as data', (await page.locator('[data-testid="campaigns-table"] tbody tr').count()) === campaigns25.length);
+check('manage: campaigns list = one line per campaign; the drawer holds the fields', (await page.locator('[data-testid="campaign-row"]').count()) === campaigns25.length);
+await page.locator('[data-testid="campaign-row"]').first().click();
+check('manage: campaign drawer opens with owner (data) and plan fields', (await page.locator('[data-testid="campaign-drawer"] [data-testid="c-owner"]').count()) === 1 && (await page.locator('[data-testid="campaign-drawer"] [data-testid="c-status"]').count()) === 1);
+await page.click('[data-testid="drawer-close"]');
 await shot('08b-manage-campaigns.png');
 
 await go('manage/edits', '[data-testid="reset-edits"]');
@@ -424,7 +463,7 @@ await page.click('[data-testid="settings-reset"]');
 
 // ---- Bets: two Sample drafts; a new running bet shows its live KPI and a suggestion
 await go('manage/bets', '[data-testid="bets"]');
-check('bets: two placeholder drafts marked Sample', (await page.locator('[data-testid="bet-card"] .badge.sample').count()) === 2);
+check('bets: two placeholder drafts (sample tooltip, no badge), one line each', (await page.locator('[data-testid="bet-card"][data-sample="1"]').count()) === 2 && (await page.locator('[data-testid="bets"] .badge').count()) === 0);
 await page.click('[data-testid="new-bet"]');
 await page.fill('[data-testid="bet-name"]', 'Browser-check bet');
 await page.selectOption('[data-testid="bet-kpi"]', 'show_up_rate');
@@ -433,11 +472,13 @@ await page.fill('[data-testid="bet-scale"]', '90');
 await page.fill('[data-testid="bet-change"]', '70');
 await page.fill('[data-testid="bet-stop"]', '50');
 await page.click('[data-testid="bet-save"]');
-const card = page.locator('[data-testid="bet-card"]', { hasText: 'Browser-check bet' });
-check('bets: running bet shows the KPI value from the engine', /\d+(\.\d)?%/.test(await card.locator('[data-testid="bet-kpi-now"]').innerText()), await card.locator('[data-testid="bet-kpi-now"]').innerText());
+await page.locator('[data-testid="bet-card"]', { hasText: 'Browser-check bet' }).click();
+const card = page.locator('[data-testid="bet-drawer"]');
+await card.waitFor();
+check('bets: running bet shows the KPI value from the engine (in its drawer)', /\d+(\.\d)?%/.test(await card.locator('[data-testid="bet-kpi-now"]').innerText()), await card.locator('[data-testid="bet-kpi-now"]').innerText());
 check('bets: running bet shows a suggested status', /Suggested: (scale|change|stop|keep running)/.test(await card.locator('[data-testid="bet-suggestion"]').innerText()), await card.locator('[data-testid="bet-suggestion"]').innerText());
-await card.scrollIntoViewIfNeeded();
 await shot('10-manage-bets.png');
+await page.click('[data-testid="drawer-close"]');
 
 // ---- model overload (the live 503): "busy — retrying…", then a friendly message + Retry; raw JSON only in show working
 await go('overview', '[data-testid="kpi-visitors"]');
@@ -483,22 +524,23 @@ const proposedTitle = await t2.locator('[data-testid="proposal-title"]').innerTe
 check('demo 2: the proposal is a compact card in the thread (title, owner, deadline, KPI; Confirm / Edit / Dismiss)', (await t2.locator('[data-testid="proposal-card"] dl.pfields dt').count()) >= 3 && (await t2.locator('[data-testid="proposal-yes"]').innerText()) === 'Confirm' && (await t2.locator('[data-testid="proposal-edit"]').count()) === 1 && (await t2.locator('[data-testid="proposal-no"]').innerText()) === 'Dismiss');
 check('demo 2: a task is PROPOSED (card) and the answer says nothing is created yet', (await t2.innerText()).includes('nothing has been created'));
 await go('manage/tasks', '[data-testid="tasks-table"]');
-check('demo 2: before Yes, the task does not exist', (await page.locator('[data-testid="tasks-table"] tbody tr', { hasText: proposedTitle }).count()) === 0);
+check('demo 2: before Yes, the task does not exist', (await page.locator('[data-testid="task-row"]', { hasText: proposedTitle }).count()) === 0);
 await page.locator('[data-testid="proposal-yes"]').last().click();
 await page.waitForSelector('[data-testid="proposal-done"]');
-const aiRow = page.locator('[data-testid="tasks-table"] tbody tr', { hasText: proposedTitle });
-check('demo 2: after Yes, the task is in Manage with created_by ai', (await aiRow.count()) === 1 && (await aiRow.locator('.badge.ai').count()) === 1, proposedTitle);
+const aiRow = page.locator('[data-testid="task-row"][data-by="ai"]', { hasText: proposedTitle });
+check('demo 2: after Yes, the task is in Manage with created_by ai', (await aiRow.count()) === 1, proposedTitle);
 await shot('12-copilot-task-confirmed.png');
 
 // data edit: remove the admissions of up to 3 confirmed registrants of that campaign (each with exactly one admission)
 const worstId = campaigns25.find(c => c.campaign_name === worstName)?.campaign_id;
 const victims = rows('registrations').filter(r => r.campaign_id === worstId && latest.get(r.registration_id) === 'confirmed' && adm.get(r.person_id)?.size === 1).slice(0, 3);
-await go('manage/edits', '[data-testid="edit-checkins"]');
+await openEditor('checkins');
 for (const v of victims) {
   await page.fill('[data-testid="checkin-search"]', v.person_id);
   await page.locator('[data-testid="edit-checkins"] tbody tr', { hasText: 'admitted' }).locator('[data-testid="checkin-delete"]').first().click();
 }
-check('demo 3: the data edits are logged', (await page.locator('[data-testid="edit-log"] tbody tr').count()) === victims.length && victims.length > 0, String(victims.length));
+await page.click('[data-testid="drawer-close"]');
+check('demo 3: the data edits are logged', (await page.locator('[data-testid="edit-row"]').count()) === victims.length && victims.length > 0, String(victims.length));
 await go('channels', '[data-testid="channels-table"]');
 const channelsShow = num((await page.locator(`[data-testid="row-${worstId}"] td`).nth(4).innerText()).replace(/[DA]\s*$/, ''));
 const t3 = await ask(SHOWUP_Q);
@@ -622,6 +664,22 @@ await go('overview', '[data-testid="kpi-visitors"]');
 if (/\bNaN\b|Infinity|undefined/.test(await page.locator('main').innerText())) oddBad.push('overview pre-event');
 check('odd file: every screen renders with no crash, NaN, Infinity or "undefined" (also pre-event)', oddBad.length === 0, oddBad.join(','));
 await page.getByRole('button', { name: 'Latest' }).click();
+// tasks on the odd file: the drawer opens; the status circle cycles and persists
+await go('manage/tasks', '[data-testid="tasks-table"]');
+const oddRow = page.locator('[data-testid="task-row"]').first();
+const oddTitle = (await oddRow.locator('[data-testid="task-title-text"]').innerText()).trim();
+const oddBefore = await oddRow.getAttribute('data-status');
+await oddRow.locator('[data-testid="status-circle"]').click();
+await page.waitForTimeout(300);
+await page.reload();
+await page.waitForSelector('[data-testid="tasks-table"]');
+const oddAfter = page.locator('[data-testid="task-row"]', { hasText: oddTitle }).first();
+const cycled = { todo: 'doing', doing: 'done', done: 'todo' }[oddBefore];
+check('odd file: status circle cycles and persists after a reload', (await oddAfter.getAttribute('data-status')) === cycled, `${oddBefore} → ${await oddAfter.getAttribute('data-status')}`);
+await oddAfter.click();
+check('odd file: the task drawer opens', (await page.locator('[data-testid="task-drawer"]').count()) === 1);
+await page.click('[data-testid="drawer-close"]');
+await go('overview', '[data-testid="kpi-visitors"]');
 await alignAudit('odd file');
 await shot('15-odd-file-overview.png', true);
 await resetOriginal();

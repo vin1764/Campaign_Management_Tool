@@ -51,9 +51,4 @@ export const STEP_ACTION: Record<string, string> = {
   Registered: 'Send registration reminders to people who gave details', Confirmed: 'Ask registrants to confirm their spot',
   Came: 'Send turn-up reminders to confirmed people', 'Let in': 'Fix entry problems at the gate',
 };
-export const LEAK_ACTION: Record<string, string> = {
-  confirmed_no_show: 'Send turn-up reminders to confirmed people', form_abandon: 'Chase people who never finished registering',
-  waitlist_stuck: 'Move waitlisted people to confirmed', interested_stale: 'Nudge registrants to confirm their spot',
-  cancelled: 'Win back people who cancelled', gate_failure: 'Fix entry problems at the gate',
-  no_intent_confirmed: 'Re-engage confirmed people who show no signal',
-};
+export { LEAK_ACTION } from '../engine/plain';

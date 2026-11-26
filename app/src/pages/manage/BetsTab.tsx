@@ -4,7 +4,9 @@ import { uid } from '../../engine/uid';
 import type { Actions, AppState } from '../../state/useApp';
 import { fmt } from '../../ui/format';
 import { peopleNames } from '../../ui/nav';
-import { Mark, Num } from '../../ui/Num';
+import { Num } from '../../ui/Num';
+import { Drawer, Info, RowMenu } from '../../ui/layout';
+import { initials } from '../../ui/listFormat';
 
 const STATUSES: BetStatus[] = ['draft', 'running', 'scaled', 'changed', 'stopped'];
 const blank = (me: string): Bet => ({ id: '', name: '', hypothesis: '', owner: me, budget_inr: null, campaign_ids: [], kpi: 'show_up_rate', kpi_target: null,
@@ -18,6 +20,7 @@ const show = (v: number | null, unit: string) => fmt(v, unit === 'share' ? 'pct1
 export function BetsTab({ st, actions }: { st: AppState; actions: Actions }) {
   const bets = st.ws.bets ?? [];
   const [edit, setEdit] = useState<Bet | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
   const [err, setErr] = useState<string[]>([]);
   const names = peopleNames(st);
   const campaignName = new Map(st.s.campaigns.map(c => [c.campaign_id, c.campaign_name]));
@@ -35,50 +38,58 @@ export function BetsTab({ st, actions }: { st: AppState; actions: Actions }) {
   const setStatus = (b: Bet, status: BetStatus) => actions.mutateWs(w => ({ ...w, bets: (w.bets ?? []).map(x => (x.id === b.id ? { ...x, status } : x)), activity: [...w.activity, log(`Bet "${b.name}" → ${status}`)] }));
   const remove = (b: Bet) => { if (confirm(`Delete bet "${b.name}"?`)) actions.mutateWs(w => ({ ...w, bets: (w.bets ?? []).filter(x => x.id !== b.id), activity: [...w.activity, log(`Bet deleted: ${b.name}`)] })); };
 
+  const open = bets.find(b => b.id === openId) ?? null;
   return (
-    <div data-testid="bets">
-      <div className="panel">
-        <header>
-          <h3>Bets &amp; experiments</h3>
-          <span className="hint">Each bet names a KPI the engine computes; its current value is compared with your scale / change / stop thresholds. Hypotheses, budgets, thresholds and expected lift are assumptions<Mark kind="assumption" />.</span>
-          <span className="spacer" />
-          <button className="btn primary" onClick={() => { setErr([]); setEdit(blank(st.me)); }} data-testid="new-bet">New bet</button>
-        </header>
-        {edit && <BetForm b={edit} onChange={setEdit} err={err} names={names} campaigns={st.s.campaigns} onSave={save} onCancel={() => { setEdit(null); setErr([]); }} />}
-      </div>
-      <div className="cards2">
+    <div className="panel card" data-testid="bets">
+      <header className="card-header"><div className="ch-text"><h3>Bets and experiments<Info text="Each bet names a KPI the engine computes; its current value is compared with your scale / change / stop thresholds. Hypotheses, budgets, thresholds and expected lift are assumptions." /></h3></div>
+        <div className="ch-actions"><button className="btn primary" onClick={() => { setErr([]); setEdit(blank(st.me)); }} data-testid="new-bet">New bet</button></div></header>
+      <div className="lrows">
         {bets.map(b => {
           const def = kpiDef(b.kpi);
           const cur = betKpiValue(st.s, b);
-          const sug = suggestBetStatus(cur.value, b);
           return (
-            <div className="panel" key={b.id} data-testid="bet-card">
-              <header>
-                {b.label === 'Sample' && <span className="badge sample">Sample</span>}
-                <h3>{b.name}</h3><span className="spacer" />
-                <select value={b.status} onChange={e => setStatus(b, e.target.value as BetStatus)} data-testid="bet-status">{STATUSES.map(x => <option key={x}>{x}</option>)}</select>
-              </header>
-              <p style={{ margin: '0 0 6px' }}>{b.hypothesis || <span className="hint">No hypothesis yet.</span>}</p>
-              <table className="grid"><tbody>
-                <tr><td>Owner</td><td>{b.owner}</td></tr>
-                <tr><td>Budget</td><td>{b.budget_inr == null ? <span className="hint">not set</span> : <Num v={b.budget_inr} f="inr" kind="assumption" />}</td></tr>
-                <tr><td>Campaigns</td><td>{b.campaign_ids.length ? b.campaign_ids.map(id => campaignName.get(id) ?? `${id} (not in this dataset)`).join(', ') : <span className="hint">all campaigns</span>}</td></tr>
-                <tr><td>KPI</td><td>{def.label} · {def.better} is better</td></tr>
-                <tr><td>KPI now ({st.asOf})</td><td data-testid="bet-kpi-now">{cur.value == null ? <span className="hint">not measurable yet<Mark kind="data" note="the data can't produce this KPI at this date" /></span>
-                  : <span className="n">{show(cur.value, def.unit)}<Mark kind="data" /></span>}{b.kpi_target != null && <span className="hint"> · target {show(b.kpi_target, def.unit)}<Mark kind="assumption" /></span>}</td></tr>
-                <tr><td>Thresholds</td><td>{(['scale', 'change', 'stop'] as const).map(k => <span key={k} style={{ marginRight: 10 }}>{k}: {b.thresholds[k] == null ? '—' : show(b.thresholds[k], def.unit)}</span>)}<Mark kind="assumption" /></td></tr>
-                <tr><td>Holdout</td><td>{b.holdout || <span className="hint">—</span>}</td></tr>
-                <tr><td>Expected lift</td><td>{b.expected_lift || <span className="hint">—</span>} <Mark kind="assumption" /></td></tr>
-              </tbody></table>
-              {b.status === 'running' && <div className={`msg ${sug.suggestion === 'stop' ? 'err' : sug.suggestion === 'scale' ? 'ok' : 'info'}`} style={{ marginTop: 8 }} data-testid="bet-suggestion">
-                Suggested: <b>{sug.suggestion}</b> — {sug.reason}</div>}
-              {b.status !== 'running' && <p className="hint">Set the status to “running” to get a suggestion from the thresholds.</p>}
-              <div className="form-actions"><button className="btn danger" onClick={() => remove(b)}>Delete</button><button className="btn" onClick={() => { setErr([]); setEdit(b); }}>Edit</button></div>
+            <div key={b.id} className="lrow" role="button" tabIndex={0} onClick={() => setOpenId(b.id)} onKeyDown={e => { if (e.key === 'Enter') setOpenId(b.id); }}
+              data-testid="bet-card" data-sample={b.label === 'Sample' ? '1' : undefined} title={b.label === 'Sample' ? 'Placeholder draft — replace it with your own bet' : undefined}>
+              <div className="lmain"><div className="lt"><span>{b.name}</span></div>
+                <div className="ls">{def.label}: {cur.value == null ? 'not measurable yet' : show(cur.value, def.unit)}{b.kpi_target != null ? ` · target ${show(b.kpi_target, def.unit)}` : ''}</div></div>
+              <div className="lr" onClick={e => e.stopPropagation()}>
+                <span className="hint" style={{ minWidth: 56, textAlign: 'right' }}>{b.status}</span>
+                <span className="avatar" title={b.owner}>{initials(b.owner)}</span>
+                <RowMenu testid="bet-menu" items={[{ label: 'Edit', onClick: () => { setErr([]); setEdit(b); } }, { label: 'Delete', onClick: () => remove(b), danger: true }]} />
+              </div>
             </div>);
         })}
-        {!bets.length && <div className="panel empty">No bets yet.</div>}
+        {!bets.length && <p className="empty">No bets yet.</p>}
       </div>
+      {open && !edit && <BetDrawer b={open} st={st} campaignName={campaignName} onEdit={() => { setErr([]); setEdit(open); }} onStatus={x => setStatus(open, x)} onDelete={() => { remove(open); setOpenId(null); }} onClose={() => setOpenId(null)} />}
+      {edit && <Drawer testid="bet-drawer-edit" title={edit.id ? `Edit: ${edit.name}` : 'New bet'} onClose={() => { setEdit(null); setErr([]); }}>
+        <BetForm b={edit} onChange={setEdit} err={err} names={names} campaigns={st.s.campaigns} onSave={save} onCancel={() => { setEdit(null); setErr([]); }} /></Drawer>}
     </div>
+  );
+}
+
+function BetDrawer({ b, st, campaignName, onEdit, onStatus, onDelete, onClose }: { b: Bet; st: AppState; campaignName: Map<string, string>; onEdit: () => void; onStatus: (s: BetStatus) => void; onDelete: () => void; onClose: () => void }) {
+  const def = kpiDef(b.kpi);
+  const cur = betKpiValue(st.s, b);
+  const sug = suggestBetStatus(cur.value, b);
+  return (
+    <Drawer testid="bet-drawer" title={b.name} onClose={onClose}
+      footer={<><button className="btn" onClick={onEdit} data-testid="bet-edit">Edit</button><span className="spacer" /><button className="btn danger" onClick={onDelete}>Delete</button></>}>
+      <p style={{ margin: 0 }}>{b.hypothesis || <span className="hint">No hypothesis yet.</span>}</p>
+      <div className="dfields">
+        <span>Status</span><select value={b.status} onChange={e => onStatus(e.target.value as BetStatus)} data-testid="bet-status">{STATUSES.map(x => <option key={x}>{x}</option>)}</select>
+        <span>Owner</span><span>{b.owner}</span>
+        <span>Budget</span><span>{b.budget_inr == null ? <span className="hint">not set</span> : <Num v={b.budget_inr} f="inr" kind="assumption" />}</span>
+        <span>Campaigns</span><span>{b.campaign_ids.length ? b.campaign_ids.map(id => campaignName.get(id) ?? `${id} (not in this dataset)`).join(', ') : <span className="hint">all campaigns</span>}</span>
+        <span>KPI</span><span>{def.label} · {def.better} is better</span>
+        <span>KPI now ({st.asOf})</span><span data-testid="bet-kpi-now">{cur.value == null ? <span className="hint">not measurable yet</span> : <span className="n">{show(cur.value, def.unit)}</span>}{b.kpi_target != null && <span className="hint"> · target {show(b.kpi_target, def.unit)}</span>}</span>
+        <span>Thresholds</span><span>{(['scale', 'change', 'stop'] as const).map(k => <span key={k} style={{ marginRight: 10 }}>{k}: {b.thresholds[k] == null ? '—' : show(b.thresholds[k], def.unit)}</span>)}</span>
+        <span>Holdout</span><span>{b.holdout || <span className="hint">—</span>}</span>
+        <span>Expected lift</span><span>{b.expected_lift || <span className="hint">—</span>}</span>
+      </div>
+      {b.status === 'running' ? <div className={`msg ${sug.suggestion === 'stop' ? 'err' : sug.suggestion === 'scale' ? 'ok' : 'info'}`} data-testid="bet-suggestion">Suggested: <b>{sug.suggestion}</b> — {sug.reason}</div>
+        : <p className="hint">Set the status to "running" to get a suggestion from the thresholds.</p>}
+    </Drawer>
   );
 }
 
@@ -88,7 +99,7 @@ function BetForm({ b, onChange, err, names, campaigns, onSave, onCancel }: {
   const unit = kpiDef(b.kpi).unit;
   const set = (p: Partial<Bet>) => onChange({ ...b, ...p });
   return (
-    <div className="panel" style={{ background: '#fbfcfd' }} data-testid="bet-form">
+    <div data-testid="bet-form">
       {err.length > 0 && <div className="msg err">{err.map(e => <div key={e}>{e}</div>)}</div>}
       <div className="form-grid">
         <label className="wide">Name<input value={b.name} onChange={e => set({ name: e.target.value })} data-testid="bet-name" /></label>

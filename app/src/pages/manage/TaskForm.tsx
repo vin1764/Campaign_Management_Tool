@@ -9,7 +9,7 @@ export function TaskForm({ draft, onChange, campaigns, names, err, saveLabel, on
 }) {
   const set = (p: Partial<TaskDraft>) => onChange({ ...draft, ...p });
   return (
-    <div className="panel" style={{ background: '#fbfcfd' }} data-testid="task-form">
+    <div className="task-form" data-testid="task-form">
       {heading && <h3 style={{ marginBottom: 8 }}>{heading}</h3>}
       {err && !fieldOf(err) && <div className="msg err">{err}</div>}
       <div className="form-grid">

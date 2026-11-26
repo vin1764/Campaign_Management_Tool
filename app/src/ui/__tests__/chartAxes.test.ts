@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { costAxis, niceStep, rateAxis } from '../chartAxes';
+import { costAxis, niceStep, rateAxis, shareAxis } from '../chartAxes';
 
 describe('fitted axes', () => {
   it('cost axis: 0 → max × 1.1 rounded up to a nice step, never fixed', () => {
@@ -18,5 +18,14 @@ describe('fitted axes', () => {
     const vs = [120, 340, 980];
     const { domain } = costAxis(vs);
     expect(domain[1] - 980).toBeLessThanOrEqual(980 * 0.1 + niceStep(980 * 1.1));
+  });
+});
+
+describe('share axis', () => {
+  it('rounds the largest share up to the next 10 points', () => {
+    expect(shareAxis([12, 34]).domain).toEqual([0, 40]);
+    expect(shareAxis([39.2]).domain).toEqual([0, 40]);
+    expect(shareAxis([40]).domain).toEqual([0, 40]);
+    expect(shareAxis([]).domain).toEqual([0, 10]);
   });
 });

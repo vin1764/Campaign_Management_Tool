@@ -1,4 +1,5 @@
 // Diagnose screen helpers: the bottleneck strip and "insight → task" drafts (no AI involved).
+import { LEAK_ACTION } from './plain';
 import { addDays } from './data';
 import type { Flag, Leak } from './insights';
 import type { Snapshot } from './metrics';
@@ -74,7 +75,8 @@ const ownerOf = (s: Snapshot, campaignId: string | null, fallback: string) =>
 export function taskDraftFromLeak(leak: Leak, s: Snapshot, me: string): TaskDraft {
   const campaign = leak.topCampaignId;
   return {
-    title: `${leak.label}${campaign ? ` — ${s.campaigns.find(c => c.campaign_id === campaign)?.campaign_name ?? campaign}` : ''}`,
+    // a plain action (the campaign is its own field; counts and the why go to the evidence)
+    title: LEAK_ACTION[leak.key] ?? leak.label,
     description: leak.suggestedAction,
     campaign_id: campaign,
     owner: ownerOf(s, campaign, me),

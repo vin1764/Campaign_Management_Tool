@@ -45,6 +45,9 @@ const ROW: Record<string, { label: string; hint: string; unit?: string }> = {
   'thresholds.budgetOverPacePP': { label: 'Budget over-pace tolerance', hint: 'Budget used minus share of the calendar elapsed', unit: '%' },
   'thresholds.minIdentifiedForFlag': { label: 'Minimum people for a registration flag', hint: 'Avoids flagging tiny campaigns', unit: 'people' },
   'thresholds.minPrevRegsForMomentumFlag': { label: 'Minimum registrations for a momentum flag', hint: 'Avoids flagging tiny campaigns', unit: 'people' },
+  'thresholds.minShowRate': { label: 'Fix when turn-up rate is below', hint: 'Also shades the Channels chart', unit: '%' },
+  'thresholds.scaleCostRatio': { label: 'Invest more below', hint: '', unit: '×' },
+  'thresholds.stopCostRatio': { label: 'Stop above', hint: '', unit: '×' },
   'elasticity.default': { label: 'Saturation for channels without their own value', hint: 'Budget simulator only; higher = saturates faster', unit: 'e' },
 };
 /** Intent signals in human words (never raw keys). */
@@ -70,7 +73,7 @@ function Row({ k, label, hint, children, errKeys = [k], testid }: { k: string; l
   const errs = useContext(ErrorsCtx).filter(e => errKeys.includes(fieldFor(e) ?? ''));
   const why = errKeys.map(x => meta(x)?.why).filter(Boolean).join(' ');
   return (
-    <div className="set-row" data-testid={testid ?? `row-${k}`}>
+    <div className={`set-row ${errKeys.length > 1 ? 'pair-row' : ''}`} data-testid={testid ?? `row-${k}`}>
       <div className="set-text">
         <div className="set-label">{label ?? ROW[k]?.label ?? meta(k)?.label ?? k}{why && <Info text={why} />}</div>
         {(hint ?? ROW[k]?.hint) && <div className="set-hint">{hint ?? ROW[k]?.hint}</div>}
@@ -132,12 +135,12 @@ export function Settings({ st, actions }: { st: AppState; actions: Actions }) {
 
         <section className="set-section">
           <h3>Decision rules</h3>
-          <Row k="decision-cost" testid="row-decision-cost" label="Invest more below · Stop above" hint="× the average cost across paid campaigns"
+          <Row k="decision-cost" testid="row-decision-cost" label="Cost rule" hint="Versus the average cost per visitor"
             errKeys={['thresholds.scaleCostRatio', 'thresholds.stopCostRatio']}>
             <span className="set-pair"><span className="unit">Invest more below</span>{num('thresholds.scaleCostRatio', a.thresholds.scaleCostRatio, (x, v) => { x.thresholds.scaleCostRatio = v; }, { step: 0.05 })}</span>
             <span className="set-pair"><span className="unit">Stop above</span>{num('thresholds.stopCostRatio', a.thresholds.stopCostRatio, (x, v) => { x.thresholds.stopCostRatio = v; }, { step: 0.05 })}</span>
           </Row>
-          <Row k="thresholds.minShowRate" label="Fix when turn-up rate is below" hint="Also used for the Channels chart zones">
+          <Row k="thresholds.minShowRate">
             {num('thresholds.minShowRate', a.thresholds.minShowRate, (x, v) => { x.thresholds.minShowRate = v; }, { pct: true })}
           </Row>
         </section>

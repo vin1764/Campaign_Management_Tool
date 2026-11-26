@@ -1,3 +1,4 @@
+import { LEAK_ACTION } from '../plain';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { addDays, buildDataset, type SourcePack } from '../data';
@@ -65,7 +66,8 @@ describe.each(cases)('diagnose screen: $name', ({ ds, pre, end }) => {
     const d = taskDraftFromLeak(l, s, 'Volunteer A');
     const c = s.campaigns.find(x => x.campaign_id === l.topCampaignId)!;
     expect(d).toMatchObject({ campaign_id: c.campaign_id, owner: c.owner_name, due: addDays(end, 7), status: 'todo' });
-    expect(d.title).toContain(l.label);
+    expect(d.title).toBe(LEAK_ACTION[l.key] ?? l.label);
+    expect(d.title.length).toBeLessThanOrEqual(60);
     expect(d.kpi).toContain(l.label);
     expect(d.evidence).toContain(String(l.count));
     const w = addTask(seedWorkspace(), d, { by: 'user' });

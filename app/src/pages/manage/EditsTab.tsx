@@ -6,6 +6,8 @@ import { CHECKIN_RESULTS, REG_STATUSES, VERIFICATION } from '../../engine/schema
 import type { Actions, AppState } from '../../state/useApp';
 import { Num } from '../../ui/Num';
 import { fmtDateTime } from '../../ui/format';
+import { Drawer, Info, RowMenu } from '../../ui/layout';
+import { initials } from '../../ui/listFormat';
 
 type Msg = { kind: 'err' | 'ok'; text: string } | null;
 const Feedback = ({ m, clear }: { m: Msg; clear: () => void }) => (m ? <div className={`msg ${m.kind}`} onClick={clear}>{m.text}</div> : null);
@@ -34,19 +36,25 @@ function matches(ds: Dataset, table: 'registrations' | 'people', q: string, n = 
   return out;
 }
 
+type Kind = 'status' | 'checkins' | 'spend' | 'targets';
+const KIND_LABEL: Record<Kind, string> = { status: 'Registration status', checkins: 'Check-ins', spend: 'Daily spend', targets: 'Targets' };
+
 export function EditsTab({ st, actions }: { st: AppState; actions: Actions }) {
   const who = { by: 'user' as const, actor: st.me };
+  const [kind, setKind] = useState<Kind | null>(null);
   return (
     <>
-      <p className="hint">Edits are an overlay on the original data — the source is never changed. Every edit is logged with who, when and before → after, and can be undone.
-        Status changes take effect from the date you pick, so earlier as-of dates are unaffected.</p>
-      <div className="cards2">
-        <StatusEditor st={st} actions={actions} who={who} />
-        <CheckinEditor st={st} actions={actions} who={who} />
-        <SpendEditor st={st} actions={actions} who={who} />
-        <TargetEditor st={st} actions={actions} who={who} />
-      </div>
-      <EditLog st={st} actions={actions} />
+      <EditLog st={st} actions={actions} onNew={() => setKind('status')} />
+      {kind && (
+        <Drawer testid="edit-drawer" title="New data edit" onClose={() => setKind(null)}>
+          <div className="seg" role="group" aria-label="What to change">
+            {(Object.keys(KIND_LABEL) as Kind[]).map(k => <button key={k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)} data-testid={`edit-kind-${k}`}>{KIND_LABEL[k]}</button>)}
+          </div>
+          {kind === 'status' && <StatusEditor st={st} actions={actions} who={who} />}
+          {kind === 'checkins' && <CheckinEditor st={st} actions={actions} who={who} />}
+          {kind === 'spend' && <SpendEditor st={st} actions={actions} who={who} />}
+          {kind === 'targets' && <TargetEditor st={st} actions={actions} who={who} />}
+        </Drawer>)}
     </>
   );
 }
@@ -63,7 +71,7 @@ function StatusEditor({ st, actions, who }: EP) {
   const reg = ds.tables.registrations.find(r => String(r.registration_id) === idOf(q));
   const current = reg ? statusAsOf(ds, asOf).get(String(reg.registration_id))?.status ?? 'interested' : null;
   return (
-    <div className="panel" data-testid="edit-status">
+    <div className="editor" data-testid="edit-status">
       <header><h3>Registration status</h3></header>
       <Feedback m={msg} clear={() => setMsg(null)} />
       <div className="form-grid">
@@ -91,7 +99,7 @@ function CheckinEditor({ st, actions, who }: EP) {
   const person = ds.tables.people.find(p => String(p.person_id) === idOf(q));
   const rows = person ? ds.tables.checkins.filter(c => String(c.person_id) === String(person.person_id)) : [];
   return (
-    <div className="panel" data-testid="edit-checkins">
+    <div className="editor" data-testid="edit-checkins">
       <header><h3>Check-ins</h3><span className="hint">Only admitted + verified records make someone a visitor.</span></header>
       <Feedback m={msg} clear={() => setMsg(null)} />
       <div className="form-grid">
@@ -129,7 +137,7 @@ function SpendEditor({ st, actions, who }: EP) {
   const day = date && days.includes(date) ? date : (days[days.length - 1] ?? '');
   const rows = ds.tables.daily.filter(d => d.campaign_id === cid && String(d.activity_date) === day);
   return (
-    <div className="panel" data-testid="edit-spend">
+    <div className="editor" data-testid="edit-spend">
       <header><h3>Daily spend</h3><span className="hint">Net ledger amount for one campaign-day (negative = vendor credit).</span></header>
       <Feedback m={msg} clear={() => setMsg(null)} />
       <div className="form-grid">
@@ -162,7 +170,7 @@ function TargetEditor({ st, actions, who }: EP) {
   const row = versions.find(t => t.target_version === v);
   const [vals, setVals] = useState<Record<string, string>>({});
   return (
-    <div className="panel" data-testid="edit-target">
+    <div className="editor" data-testid="edit-target">
       <header><h3>Targets</h3><span className="hint">Version in force at {st.asOf}: <b>{s.targets?.target_version ?? 'none'}</b></span></header>
       <Feedback m={msg} clear={() => setMsg(null)} />
       {!versions.length ? <p className="hint">This dataset has no target versions.</p> : <>
@@ -176,30 +184,31 @@ function TargetEditor({ st, actions, who }: EP) {
   );
 }
 
-function EditLog({ st, actions }: { st: AppState; actions: Actions }) {
+function EditLog({ st, actions, onNew }: { st: AppState; actions: Actions; onNew: () => void }) {
   const edits = [...st.ws.edits].reverse();
   const show = (x: unknown) => (x == null ? '—' : typeof x === 'number' ? x.toLocaleString('en-IN') : String(x));
   return (
-    <div className="panel" data-testid="edit-log">
-      <header>
-        <h3>Edit log</h3><span className="hint">{st.ws.edits.length} edit{st.ws.edits.length === 1 ? '' : 's'} on top of the {st.active.kind === 'original' ? 'original' : 'uploaded'} data</span>
-        <span className="spacer" />
-        <button className="btn danger" disabled={!edits.length} data-testid="reset-edits" onClick={() => { if (confirm(`Undo all ${edits.length} data edits and go back to the source data?`)) actions.resetEdits(); }}>Reset all edits</button>
-      </header>
-      <table className="grid">
-        <thead><tr><th>When</th><th>Who</th><th>What</th><th>Before → after</th><th className="actions">Actions</th></tr></thead>
-        <tbody>
-          {edits.map(e => (
-            <tr key={e.id}>
-              <td style={{ whiteSpace: 'nowrap' }}>{fmtDateTime(e.at)}</td>
-              <td>{e.actor ?? e.by}{e.by === 'ai' && <span className="badge ai">ai</span>}</td>
-              <td>{e.summary ?? `${e.op} ${e.table} ${e.key ?? ''}`}</td>
-              <td>{editDiff(e).map(d => <div key={d.field}><span className="hint">{d.field}:</span> {show(d.before)} → <b>{show(d.after)}</b></div>)}</td>
-              <td className="actions"><button className="btn small" onClick={() => actions.undoEdit(e.id)} data-testid="undo">Undo</button></td>
-            </tr>))}
-          {!edits.length && <tr><td colSpan={5} className="empty">No edits yet — the analytics show the source data.</td></tr>}
-        </tbody>
-      </table>
+    <div className="panel card" data-testid="edit-log">
+      <header className="card-header"><div className="ch-text"><h3>Data edits<Info text={`Edits are an overlay on the ${st.active.kind === 'original' ? 'original' : 'uploaded'} data: the source is never changed. Every edit is logged with who, when and before → after, and can be undone. Status changes take effect from the date you pick, so earlier "Data up to" dates are unaffected.`} /></h3></div>
+        <div className="ch-actions">
+          <button className="btn link-quiet" disabled={!edits.length} data-testid="reset-edits" onClick={() => { if (confirm(`Undo all ${edits.length} data edits and go back to the source data?`)) actions.resetEdits(); }}>Reset all edits</button>
+          <button className="btn primary" onClick={onNew} data-testid="new-edit">New data edit</button>
+        </div></header>
+      <div className="lrows">
+        {edits.map(e => {
+          const diff = editDiff(e).map(d => `${d.field}: ${show(d.before)} → ${show(d.after)}`).join(' · ');
+          return (
+            <div key={e.id} className="lrow" style={{ cursor: 'default' }} data-testid="edit-row">
+              <div className="lmain"><div className="lt"><span title={e.summary}>{e.summary ?? `${e.op} ${e.table} ${e.key ?? ''}`}</span></div><div className="ls" title={diff}>{diff || '—'}</div></div>
+              <div className="lr">
+                <span className="hint" title={fmtDateTime(e.at)}>{fmtDateTime(e.at).split(',')[0]}</span>
+                <span className="avatar" title={`${e.actor ?? e.by}${e.by === 'ai' ? ' (via the Copilot, confirmed)' : ''}`}>{initials(String(e.actor ?? e.by))}</span>
+                <RowMenu testid="edit-menu" items={[{ label: 'Undo', onClick: () => actions.undoEdit(e.id), testid: 'undo' }]} />
+              </div>
+            </div>);
+        })}
+        {!edits.length && <p className="empty">No edits yet — every screen shows the source data.</p>}
+      </div>
     </div>
   );
 }

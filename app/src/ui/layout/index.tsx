@@ -6,6 +6,7 @@ import { Info } from '../Layout';
 
 export { Card, Details, Info, Tile, Verdict, type Tone } from '../Layout';
 export { RowMenu, type MenuItem } from './RowMenu';
+export { Drawer } from './Drawer';
 
 /** A row: [optional fixed-width lead] [title + one muted line, wraps] [actions, right-aligned, vertically centred]. */
 export function ActionRow({ lead, title, sub, actions, testid, className = '' }: { lead?: ReactNode; title: ReactNode; sub?: ReactNode; actions?: ReactNode; testid?: string; className?: string }) {

@@ -1,7 +1,7 @@
 // Channels — the campaign owner's job: "how is my channel doing, and what should change?"
 import { Fragment, useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, ReferenceArea, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from 'recharts';
-import { costAxis, rateAxis } from '../ui/chartAxes';
+import { costAxis, rateAxis, shareAxis } from '../ui/chartAxes';
 import { diagnose, simulateReallocation, type Recommendation, type SimResult } from '../engine/insights';
 import type { CampaignMetrics } from '../engine/metrics';
 import { COST_LABELS, defaultCampaignOrder, outcomeShares, personaOfChannel, personaRollup } from '../engine/overview';
@@ -117,7 +117,7 @@ export function Channels({ st }: { st: AppState }) {
 
       <div className="grid2e">
         <ShareChart st={st} by={view === 'personas' ? 'persona' : 'campaign'} />
-        <Simulator st={st} />
+        <Simulator key={st.active.key} st={st} />
       </div>
     </>
   );
@@ -131,7 +131,11 @@ function CostScatter({ st, rec }: { st: AppState; rec: Map<string, Recommendatio
   const { s } = st;
   const post = s.phase !== 'pre-event';
   const bench = post ? s.blended.cpv : s.blended.cpr;
-  const fixBelow = post ? s.assumptions.thresholds.minShowRate : s.assumptions.thresholds.minRegRate;
+  const T0 = s.assumptions.thresholds;
+  const fixBelow = post ? T0.minShowRate : T0.minRegRate;
+  // zones follow the decision rules: below the Fix floor every campaign is Fix or Stop; Invest more needs cost ≤ the
+  // Invest-more ratio × the average and (after the fest) the turn-up rate needed to invest more
+  const investRate = post ? T0.goodShowRate : T0.minRegRate, investCost = bench != null ? bench * T0.scaleCostRatio : null;
   const pts = s.campaigns.map(c => ({ id: c.campaign_id, name: c.campaign_name, x: post ? c.cpv : c.cpr, y: post ? c.showRate : c.regRate, z: Math.max(0, c.spend), decision: rec.get(c.campaign_id)?.decision ?? 'KEEP' }));
   const plotted = pts.filter(p => p.x != null && p.y != null && Number.isFinite(p.x) && Number.isFinite(p.y)) as { id: string; name: string; x: number; y: number; z: number; decision: string }[];
   const left = pts.filter(p => !plotted.includes(p as never));
@@ -142,12 +146,12 @@ function CostScatter({ st, rec }: { st: AppState; rec: Map<string, Recommendatio
   const ya = rateAxis([...plotted.map(p => p.y), fixBelow]);
   const [hover, setHover] = useState<string | null>(null);
   // every bubble is labelled. Positions are laid out ONCE for all bubbles (deterministic, independent of render order):
-  // the data are mapped to pixels with the fitted axes and the chart size; each label (biggest bubble first) takes the
+  // the data are mapped to pixels with the fitted axes and the chart size; each label (left to right) takes the
   // best free spot around its bubble, avoiding bubbles, labels already placed, the average line and the plot edges.
   const M = { top: 18, left: 4 }, YW = 44;
   const zMax = Math.max(1, ...plotted.map(p => p.z)), zMin = 0;
   const radius = (z: number) => Math.sqrt((50 + ((z - zMin) / Math.max(1, zMax - zMin)) * 650) / Math.PI);
-  const layoutCache: { key: string; at: Map<string, { dx: number; dy: number; far: boolean }> } = { key: '', at: new Map() };
+  const layoutCache: { key: string; at: Map<string, { dx: number; dy: number; far: boolean; w: number }> } = { key: '', at: new Map() };
   const layout = (W: number, H: number) => {
     const key = `${W}x${H}`; if (layoutCache.key === key) return layoutCache.at;
     // W × H = the plot area (what recharts passes as parentViewBox); it starts after the left margin + y axis
@@ -156,23 +160,30 @@ function CostScatter({ st, rec }: { st: AppState; rec: Map<string, Recommendatio
     const Y = (v: number) => B - ((v - ya.domain[0]) / (ya.domain[1] - ya.domain[0])) * (B - T);
     const boxes: { x: number; y: number; w: number; h: number }[] = plotted.map(p => { const r = radius(p.z); return { x: X(p.x), y: Y(p.y), w: 2 * r + 2, h: 2 * r + 2 }; });
     const line = bench != null ? X(bench) : null;
-    const at = new Map<string, { dx: number; dy: number; far: boolean }>();
-    for (const p of [...plotted].sort((a, b) => b.z - a.z)) {
+    const at = new Map<string, { dx: number; dy: number; far: boolean; w: number }>();
+    // left to right: bubbles near the axis have the fewest free spots, so they choose first
+    for (const p of [...plotted].sort((a, b) => a.x - b.x || b.z - a.z)) {
       const cx = X(p.x), cy = Y(p.y), r = radius(p.z), w = p.name.length * 6.2 + 4, h = 13;
-      const tries: [number, number][] = [[0, -r - 6], [0, r + 13], [r + 4 + w / 2, 4], [-r - 4 - w / 2, 4], [0, -r - 20], [0, r + 27], [r + 4 + w / 2, -12], [-r - 4 - w / 2, 18],
+      const nearLine: [number, number][] = line != null && Math.abs(line - cx) < w ? ([4, -12, 20] as const).map(d => [line + Math.sign(line - cx || 1) * (w / 2 + 6) - cx, d] as [number, number]) : [];
+      const tries: [number, number][] = [[0, -r - 6], [0, r + 13], [r + 4 + w / 2, 4], [-r - 4 - w / 2, 4], ...nearLine, [0, -r - 20], [0, r + 27], [r + 4 + w / 2, -12], [-r - 4 - w / 2, 18],
         [r + 8 + w / 2, -26], [-r - 8 - w / 2, 30], [0, -r - 34], [0, r + 41], [r + 10 + w / 2, 24], [-r - 10 - w / 2, -20], [r + 12 + w / 2, -40], [r + 12 + w / 2, 38],
-        [r + 40 + w / 2, 4], [r + 40 + w / 2, -18], [r + 40 + w / 2, 26], [r + 80 + w / 2, 4], [-r - 40 - w / 2, 4]];
-      const outside = (bx: number, by: number) => by - h < T - 14 || by > B - 2 || bx - w / 2 < L + 4 || bx + w / 2 > R;
+        [r + 40 + w / 2, 4], [r + 40 + w / 2, -18], [r + 40 + w / 2, 26], [-r - 40 - w / 2, 4]];
+      const outside = (bx: number, by: number) => by - h < T - 14 || by > B - 2 || bx - w / 2 < L + 1 || bx + w / 2 > R;
+      const side = line == null ? 0 : Math.sign(cx - line);
       const overlaps = (bx: number, by: number) => boxes.filter(q => Math.abs(q.x - bx) < (q.w + w) / 2 && Math.abs(q.y - (by - 4)) < (q.h + h) / 2).length
-        + (line != null && Math.abs(line - bx) < w / 2 + 3 ? 1 : 0);
+        + (line != null && Math.abs(line - bx) < w / 2 + 3 ? 1.5 : line != null && Math.sign(bx - line) !== side ? 0.3 : 0);
       // a leader line (spots 4+) must not run through a label already placed
-      const labels = boxes.slice(plotted.length);
-      const crosses = (tx: number, ty: number) => { let n = 0; for (let t = 0.15; t <= 0.85; t += 0.1) { const sx = cx + tx * t, sy = cy + ty * t; if (labels.some(q => Math.abs(q.x - sx) < q.w / 2 && Math.abs(q.y - sy) < q.h / 2)) n++; } return n > 0 ? 1 : 0; };
+      const own = boxes[plotted.indexOf(p)];
+      const crosses = (tx: number, ty: number) => { let n = 0; for (let t = 0.2; t <= 0.9; t += 0.1) { const sx = cx + tx * t, sy = cy + ty * t; if (boxes.some(q => q !== own && Math.abs(q.x - sx) < q.w / 2 && Math.abs(q.y - sy) < q.h / 2)) n++; } return n > 0 ? 1 : 0; };
+      const edges = [Y(fixBelow), Y(investRate)];
+      const alongEdge = (ty: number) => (edges.some(e => Math.abs(cy - e) < 7 && Math.abs(cy + ty - 4 - e) < 7) ? 1 : 0);
       let k = 0, best = Infinity;
-      tries.forEach(([tx, ty], i) => { const sc = (outside(cx + tx, cy + ty) ? 1000 : 0) + overlaps(cx + tx, cy + ty) * 10 + (i >= 4 ? crosses(tx, ty) * 6 : 0) + i * 0.1; if (sc < best) { best = sc; k = i; } });
+      tries.forEach(([tx, ty], i) => { const sc = (outside(cx + tx, cy + ty) ? 1000 : 0) + overlaps(cx + tx, cy + ty) * 10 + (i >= 4 ? crosses(tx, ty) * 6 + alongEdge(ty) * 4 : 0) + i * 0.1; if (sc < best) { best = sc; k = i; } });
       const [dx, dy] = tries[k];
       boxes.push({ x: cx + dx, y: cy + dy - 4, w, h });
-      at.set(p.name, { dx, dy, far: k >= 4 });
+      // a leader line becomes an obstacle too, so later labels do not sit on it
+      if (k >= 4) for (let t = 0.3; t <= 0.8; t += 0.25) boxes.push({ x: cx + dx * t, y: cy + dy * t, w: 2, h: 2 });
+      at.set(p.name, { dx, dy, far: k >= 4, w });
     }
     layoutCache.key = key; layoutCache.at = at;
     return at;
@@ -180,25 +191,30 @@ function CostScatter({ st, rec }: { st: AppState; rec: Map<string, Recommendatio
   const label = (props: { x?: number | string; y?: number | string; width?: number | string; value?: unknown; parentViewBox?: { width?: number; height?: number } }) => {
     const r = Number(props.width ?? 0) / 2, cx = Number(props.x) + r, cy = Number(props.y) + r;
     const text = String(props.value ?? '');
-    const spot = layout(props.parentViewBox?.width ?? 800, props.parentViewBox?.height ?? 240).get(text) ?? { dx: 0, dy: -r - 6, far: false };
-    const ty = cy + spot.dy + (spot.dy < 0 ? 3 : -11), len = Math.hypot(spot.dx, ty - cy) || 1;
-    return <g>{spot.far && <line x1={cx + (spot.dx / len) * r} y1={cy + ((ty - cy) / len) * r} x2={cx + spot.dx} y2={ty} stroke="#8a96a5" strokeWidth={1} />}
+    const spot = layout(props.parentViewBox?.width ?? 800, props.parentViewBox?.height ?? 240).get(text) ?? { dx: 0, dy: -r - 6, far: false, w: 0 };
+    // the leader ends at the label's edge nearest the bubble (left/right edge for side labels, top/bottom otherwise)
+    const side = Math.abs(spot.dx) > spot.w / 2;
+    const ex = side ? cx + spot.dx - Math.sign(spot.dx) * (spot.w / 2 + 1) : cx + spot.dx;
+    const ey = side ? cy + spot.dy - 4 : cy + spot.dy + (spot.dy < 0 ? 3 : -11);
+    const len = Math.hypot(ex - cx, ey - cy) || 1;
+    return <g>{spot.far && <line x1={cx + ((ex - cx) / len) * r} y1={cy + ((ey - cy) / len) * r} x2={ex} y2={ey} stroke="#8a96a5" strokeWidth={1} />}
       <text x={cx + spot.dx} y={cy + spot.dy} textAnchor="middle" fontSize={11} fill={text === hover ? '#1c2430' : '#3b4656'} fontWeight={text === hover ? 600 : 400}>{text}</text></g>;
   };
   const present = (['SCALE', 'KEEP', 'FIX', 'STOP'] as const).filter(k => plotted.some(p => p.decision === k));
   const info = `Each bubble is a campaign: ${xName.toLowerCase()} (across) vs ${yName.toLowerCase()} (up); bubble size = spend; colour = decision. `
-    + `Dashed line = the average ${xName.toLowerCase()} across paid campaigns. Green zone: cheaper than average and ${yName.toLowerCase()} at or above the Fix rule (${fmt(fixBelow, 'pct')}, Settings); red zone: dearer than average and below it.`
+    + `Dashed line = the average ${xName.toLowerCase()} across paid campaigns. Red zone: ${yName.toLowerCase()} below the Fix rule (${fmt(fixBelow, 'pct')}) — every campaign there is Fix or Stop. Green zone: cost at most ${T0.scaleCostRatio}× the average and ${yName.toLowerCase()} at least ${fmt(investRate, 'pct')} — the Invest more rule (other checks can still make it Fix). Rules are in Settings.`
     + (left.length ? ` Not plotted (no cost or no rate at this date): ${left.map(p => p.name).join(', ')}.` : '');
   return (
     <Card testid="cost-scatter" title={title} info={info}
-      actions={<span className="legend-chips" data-testid="scatter-legend">{present.map(k => <span key={k} className="lchip"><i style={{ background: DECISION_COLOR[k] }} />{decisionLabel(k)}</span>)}</span>}>
+      actions={<span className="legend-chips" data-testid="scatter-legend">{present.map(k => <span key={k} className="lchip"><i style={{ background: DECISION_COLOR[k] }} />{decisionLabel(k)}</span>)}
+        {left.length > 0 && <span className="lchip not-plotted" data-testid="not-plotted" title={`Not plotted (no cost or no rate at this date): ${left.map(p => p.name).join(', ')}`}>{left.length} not plotted</span>}</span>}>
       {plotted.length ? <div className="chart" style={{ height: 240 }}><ResponsiveContainer>
         <ScatterChart margin={{ top: 18, right: 16, bottom: 16, left: 4 }}>
           <CartesianGrid stroke="#eef0f3" />
-          {bench != null && <ReferenceArea x1={xa.domain[0]} x2={bench} y1={fixBelow} y2={ya.domain[1]} fill="#1d7a46" fillOpacity={0.06} stroke="none" ifOverflow="hidden"
+          {investCost != null && <ReferenceArea x1={xa.domain[0]} x2={investCost} y1={investRate} y2={ya.domain[1]} fill="#1d7a46" fillOpacity={0.07} stroke="none" ifOverflow="hidden"
             label={{ value: 'Invest more', position: 'insideTopLeft', fontSize: 11, fill: '#1d7a46' }} />}
-          {bench != null && <ReferenceArea x1={bench} x2={xa.domain[1]} y1={ya.domain[0]} y2={fixBelow} fill="#b3261e" fillOpacity={0.06} stroke="none" ifOverflow="hidden"
-            label={{ value: 'Fix or stop', position: 'insideBottomRight', fontSize: 11, fill: '#b3261e' }} />}
+          <ReferenceArea x1={xa.domain[0]} x2={xa.domain[1]} y1={ya.domain[0]} y2={fixBelow} fill="#b3261e" fillOpacity={0.05} stroke="none" ifOverflow="hidden"
+            label={{ value: 'Fix or stop', position: 'insideBottomRight', fontSize: 11, fill: '#b3261e' }} />
           <XAxis type="number" dataKey="x" name={xName} domain={xa.domain} ticks={xa.ticks} tickFormatter={(v: number) => fmt(v, 'inr')} fontSize={11}
             label={{ value: xName, position: 'insideBottom', offset: -8, fontSize: 11 }} />
           <YAxis type="number" dataKey="y" name={yName} domain={ya.domain} ticks={ya.ticks} tickFormatter={(v: number) => fmt(v, 'pct')} fontSize={11} width={44}
@@ -211,8 +227,8 @@ function CostScatter({ st, rec }: { st: AppState; rec: Map<string, Recommendatio
             return <div className="tip" data-testid="scatter-tip"><b>{p.name}</b><div>{xName} {fmt(p.x, 'inr')}{bench ? ` (${(p.x / bench).toFixed(1)}× the average)` : ''}</div>
               <div>{yName} {fmt(p.y, 'pct1')} · spend {fmt(p.z, 'inr')}</div><div>Decision <span className={`decision ${p.decision}`}>{decisionLabel(p.decision)}</span></div></div>;
           }} />
-          <Scatter data={plotted} isAnimationActive={false} onMouseEnter={(d: unknown) => setHover((d as { name?: string })?.name ?? null)} onMouseLeave={() => setHover(null)}>
-            {plotted.map(p => <Cell key={p.id} fill={DECISION_COLOR[p.decision]} fillOpacity={0.75} />)}
+          <Scatter data={[...plotted].sort((a, b) => b.z - a.z)} isAnimationActive={false} onMouseEnter={(d: unknown) => setHover((d as { name?: string })?.name ?? null)} onMouseLeave={() => setHover(null)}>
+            {[...plotted].sort((a, b) => b.z - a.z).map(p => <Cell key={p.id} fill={DECISION_COLOR[p.decision]} fillOpacity={0.8} stroke="#fff" strokeWidth={1.5} />)}
             <LabelList dataKey="name" content={label as never} />
           </Scatter>
         </ScatterChart></ResponsiveContainer></div>
@@ -263,16 +279,17 @@ function ShareChart({ st, by }: { st: AppState; by: 'campaign' | 'persona' }) {
   // one highlight: the row whose spend share most exceeds its outcome share
   const worst = [...data].sort((a, b) => (b.spend - b.outcome) - (a.spend - a.outcome))[0];
   const over = worst && worst.spend - worst.outcome > 0.5 ? worst : null;
-  const title = over ? `${over.name}: ${over.spend.toFixed(0)}% spend, ${over.outcome.toFixed(0)}% ${outcome}` : `Spend in line with ${outcome} for every ${by}`;
-  const ya = costAxis(data.flatMap(r => [r.identified, r.outcome, r.spend]));
+  // a neutral title: the most expensive campaign is already the scatter's title on this screen; the red bar marks the gap
+  const title = `Share of spend vs ${outcome}`;
+  const ya = shareAxis(data.flatMap(r => [r.identified, r.outcome, r.spend]));
   return (
     <div className="panel card" data-testid="share-chart">
-      <header className="card-header"><div className="ch-text"><h3>{title}<Info text={`Share of people who gave details, of ${outcome} and of spend, per ${by} (campaign-attributed people only). A ${by} whose ${outcome} share is well below its spend share is buying people who don't come; the red bar is the biggest such gap.`} /></h3></div>
-        <div className="ch-actions"><span className="legend-chips" data-testid="share-legend">
+      <header className="card-header"><div className="ch-text"><h3>{title}<Info text={`Share of people who gave details, of ${outcome} and of spend, per ${by} (campaign-attributed people only). A ${by} whose ${outcome} share is well below its spend share is buying people who don't come; the red bar is the biggest such gap${over ? ` (${over.name}: ${over.spend.toFixed(0)}% of spend, ${over.outcome.toFixed(0)}% of ${outcome})` : ''}.`} /></h3></div></header>
+        <div className="chart-legend"><span className="legend-chips" data-testid="share-legend">
           <span className="lchip"><i style={{ background: '#c9d3de' }} />Gave details</span><span className="lchip"><i style={{ background: '#1f4e79' }} />{outcome[0].toUpperCase() + outcome.slice(1)}</span>
-          <span className="lchip"><i style={{ background: '#8a96a5' }} />Spend</span>{over && <span className="lchip"><i style={{ background: '#b3261e' }} />Biggest gap</span>}</span></div></header>
+          <span className="lchip"><i style={{ background: '#8a96a5' }} />Spend</span>{over && <span className="lchip"><i style={{ background: '#b3261e' }} />Biggest gap</span>}</span></div>
       <div className="chart" style={{ height: 240 }}><ResponsiveContainer>
-        <BarChart data={data} margin={{ top: 8, left: 16, bottom: 40 }}><CartesianGrid stroke="#eef0f3" vertical={false} />
+        <BarChart data={data} margin={{ top: 8, left: 36, right: 8, bottom: 40 }}><CartesianGrid stroke="#eef0f3" vertical={false} />
           <XAxis dataKey="name" fontSize={11} interval={0} angle={-25} textAnchor="end" height={60} /><YAxis fontSize={11} unit="%" domain={ya.domain} ticks={ya.ticks} width={40} />
           <Tooltip formatter={(v: unknown) => `${Number(v).toFixed(1)}%`} />
           <Bar dataKey="identified" name="Share of people who gave details" fill="#c9d3de" isAnimationActive={false} />
@@ -294,12 +311,16 @@ function Simulator({ st }: { st: AppState }) {
   const ranked = costRatios(s).sort((a, b) => b.ratio - a.ratio);
   const defFrom = ranked[0]?.c.campaign_id ?? s.campaigns.find(c => c.spend > 0)?.campaign_id ?? '';
   const defTo = ranked.length > 1 ? ranked[ranked.length - 1].c.campaign_id : s.campaigns.find(c => c.campaign_id !== defFrom)?.campaign_id ?? '';
-  const [from, setFrom] = useState(defFrom);
-  const [to, setTo] = useState(defTo);
+  const [pickFrom, setFrom] = useState(defFrom);
+  const [pickTo, setTo] = useState(defTo);
   const [amount, setAmount] = useState('10000');
+  // a selection that is not a campaign of the active data (e.g. after a dataset change) falls back to the defaults
+  const ids = new Set(s.campaigns.map(c => c.campaign_id));
+  const from = ids.has(pickFrom) ? pickFrom : defFrom, to = ids.has(pickTo) ? pickTo : defTo;
   const result: SimResult | { error: string } | null = useMemo(() => {
     if (!from || !to) return null;
-    try { return simulateReallocation(s, from, to, Number(amount)); } catch (e) { return { error: (e as Error).message }; }
+    if (from === to) return { error: 'Pick two different campaigns.' };
+    try { return simulateReallocation(s, from, to, Number(amount)); } catch { return { error: 'This move cannot be estimated with the current data.' }; }
   }, [s, from, to, amount]);
   return (
     <div className="panel card" data-testid="simulator">
@@ -315,7 +336,7 @@ function Simulator({ st }: { st: AppState }) {
         <div className="sim-result" data-testid="sim-result">
           <div>Visitors lost<b>{result.visitorsLost == null ? 'n/a' : <Signed v={-result.visitorsLost} />}</b></div>
           <div>Visitors gained<b>{result.visitorsGained == null ? 'n/a' : <Num v={result.visitorsGained} kind="assumption" />}</b></div>
-          <div>Net<b>{result.net == null ? 'n/a' : <Signed v={result.net} />}</b></div>
+          <div>Net<b>{result.net == null || result.visitorsGained == null || result.visitorsLost == null ? 'n/a' : <Signed v={result.visitorsGained - result.visitorsLost} />}</b></div>
         </div>
         <details className="more" data-testid="sim-how"><summary>How this is estimated</summary>
           <ul className="hint" style={{ paddingLeft: 18 }}>{result.explanation.map(x => <li key={x}>{x}</li>)}</ul></details>

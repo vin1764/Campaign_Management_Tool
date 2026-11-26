@@ -27,3 +27,11 @@ export function rateAxis(values: number[]): { domain: [number, number]; ticks: n
   if (ticks[0] > lo + 1e-9) ticks.unshift(lo);
   return { domain: [lo, 1], ticks };
 }
+
+/** a share axis in % (0–100 values): 0 to the max rounded UP to the next 10 points, ticks every 10 */
+export function shareAxis(values: number[]): { domain: [number, number]; ticks: number[] } {
+  const max = Math.max(0, ...values.filter(Number.isFinite));
+  const top = Math.min(100, Math.max(10, Math.ceil(max / 10 - 1e-9) * 10));
+  const ticks: number[] = []; for (let v = 0; v <= top; v += 10) ticks.push(v);
+  return { domain: [0, top], ticks };
+}
