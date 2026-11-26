@@ -152,9 +152,14 @@ export function leaks(ds: Dataset, asOf: string, assumptions?: Partial<Assumptio
     if (s === 'cancelled') canc.push({ pid: String(r.person_id), cid: cidOf(r.person_id), detail: `cancelled ${since}` });
   }
   const w = statusEvidence('waitlisted');
+  const capChk = A.venueCapacityPerDay != null ? snapshot(ds, asOf, A).projection.capacity : null;
+  const capText = capChk
+    ? ` Venue capacity is set to ${capChk.perDay}/day (assumption); the ${capChk.basis} peak day${capChk.peakDate ? ` (${capChk.peakDate})` : ''} is ${capChk.peakDay}, so capacity ${capChk.binds ? 'binds' : 'does not bind'} on the ${capChk.basis} peak day.`
+    : ' Venue capacity is not in the source data (set it in Settings), so whether capacity actually binds must be confirmed before keeping anyone waitlisted.';
   out.push(mk('waitlist_stuck', 'Stuck on waitlist', 'Registered → Confirmed',
-    `${w.text} Venue capacity is not in the source data, so whether capacity actually binds must be confirmed before keeping anyone waitlisted.`, w.evidence,
-    'Confirm venue capacity against projected peak-day attendance; release the waitlist if it does not bind.', wl));
+    `${w.text}${capText}`, w.evidence,
+    capChk ? (capChk.binds ? 'Capacity binds on the peak day: keep the waitlist, and move waitlisted people to the less busy day if there is one.' : 'Capacity does not bind: release the waitlist now (confirm and send the entry pass).')
+      : 'Confirm venue capacity against projected peak-day attendance; release the waitlist if it does not bind.', wl));
   const iv = statusEvidence('interested');
   out.push(mk('interested_stale', `Registered but unconfirmed for ${A.staleUnconfirmedDays}+ days`, 'Registered → Confirmed',
     iv.text, iv.evidence, 'Confirmation nudge from the person who acquired them (ambassador / college coordinator).', stale));

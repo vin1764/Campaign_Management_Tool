@@ -69,6 +69,8 @@ export interface Assumptions {
   defaultIntentSignals: string[];
   /** bottleneck: a campaign counts as "best at a step" only with at least this many people entering that step */
   bottleneckMinPeople: number;
+  /** venue capacity per event day (people). null = not set: capacity is not in the source data, so nothing is capped */
+  venueCapacityPerDay: number | null;
   thresholds: Thresholds;
   /** budget simulator: outcome ∝ spend^(1/(1+e)); larger e = faster saturation */
   elasticity: Elasticity;
@@ -87,6 +89,7 @@ export const DEFAULT_ASSUMPTIONS: Assumptions = {
   signalNoiseFloorPP: 3,
   defaultIntentSignals: ['brochure_download', 'event_question_submitted'],
   bottleneckMinPeople: 50,
+  venueCapacityPerDay: null,
   thresholds: {
     scaleCostRatio: 0.8,
     stopCostRatio: 2.0,
@@ -129,6 +132,7 @@ export const ASSUMPTION_META: AssumptionMeta[] = [
   { key: 'signalMinPeople', label: 'Minimum group size for a signal verdict', unit: 'people', why: 'Below this the lift is reported but not judged.' },
   { key: 'signalNoiseFloorPP', label: 'Signal noise floor', unit: 'pp', why: 'Lifts smaller than this are treated as no predictive value.' },
   { key: 'bottleneckMinPeople', label: 'Min people entering a step for a campaign to set the "best rate"', unit: 'people', why: 'Avoids a tiny campaign setting an unrealistic benchmark for the bottleneck ranking.' },
+  { key: 'venueCapacityPerDay', label: 'Venue capacity per event day (empty = not set)', unit: 'people', why: 'Not in the source data. When set, the projection caps each event day at this many visitors and the waitlist leak says whether capacity binds on the peak day.' },
   { key: 'defaultIntentSignals', label: 'Intent signals used before show-up can be measured', unit: 'list', why: 'Hypothesis only; once check-ins exist the engine uses the signals the data shows actually predict show-up.' },
   { key: 'thresholds.scaleCostRatio', label: 'SCALE if cost per outcome ≤ × blended', unit: 'ratio', why: 'Decision rule from the strategy deck.' },
   { key: 'thresholds.stopCostRatio', label: 'STOP if cost per outcome ≥ × blended', unit: 'ratio', why: 'Decision rule from the strategy deck.' },
@@ -176,6 +180,7 @@ export function validateAssumptions(a: Assumptions): string[] {
   pos(a.staleUnconfirmedDays, 'Stale "interested" days', true); pos(a.signalMinPeople, 'Minimum group size', true);
   if (!(Number.isInteger(a.bottleneckMinPeople) && a.bottleneckMinPeople >= 1)) out.push('Bottleneck minimum people must be a whole number ≥ 1.');
   if (!(Number.isFinite(a.signalNoiseFloorPP) && a.signalNoiseFloorPP >= 0)) out.push('Signal noise floor must be 0 or more.');
+  if (a.venueCapacityPerDay != null && !(Number.isInteger(a.venueCapacityPerDay) && a.venueCapacityPerDay > 0)) out.push('Venue capacity must be empty (not set) or a positive whole number of people per day.');
   const T = a.thresholds;
   for (const k of ['minShowRate', 'goodShowRate', 'minRegRate'] as const) share(T[k], k);
   for (const k of ['scaleCostRatio', 'stopCostRatio', 'fixCostRatio', 'inefficientCostRatio'] as const) pos(T[k], k);

@@ -60,6 +60,9 @@ export const TOOLS: ToolDef[] = [
         side_buckets: T.side,
         cost_benchmark_for_decisions: { cost_per_registration_campaigns_with_spend_only_inr: money(s.blended.cpr), cost_per_verified_visitor_campaign_visitors_only_inr: money(s.blended.cpv), label: COST_LABELS.benchmark },
         cost_labels: { overall: COST_LABELS.overall, benchmark: COST_LABELS.benchmark, why_they_differ: COST_LABELS.explain },
+        venue_capacity: s.assumptions.venueCapacityPerDay == null
+          ? { per_day: null, note: 'Not set: venue capacity is not in the source data. It can be set as an assumption in Settings.' }
+          : { per_day_assumption: s.assumptions.venueCapacityPerDay, peak_day: s.projection.capacity?.peakDay ?? null, peak_date: s.projection.capacity?.peakDate ?? null, peak_basis: s.projection.capacity?.basis ?? null, binds: s.projection.capacity?.binds ?? null, projection_capped_by: s.projection.capacity?.cappedBy ?? 0 },
         projection: { basis: s.projection.basis, projected_visitors: s.projection.projectedVisitors, projected_registrations: s.projection.projectedRegistrations, projected_spend_inr: s.projection.projectedSpend, days_to_event: s.projection.daysToEvent, assumptions_used: s.projection.assumptionsUsed },
         definitions: { verified_visitor: 'distinct external person with an admitted + verified check-in on or before the date', identified_via_campaigns: 'external people attributed to a campaign (walk-ins excluded); the base of the funnel and of identified_to_registered_rate', nested_funnel: 'identified (via campaigns) ⊇ registered ⊇ confirmed ⊇ reached gate (confirmed with any check-in) ⊇ admitted (confirmed and verified)' },
       };

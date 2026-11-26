@@ -42,7 +42,7 @@ flowchart LR
 ```
 
 - **Engine** (`app/src/engine/`): cleaning, snapshot metrics, funnel, decisions, leaks, signals, simulator, bets. All pure functions of (dataset, edits, as-of date, assumptions). No numbers from the data live in code.
-- **Data**: the original attendee workbook ships as `app/public/data/source.json`. **Upload .xlsx** parses any attendee-format workbook in the browser (SheetJS CE 0.20.3 from the vendor CDN) and validates it against the Field guide. Errors block the file entirely; warnings are shown. Uploads stay in this browser's IndexedDB.
+- **Data**: the original attendee workbook ships as `app/public/data/source.json`. **Upload .xlsx** parses any attendee-format workbook in the browser (SheetJS CE 0.20.3 from the vendor CDN) and validates it against the Field guide. Errors block the file entirely; warnings are shown. Uploads stay in this browser's IndexedDB. **Download data (.xlsx)** exports the active dataset with every data edit applied, in exactly the upload format (same sheets and columns, plus Read me and Field guide), so it can be changed in Excel and uploaded again. Export → import gives the identical snapshot on both datasets (tested).
 - **Edits** are an overlay (`engine/edits.ts`): the source is never modified, and every edit is logged with who, when and before → after, with undo per edit.
 - **Saving**: one JSON document per team (`supabase/schema.sql`). It saves to Supabase when `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set, otherwise to localStorage. The status pill shows Saved / Saving / Offline (this browser only).
 - **Copilot**: the model runs on the server; **tools run in the browser** on exactly what you see. See [Copilot design](#copilot-design).
@@ -106,12 +106,14 @@ The browser check runs every screen on both datasets (see Testing).
 
 ## Testing
 
-`cd app && npm test` runs offline (no network, no keys): **250 tests**.
+`cd app && npm test` runs offline (no network, no keys): **268 tests**.
 
 | File | Tests | What |
 |---|---|---|
 | `engine/__tests__/engine.test.ts` | 14 | original regression pins (2025) |
 | `engine/__tests__/import.test.ts` | 16 | xlsx import = source.json cell for cell; every validation error/warning path |
+| `engine/__tests__/export.test.ts` | 7 | Download data (.xlsx) → re-import = identical snapshot on every replay date, with and without edits, both datasets |
+| `engine/__tests__/capacity-budget.test.ts` | 11 | venue capacity assumption (unset = unchanged; caps the pre-event projection; binds / does not bind on the peak day; copilot), budget edit → pacing, flags, copilot |
 | `engine/__tests__/generated.test.ts` | 14 | TS engine vs independent Python reference (296 values), adaptability, no 2025 leftovers |
 | `engine/__tests__/edge.test.ts` | 40 | pre-event, zero spend, single/no target, empty optional sheet, division audit, regressions for every bug fixed |
 | `engine/__tests__/funnel.test.ts` | 17 | nested funnel + side-bucket invariants on both datasets; 2025 pins incl. decisions |
@@ -125,7 +127,7 @@ The browser check runs every screen on both datasets (see Testing).
 | `copilot/__tests__/retry.test.ts` | 16 | mocked SDK: 503 → success, 429 → success, quota 429 → next model at once, primary exhausted → fallback, all fail → friendly busy, 400 not retried, 404 skips model, time budget; client busy retry + messages |
 | `copilot/__tests__/evals.test.ts` | 8 | eval set validity; every expectation resolves on both datasets; scoring |
 
-**Browser check** (`app/scripts/browser-check.mjs`, Playwright + Chromium, against the production build): **107 checks** across every screen on the original **and** the uploaded 2026 dataset, plus the full demo workflow with a test-only scripted model. All pass. Screenshots are in `docs/screenshots/`.
+**Browser check** (`app/scripts/browser-check.mjs`, Playwright + Chromium, against the production build): **114 checks** across every screen on the original **and** the uploaded 2026 dataset, plus the full demo workflow with a test-only scripted model. All pass. Screenshots are in `docs/screenshots/`.
 
 Other gates at every checkpoint: `tsc` (app, tests, api, evals), `oxlint`, `npm run build`, and a secret scan before every commit.
 

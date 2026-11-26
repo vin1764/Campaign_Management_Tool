@@ -127,6 +127,19 @@ export interface Projection {
   goalVisitors: number | null;
   goalRegistrations: number | null;
   assumptionsUsed: string[];
+  /** only when the venue-capacity assumption is set: the peak event day vs capacity */
+  capacity: CapacityCheck | null;
+}
+
+export interface CapacityCheck {
+  perDay: number;
+  /** projected (pre-event, visitors spread evenly over the event days — assumption) or actual peak-day verified visitors */
+  peakDay: number;
+  peakDate: string | null;
+  basis: 'projected' | 'actual';
+  binds: boolean;
+  /** pre-event only: visitors removed by the cap */
+  cappedBy: number;
 }
 
 const div = (a: number, b: number): number | null => (b > 0 ? a / b : null);
@@ -346,10 +359,16 @@ export function snapshot(ds: Dataset, asOf: string, assumptions: Partial<Assumpt
   if (phase === 'pre-event') {
     const projRegs = regByPerson.size + regPace * daysToEvent;
     const projVisitorsReg = projRegs * A.expectedShowRate;
+    const uncapped = Math.round(projVisitorsReg * (1 + A.walkinShare));
+    const nDays = Math.max(1, evDays.length);
+    const cap = A.venueCapacityPerDay;
+    const peak = Math.ceil(uncapped / nDays);
+    const capped = cap != null && peak > cap ? cap * nDays : uncapped;
     projection = {
       basis: 'projected', daysToEvent, regPacePerDay: regPace,
       projectedRegistrations: Math.round(projRegs),
-      projectedVisitors: Math.round(projVisitorsReg * (1 + A.walkinShare)),
+      projectedVisitors: capped,
+      capacity: cap == null ? null : { perDay: cap, peakDay: peak, peakDate: null, basis: 'projected', binds: peak > cap, cappedBy: uncapped - capped },
       projectedSpend: Math.round(spend + spendPace * daysToEvent),
       requiredRegPacePerDay: targets && daysToEvent > 0 ? Math.max(0, (targets.registration_goal - regByPerson.size) / daysToEvent) : null,
       goalVisitors: targets?.unique_external_visitors_goal ?? null, goalRegistrations: targets?.registration_goal ?? null,
@@ -357,6 +376,7 @@ export function snapshot(ds: Dataset, asOf: string, assumptions: Partial<Assumpt
         `Registration run-rate = average of last ${A.paceWindowDays} days (${regPace.toFixed(1)}/day) continued for ${daysToEvent} days to the event.`,
         `Show-up rate ${(A.expectedShowRate * 100).toFixed(0)}% (assumption, editable). No check-ins exist yet at this date, so the actual rate cannot be measured.`,
         `Walk-ins = ${(A.walkinShare * 100).toFixed(0)}% of registered visitors (assumption).`,
+        ...(cap == null ? [] : [`Venue capacity ${cap}/day (assumption) over ${nDays} event day${nDays === 1 ? '' : 's'}, visitors spread evenly (assumption): projected peak day ${peak} → ${peak > cap ? `capacity binds; projection capped from ${uncapped} to ${capped}` : 'capacity does not bind'}.`]),
       ],
     };
   } else {
@@ -365,7 +385,14 @@ export function snapshot(ds: Dataset, asOf: string, assumptions: Partial<Assumpt
       projectedVisitors: visitors, projectedSpend: spend, requiredRegPacePerDay: null,
       goalVisitors: targets?.unique_external_visitors_goal ?? null, goalRegistrations: targets?.registration_goal ?? null,
       assumptionsUsed: phase === 'event-days' ? ['Event in progress: visitor count is actual-to-date, not final.'] : ['Event finished: figures are actuals.'],
+      capacity: null,
     };
+    if (A.venueCapacityPerDay != null) {
+      const top = visitorsByDay.reduce<{ date: string; visitors: number } | null>((m, d) => (!m || d.visitors > m.visitors ? d : m), null);
+      const cap = A.venueCapacityPerDay;
+      projection.capacity = { perDay: cap, peakDay: top?.visitors ?? 0, peakDate: top?.date ?? null, basis: 'actual', binds: (top?.visitors ?? 0) >= cap, cappedBy: 0 };
+      projection.assumptionsUsed.push(`Venue capacity ${cap}/day (assumption): actual peak day ${top?.date ?? 'n/a'} had ${top?.visitors ?? 0} verified visitors → capacity ${(top?.visitors ?? 0) >= cap ? 'was reached' : 'did not bind'}.`);
+    }
   }
 
   // walk-ins (and anyone else without a campaign) are NOT part of the funnel's "identified": they only appear as a side bucket

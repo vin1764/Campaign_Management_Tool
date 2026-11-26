@@ -45,6 +45,9 @@ export function TopBar({ st, actions, onCopilot, copilotOpen }: { st: AppState; 
         </span>
         <input ref={file} type="file" accept=".xlsx" hidden onChange={e => onFile(e.target.files?.[0])} data-testid="upload-input" />
         <button className="btn" onClick={() => file.current?.click()} disabled={!!busy}>Upload .xlsx</button>
+        <button className="btn" data-testid="download-xlsx" disabled={!!busy}
+          title="The active dataset with all data edits applied, in the upload format: change it in Excel and upload it again."
+          onClick={async () => { const { downloadDataset } = await import('../engine/exportXlsx'); downloadDataset(active.pack, st.ws.edits); }}>Download data (.xlsx)</button>
         <button className="btn" data-testid="reset-original" onClick={() => { if (confirm(resetMessage(st.shared, active.kind === 'upload'))) actions.resetToOriginal(); }}>Reset to original</button>
       </div>
 

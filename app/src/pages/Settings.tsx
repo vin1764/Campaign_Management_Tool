@@ -77,6 +77,7 @@ export function Settings({ st, actions }: { st: AppState; actions: Actions }) {
           <Field k="staleUnconfirmedDays" value={a.staleUnconfirmedDays} onChange={v => set(x => { x.staleUnconfirmedDays = v; })} />
           <Field k="signalMinPeople" value={a.signalMinPeople} onChange={v => set(x => { x.signalMinPeople = v; })} />
           <Field k="signalNoiseFloorPP" value={a.signalNoiseFloorPP} step={0.5} onChange={v => set(x => { x.signalNoiseFloorPP = v; })} />
+          <Field k="venueCapacityPerDay" value={a.venueCapacityPerDay ?? NaN} step={50} onChange={v => set(x => { x.venueCapacityPerDay = Number.isFinite(v) ? v : null; })} />
         </div>
         <div style={{ marginTop: 10 }}>
           <span className="label">{meta('defaultIntentSignals')?.label} <Mark kind="assumption" /></span>

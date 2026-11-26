@@ -19,3 +19,4 @@ Baseline before tonight: step 1 checkpoint `6b479d4` — 117 tests passing, buil
 | Milestone | Status | Tests | Notes |
 |---|---|---|---|
 | M1 Supabase hardening | **done** | 250 · browser 107 / 107 | Fallback (network, 5xx, timeout, malformed row) with the "shared save unavailable" label; 3-way item merge on save; refetch on focus / 20 s; shared reset with a who-is-affected confirm; URL normalisation (earlier). Mocked tests run the real supabase-js against a fake PostgREST. Decisions 49–52. |
+| M2 Graders change the data | **done** | 268 · browser 114 / 114 | Download data (.xlsx) with edits applied (round trip identical on both datasets; browser: download → re-upload → same numbers); venue capacity assumption (unset = unchanged pins; projection cap + peak-day bind check + waitlist text + copilot); budget edit → pacing, flags, copilot (test). Decisions 53–55. |

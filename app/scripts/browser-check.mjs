@@ -6,6 +6,7 @@ import { readFileSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import os from 'node:os';
 import { fakeModel } from './fake-model.mjs';
 
 const require = createRequire(import.meta.url);
@@ -280,6 +281,20 @@ await go('settings', '[data-testid="settings-reset"]');
 await page.click('[data-testid="settings-reset"]');
 check('settings: Reset to defaults restores the decisions', (await stops()) === stopsBefore);
 
+// ---- venue capacity (assumption, empty by default): set it → projection and waitlist leak use it; clear → gone
+await go('diagnose', '[data-testid="leaks"]');
+check('capacity not set: the waitlist leak says capacity is not in the data', (await text('[data-testid="leaks"]')).includes('not in the source data'));
+await go('settings', '[data-testid="settings-save"]');
+await page.fill('[data-testid="set-venueCapacityPerDay"]', '400');
+await page.click('[data-testid="settings-save"]');
+await page.waitForSelector('[data-testid="settings-msg"]');
+await go('overview', '[data-testid="projection"]');
+check('capacity set: the projection panel states the capacity check (assumption)', (await text('[data-testid="projection"]')).includes('Venue capacity 400/day'));
+await go('diagnose', '[data-testid="leaks"]');
+check('capacity set: the waitlist leak says whether it binds on the peak day', /capacity (binds|does not bind) on the actual peak day/.test(await text('[data-testid="leaks"]')));
+await go('settings', '[data-testid="settings-reset"]');
+await page.click('[data-testid="settings-reset"]');
+
 // ---- Bets: two Sample drafts; a new running bet shows its live KPI and a suggestion
 await go('manage/bets', '[data-testid="bets"]');
 check('bets: two placeholder drafts marked Sample', (await page.locator('[data-testid="bet-card"] .badge.sample').count()) === 2);
@@ -365,8 +380,22 @@ await page.reload();
 await go('overview', '[data-testid="kpi-visitors"]');
 await openCopilot();
 check('copilot: the conversation is kept per dataset (5 turns here; the 2026 turn is in its own workspace) and survives a reload', (await page.locator('[data-testid="turn"]').count()) === 5);
-await go('manage/edits', '[data-testid="reset-edits"]');
-await page.click('[data-testid="reset-edits"]');
+// ---- grader loop: Download data (.xlsx) with the edits applied → upload the file → same numbers, no edits needed
+await go('overview', '[data-testid="kpi-visitors"]');
+const editedVisitors = await kpi('kpi-visitors');
+const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-testid="download-xlsx"]')]);
+const dlPath = path.join(os.tmpdir(), 'growth-center-export-check.xlsx');
+await dl.saveAs(dlPath);
+check('download: file name says how many edits are in it', /-with-\d+-edits?\.xlsx$/.test(dl.suggestedFilename()), dl.suggestedFilename());
+await page.setInputFiles('[data-testid="upload-input"]', dlPath);
+await page.waitForSelector('[data-testid="upload-dialog"]', { timeout: 30000 });
+check('download → re-upload passes validation', (await text('[data-testid="upload-dialog"]')).includes('passed validation'));
+await page.click('[data-testid="upload-accept"]');
+await page.waitForFunction(() => document.querySelector('[data-testid="dataset-badge"]')?.textContent?.includes('Uploaded'));
+check('re-uploaded export shows the edited numbers with no edits in its workspace', (await kpi('kpi-visitors')) === editedVisitors && !(await badge()).includes('edit'), `${await kpi('kpi-visitors')} vs ${editedVisitors}`);
+await page.getByRole('button', { name: 'Reset to original' }).click();
+await page.waitForFunction(() => document.querySelector('[data-testid="dataset-badge"]')?.textContent?.includes('Original dataset'));
+check('Reset to original after the round trip: original numbers, no edits', (await kpi('kpi-visitors')) === 2050 && !(await badge()).includes('edit'));
 
 
 // the two 503s injected for the busy-model scenario are logged by the browser itself; nothing else is allowed
