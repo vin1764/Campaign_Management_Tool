@@ -49,7 +49,8 @@ export function PlanBets({ st, actions }: { st: AppState; actions: Actions }) {
             <div key={bet.id} className="lrow" role="button" tabIndex={0} onClick={() => setOpenId(bet.id)} onKeyDown={e => { if (e.key === 'Enter') setOpenId(bet.id); }} data-testid="plan-bet" data-flag={w}>
               {w !== 'no-rule' && <span className={`dot ${DOT[w]}`} title={FLAG_WORD[w]} />}
               <div className="lmain"><div className="lt"><span>{bet.name}</span></div>
-                <div className="ls">{indicators.map(i => i.ind.label).join(' · ')}</div></div>
+                <div className="ls" title={indicators.map(i => `${i.ind.label} (${i.ind.source === 'live' ? 'live' : 'entered by owner'})`).join(' · ')}>{(() => { const l = indicators.filter(i => i.ind.source === 'live').length, m = indicators.length - l;
+                  return `${bet.budget_inr != null ? `${fmt(bet.budget_inr, 'inr')} · ` : ''}${l} live indicator${l === 1 ? '' : 's'}${m ? `, ${m} entered by owner` : ''}`; })()}</div></div>
               <div className="lr">
                 {bet.call && <span className="hint" style={{ minWidth: 92, textAlign: 'right' }}>{bet.call}</span>}
                 {w !== 'no-rule' && <span className="hint" style={{ minWidth: 84, textAlign: 'right' }}>{FLAG_WORD[w]}</span>}

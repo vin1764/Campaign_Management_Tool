@@ -169,12 +169,18 @@ async function checkScreens(label, exp) {
   check(`[${label}] overview plan: "2026 plan" card labelled "Plan (Part 1)" with the estimate marker; the actual row is computed; plan tiers or one pending line`,
     (await page.locator('[data-testid="plan-cards"] .section-head [data-testid="plan-badge"] .mk-assumption').count()) === 1 && (await page.locator('[data-testid="tier-actual"]').count()) === 1 && (await page.locator('[data-testid="plan-tiers"] tbody tr').count()) >= 2
     && (await text('[data-testid="tier-actual"]')).includes(exp.visitors.toLocaleString('en-IN')), await text('[data-testid="plan-tiers"]'));
-  check(`[${label}] overview plan: tiers not in the plan file are named in ONE line that says why (never guessed)`, /Base, Expected, Stretch, Ceiling visitors and spend: waiting for the Part 1 hand-off/.test(await text('[data-testid="tiers-pending"]')), await text('[data-testid="plan-tiers"]'));
+  check(`[${label}] overview plan: tiers not in the plan file are named in ONE line that says why (never guessed)`, /^Base, Expected, Stretch, Ceiling: pending$/.test((await text('[data-testid="tiers-pending"]')).trim()) && /Part 1 hand-off/.test((await page.locator('[data-testid="tiers-pending"] td').getAttribute('title')) ?? ''), await text('[data-testid="plan-tiers"]'));
   check(`[${label}] overview plan: pace chart with base, stretch and confirmed lines; the status states the plan rule`, (await page.locator('[data-testid="pace-chart"] .recharts-line').count()) === 3
-    && /^(Behind base|Ahead of stretch|On pace)/.test((await text('[data-testid="pace-status"]')).trim()), await text('[data-testid="pace-status"]'));
+    && /^(Behind base|Ahead of stretch|On pace|Ended (behind base|ahead of stretch))/.test((await text('[data-testid="pace-status"]')).trim()), await text('[data-testid="pace-status"]'));
   check(`[${label}] overview plan: three guardrails (busiest day, spend vs plan, ₹ per visitor)`, (await page.locator('[data-testid="guardrails"] .guard').count()) === 3);
-  if (label === '2025') check('[2025] overview plan: replaying 2025 → behind the base pace; the action is the plan rule (spend the reserve)', (await text('[data-testid="pace-status"]')).includes('Behind base') && /reserve/.test(await text('[data-testid="pace-action"]'))
-    && (await text('[data-testid="guard-busiest-day"]')).includes('1,430') && (await text('[data-testid="verdict"] p')).includes('Plan: behind on confirmed people.'), await text('[data-testid="pace-status"]'));
+  if (label === '2025') {
+    check('[2025] overview plan: after the fest the replay says it ended behind base (no advice that can no longer be acted on)', (await text('[data-testid="pace-status"]')).includes('Ended behind base') && (await page.locator('[data-testid="pace-action"]').count()) === 0
+      && (await text('[data-testid="guard-busiest-day"]')).includes('1,430') && (await text('[data-testid="verdict"] p')).includes('Plan: behind on confirmed people.'), await text('[data-testid="pace-status"]'));
+    await page.fill('[data-testid="asof"]', '2025-03-01'); await page.waitForTimeout(600);
+    check('[2025] overview plan: six weeks out the replay is behind base and the footer gives the plan rule (spend the reserve) with Create task', (await text('[data-testid="pace-status"]')).includes('Behind base') && /reserve/.test(await text('[data-testid="pace-action"]'))
+      && (await page.locator('[data-testid="pace-task"]').count()) === 1 && (await text('[data-testid="verdict"] p')).includes('Plan: behind on confirmed people by now'), `${await text('[data-testid="pace-status"]')} | ${await text('[data-testid="verdict"] p')} | tasks ${await page.locator('[data-testid="pace-task"]').count()}`);
+    await page.fill('[data-testid="asof"]', '2025-04-20'); await page.waitForTimeout(600);
+  }
   check(`[${label}] overview: action rows ≤ 60 characters`, acts.every(a => a.length <= 60), acts.join(' | '));
   check(`[${label}] overview: identified counts only people identified by the deadline`, (await kpi('target-identified')) === exp.identified, String(await kpi('target-identified')));
   if (exp.identifiedAfter) check(`[${label}] overview: identified card shows the deadline split with walk-ins`, (await text('[data-testid="split-identified"]')).replace(/[DA]/g, '').includes(`+${exp.identifiedAfter.toLocaleString('en-IN')} walk-ins at the gate`), await text('[data-testid="split-identified"]'));

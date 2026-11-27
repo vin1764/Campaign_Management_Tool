@@ -50,8 +50,8 @@ export function Channels({ st, actions }: { st: AppState; actions: Actions }) {
     { key: 'spend', label: 'Spend', get: c => c.spend },
     { key: 'outcome', label: outName, get: c => (post ? c.visitors : c.registered), title: post ? 'visitors this campaign brought' : 'registrations this campaign brought' },
     { key: 'cost', label: post ? 'Cost / visitor' : 'Cost / registration', get: c => costOf(c) },
-    { key: 'show', label: 'Show-up of confirmed', get: c => c.showRate, title: TIP.turnUp },
-    { key: 'attend', label: 'Attend of identified', get: c => c.attendRate, title: TIP.attend },
+    { key: 'show', label: 'Show-up', get: c => c.showRate, title: TIP.turnUp },
+    { key: 'attend', label: 'Attend', get: c => c.attendRate, title: TIP.attend },
     { key: 'decision', label: 'Decision', get: (_c, r) => ['STOP', 'FIX', 'KEEP', 'SCALE'].indexOf(r?.decision ?? 'KEEP') },
   ];
   const rows = useMemo(() => {
@@ -282,7 +282,7 @@ function PersonaTable({ st }: { st: AppState }) {
     <div className="panel card" data-testid="persona-table">
       <header className="card-header"><div className="ch-text"><h3>Personas: data and the 2026 plan<Info text={`Visitors, attend, show-up, cost and spend are measured in the active data. Plan spend, base visitors and the call are team inputs from the Part 1 plan (src/config/plan-2026.json). Campaigns map to personas by channel id (${s.assumptions.personaSource}; editable in Settings).${configuredButAbsent.length ? ` Mapped but not in this dataset: ${configuredButAbsent.join(', ')}.` : ''} ${TIP.turnUp} ${TIP.attend}`} /></h3></div></header>
       <table className="grid">
-        <thead><tr><th>Persona</th><th className="r">Visitors</th><th className="r">Attend of identified<Info text={TIP.attend} /></th><th className="r">Show-up of confirmed<Info text={TIP.turnUp} /></th><th className="r">₹ / visitor</th><th className="r">Spend → plan</th><th className="r">Base visitors</th><th>Call <PlanBadge /></th></tr></thead>
+        <thead><tr><th>Persona</th><th className="r">Visitors</th><th className="r">Attend<Info text={TIP.attend} /></th><th className="r">Show-up<Info text={TIP.turnUp} /></th><th className="r">₹ / visitor</th><th className="r">Spend → plan</th><th className="r">Base visitors</th><th>Call <PlanBadge /></th></tr></thead>
         <tbody>
           {rows.map(r => (
             <tr key={r.persona} data-testid={`persona-${r.persona}`}>

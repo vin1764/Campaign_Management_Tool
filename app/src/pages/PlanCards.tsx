@@ -50,7 +50,10 @@ export function PaceCard({ st, actions, className = '' }: { st: AppState; action
   return (
     <Card className={className} testid="pace-card" title="2026 plan: forecast vs pace" ask={{ section: 'overview-plan', entities: [], asOf: s.asOf }}
       info={`Forecast (solid) = confirmed people at each week × each channel's show-up + walk-ins, with ${ref?.edition || 'the last finished edition'}'s rates — an estimate. Pace lines = that edition's confirmation curve (share of finally-confirmed people who had registered by each week out) × the plan's confirmed targets (base ${legend(plan.targets.confirmed.base)}, stretch ${legend(plan.targets.confirmed.stretch)} confirmed), shown in visitors with the same show-up and walk-in rates; hover a week for the confirmed numbers. ${s.phase === 'post-event' ? 'This data is a finished edition replayed against the 2026 plan. ' : ''}${v.available ? `At ${s.asOf}: ${fmt(v.actual)} confirmed vs base pace ${fmt(v.baseNow)} and stretch pace ${fmt(v.stretchNow)}.` : ''} ${missingNote(st)}`}
-      footer={v.flag ? <div className="pace-rule" data-testid="pace-status" title={v.flag.text}><span className={`dot ${v.status === 'behind base' ? 'high' : 'medium'}`} /><span><b>{v.status === 'behind base' ? 'Behind base.' : 'Ahead of stretch.'}</b> Plan rule: <span data-testid="pace-action">{v.flag.action}</span></span><span className="spacer" /><button className="btn" data-testid="pace-task" onClick={paceTask}>Create task</button></div>
+      footer={v.flag ? <div className="pace-rule" data-testid="pace-status" title={v.flag.text}><span className={`dot ${v.status === 'behind base' ? 'high' : 'medium'}`} />
+          {s.phase === 'post-event'
+            ? <span><b>{v.status === 'behind base' ? 'Ended behind base' : 'Ended ahead of stretch'}</b>: {fmt(v.actual)} confirmed vs {fmt(v.status === 'behind base' ? v.baseNow : v.stretchNow)} on the plan's pace.</span>
+            : <><span><b>{v.status === 'behind base' ? 'Behind base' : 'Ahead of stretch'}</b> on confirmed people. Plan rule: <span data-testid="pace-action">{v.flag.action}</span></span><span className="spacer" /><button className="btn" data-testid="pace-task" onClick={paceTask}>Create task</button></>}</div>
         : <div className="pace-rule" data-testid="pace-status"><span className="dot ok" /><span>{v.available ? <><b>On pace</b>: between base and stretch.</> : v.reason}</span></div>}>
       {done && <div className="msg ok" data-testid="pace-task-created" onClick={() => setDone(null)}>{done}</div>}
       {v.available && (
@@ -98,7 +101,7 @@ export function PlanSection({ st }: { st: AppState }) {
                 <td className="r">{t.source === 'computed' || t.vs2025 == null ? <span className="hint">—</span> : <>{t.vs2025 >= 0 ? '+' : ''}<Num v={t.vs2025} /></>}</td>
                 <td className="r">{t.costPerVisitor == null ? <span className="hint">n/a</span> : <Num v={t.costPerVisitor} f="inr" kind={t.source === 'plan' ? 'assumption' : 'data'} />}</td>
               </tr>))}
-              {pendingTiers.length > 0 && <tr data-testid="tiers-pending"><td colSpan={4} className="hint wrap" title={why}>{pendingTiers.map(t => t.name).join(', ')} visitors and spend: waiting for the Part 1 hand-off. The confirmed targets behind the pace lines are in the plan.</td></tr>}
+              {pendingTiers.length > 0 && <tr data-testid="tiers-pending"><td colSpan={4} className="hint" title={`Visitors and spend of these tiers are in the Part 1 hand-off, not yet in the plan file. The confirmed targets that draw the pace lines are already in. ${why}`}>{pendingTiers.map(t => t.name).join(', ')}: pending</td></tr>}
             </tbody>
           </table>
         </Card>

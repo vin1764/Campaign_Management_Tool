@@ -628,7 +628,7 @@ button.decision.apply-pill:hover { filter: brightness(.95); text-decoration: und
 td.wrap { white-space: normal; }
 .guard .dot { transform: translateY(1px); }
 /* half-width cards: numeric columns hug their content (content + 24px); the label column takes the rest */
-.span6 table.grid th.r, .span6 table.grid td.r { width: 1%; white-space: nowrap; padding-left: 24px; }
+.span6 table.grid th.r, .span6 table.grid td.r { white-space: nowrap; padding-left: 24px; }
 /* Manage: one list per tab — content width (rows read title → meta without a screen-wide gap) */
 .manage-body { max-width: 1080px; }
 .manage-body > .card + .card { margin-top: var(--s4, 16px); }

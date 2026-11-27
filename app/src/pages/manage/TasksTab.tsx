@@ -230,7 +230,7 @@ function SummaryStrip({ st, owner, onOwner }: { st: AppState; owner: string; onO
   const byOwner = [...open.reduce((m, t) => m.set(t.owner, (m.get(t.owner) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1]);
   return (
     <div className="summary-strip" data-testid="task-summary">
-      <span title="Tasks with a live KPI (baseline stored when the task was created)">KPIs tracked <b>{prog.length}</b></span>
+      <span title="Tasks that name a KPI: its value when the task was created (baseline) and now, from the data. Open a task to see its KPI.">Task KPIs tracked <b>{prog.length}</b></span>
       <span title="Tasks whose KPI has reached its target">met <b data-testid="kpi-met-count">{prog.filter(p => p.met).length}</b></span>
       <span title="KPI better than its baseline">improving <b>{prog.filter(p => (p.gain ?? 0) > 0).length}</b></span>
       <span className="spacer" />
