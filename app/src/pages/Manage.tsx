@@ -27,11 +27,13 @@ export function Manage({ st, actions }: { st: AppState; actions: Actions }) {
         {([['tasks', 'Tasks'], ['campaigns', 'Campaigns'], ['bets', 'Bets'], ['decisions', 'Decision log'], ['edits', 'Data edits']] as [Tab, string][])
           .map(([id, label]) => <button key={id} role="tab" className={tab === id ? 'active' : ''} onClick={() => go(id)} data-testid={`tab-${id}`}>{label}</button>)}
       </div>
+      <div className="manage-body">
       {tab === 'campaigns' && <CampaignsTab st={st} actions={actions} />}
       {tab === 'tasks' && <TasksTab st={st} actions={actions} />}
       {tab === 'bets' && <BetsTab st={st} actions={actions} />}
       {tab === 'decisions' && <DecisionsTab st={st} actions={actions} />}
       {tab === 'edits' && <EditsTab st={st} actions={actions} />}
+      </div>
     </>
   );
 }

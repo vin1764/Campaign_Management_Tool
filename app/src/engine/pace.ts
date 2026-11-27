@@ -199,3 +199,26 @@ export function weeklyConfirmed(ds: Dataset, asOf: string, weeks: number[]): { w
   });
 }
 
+
+/** Factor that turns confirmed people into expected verified visitors with the reference edition's rates:
+ * all-channel show-up × (1 + walk-in ratio). Used to draw the pace lines in visitors next to the forecast. */
+export function visitorFactor(ref: ReferenceRates | null): number | null {
+  return ref?.showUpAll == null ? null : ref.showUpAll * (1 + (ref.walkInRatio ?? 0));
+}
+
+/** Weekly forecast of verified visitors up to the as-of date: confirmed people at each week × each channel's show-up
+ * (reference edition; its all-channel rate for a channel it did not have; the expected show-up assumption without any
+ * reference) + walk-ins (reference walk-in ratio, else the walk-in assumption). Same formula as forecastAt before the
+ * fest, so the line and the forecast number agree. */
+export function weeklyForecast(ds: Dataset, asOf: string, weeks: number[], ref: ReferenceRates | null, A: Assumptions): { weeksOut: number; date: string; visitors: number | null }[] {
+  const evStart = eventDays(ds.event)[0] ?? istDate(ds.event.event_starts_at);
+  const show = (ch: string) => ref?.showUpByChannel[ch] ?? ref?.showUpAll ?? A.expectedShowRate;
+  const walk = ref?.walkInRatio ?? A.walkinShare;
+  return weeks.map(w => {
+    const date = addDays(evStart, -7 * w);
+    if (date > asOf) return { weeksOut: w, date, visitors: null };
+    const conf = confirmedByChannel(ds, date);
+    const exp = Object.entries(conf).filter(([ch]) => ch !== 'unattributed').reduce((a, [ch, n]) => a + n * show(ch), 0);
+    return { weeksOut: w, date, visitors: Math.round(exp * (1 + walk)) };
+  });
+}

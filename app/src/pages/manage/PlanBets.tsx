@@ -39,7 +39,7 @@ export function PlanBets({ st, actions }: { st: AppState; actions: Actions }) {
   }));
   return (
     <div className="panel card" data-testid="plan-bets">
-      <header className="card-header"><div className="ch-text"><h3><span data-testid="bets-funding" title={`Funded ${fmt(F.funded_inr, 'inr')} · ${fmt(F.owner_weeks_funded, 'dec1')} of ~${fmt(F.owner_weeks_available)} owner-weeks · ${fmt(F.owner_weeks_reserve, 'dec1')} in reserve (plan values)`}>2026 bets: {fmt(F.funded_inr, 'inr')} funded, {fmt(F.owner_weeks_funded, 'dec1')} of ~{fmt(F.owner_weeks_available)} owner-weeks</span> <PlanBadge /><Info text={`The five bets of the Part 1 plan. Calls, owners, budgets and the scale / change / stop rules are team inputs (src/config/plan-2026.json). Live indicators are computed from the data at ${st.s.asOf}; manual ones are entered weekly by the owner. Green = scale, amber = change, red = stop.`} /></h3></div>
+      <header className="card-header"><div className="ch-text"><h3><span data-testid="bets-funding" title={`Funded ${fmt(F.funded_inr, 'inr')} · ${fmt(F.owner_weeks_funded, 'dec1')} of ~${fmt(F.owner_weeks_available)} owner-weeks · ${fmt(F.owner_weeks_reserve, 'dec1')} in reserve (plan values)`}>2026 bets: {fmt(F.funded_inr, 'inr')} funded, {fmt(F.owner_weeks_funded, 'dec1')} of ~{fmt(F.owner_weeks_available)} owner-weeks{views.some(v => v.indicators.every(i => i.flag === 'no-rule')) ? '; rules pending' : ''}</span> <PlanBadge /><Info text={`The five bets of the Part 1 plan. Calls, owners, budgets and the scale / change / stop rules are team inputs (src/config/plan-2026.json). Live indicators are computed from the data at ${st.s.asOf}; manual ones are entered weekly by the owner. Green = scale, amber = change, red = stop.`} /></h3></div>
         <div className="ch-actions"><AskButton about={{ section: 'manage-bets', entities: [], asOf: st.asOf }} /></div></header>
       {msg && <div className="msg ok" data-testid="bet-task-created" onClick={() => setMsg(null)}>{msg}</div>}
       <div className="lrows">
@@ -48,12 +48,12 @@ export function PlanBets({ st, actions }: { st: AppState; actions: Actions }) {
           return (
             <div key={bet.id} className="lrow" role="button" tabIndex={0} onClick={() => setOpenId(bet.id)} onKeyDown={e => { if (e.key === 'Enter') setOpenId(bet.id); }} data-testid="plan-bet" data-flag={w}>
               <span className={`dot ${DOT[w]}`} title={FLAG_WORD[w]} />
-              <div className="lmain"><div className="lt"><span>{bet.name}</span>{bet.name_pending && <span className="hint" title="Name pending: Part 1 hand-off"> · name pending</span>}</div>
+              <div className="lmain"><div className="lt"><span>{bet.name}</span></div>
                 <div className="ls">{indicators.map(i => i.ind.label).join(' · ')}</div></div>
               <div className="lr">
-                <span className="hint" style={{ minWidth: 92, textAlign: 'right' }}>{bet.call ?? 'call pending'}</span>
-                <span className="hint" style={{ minWidth: 84, textAlign: 'right' }}>{FLAG_WORD[w]}</span>
-                <span className="avatar" title={bet.owner ?? 'Owner pending'}>{bet.owner ? initials(bet.owner) : '?'}</span>
+                {bet.call && <span className="hint" style={{ minWidth: 92, textAlign: 'right' }}>{bet.call}</span>}
+                {w !== 'no-rule' && <span className="hint" style={{ minWidth: 84, textAlign: 'right' }}>{FLAG_WORD[w]}</span>}
+                {bet.owner && <span className="avatar" title={bet.owner}>{initials(bet.owner)}</span>}
                 <span onClick={e => e.stopPropagation()}><RowMenu testid="plan-bet-menu" items={[{ label: 'Open', onClick: () => setOpenId(bet.id) },
                   { label: 'Ask Copilot', onClick: () => askCopilot({ about: { section: 'manage-bets', entities: [{ kind: 'bet', id: bet.id, label: bet.name }], asOf: st.asOf } }), testid: 'plan-bet-ask' }]} /></span>
               </div>

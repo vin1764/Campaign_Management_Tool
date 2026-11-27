@@ -20,7 +20,7 @@ import { TaskForm } from './manage/TaskForm';
 import { FunnelTable } from '../ui/FunnelTable';
 import { decisionLabel, FUNNEL_SUB, TIP } from '../ui/glossary';
 import { weekActions } from '../ui/actions';
-import { PlanCards } from './PlanCards';
+import { PaceCard, PlanSection } from './PlanCards';
 import { planVerdict, usePlanView } from '../ui/planView';
 
 const axisNum = (v: number) => (Math.abs(v) >= 1e5 ? `${(v / 1e5).toFixed(1)}L` : Math.abs(v) >= 1e3 ? `${(v / 1e3).toFixed(0)}k` : String(v));
@@ -104,13 +104,13 @@ export function Overview({ st, actions }: { st: AppState; actions: Actions }) {
           status={<span data-testid="cost-overall-tip">Across paid campaigns<Info text={`${COST_LABELS.explain} Overall (${COST_LABELS.overall}): ${fmt(cost, 'inr')}.`} /></span>} />
       </div>
 
-      <Card testid="funnel" title="Where we lose people" ask={{ section: 'overview-funnel', entities: [], asOf: s.asOf }} info={`${FUNNEL_SUB} ${TIP.couldGain}`}
-        actions={<a className="btn" href="#/diagnose" data-testid="to-diagnose">Open Diagnose</a>}>
+      <div className="grid12">
+      <Card className="span6" testid="funnel" title="Where we lose people" ask={{ section: 'overview-funnel', entities: [], asOf: s.asOf }} info={`${FUNNEL_SUB} ${TIP.couldGain}`}
+        actions={<a className="link-quiet" href="#/diagnose" data-testid="to-diagnose">Diagnose →</a>}>
         <FunnelTable steps={steps} strip={strip} />
       </Card>
-
-      <div className="grid2e">
-        <Card testid="money-card" ask={{ section: 'overview-money', entities: [], asOf: s.asOf }} title={pre ? 'Cost per registration, top paid campaigns' : 'Cost per visitor, top paid campaigns'} info={`Top ${topSpend.length} campaigns by spend. ${pre ? 'Cost per registration' : 'Cost per visitor'} compared with the ${pre ? 'average cost per registration' : 'average cost per visitor'} across paid campaigns. ${TIP.benchmark}`}
+      <PaceCard className="span6" st={st} actions={actions} />
+        <Card className="span6" testid="money-card" ask={{ section: 'overview-money', entities: [], asOf: s.asOf }} title={pre ? 'Cost per registration, top paid campaigns' : 'Cost per visitor, top paid campaigns'} info={`Top ${topSpend.length} campaigns by spend. ${pre ? 'Cost per registration' : 'Cost per visitor'} compared with the ${pre ? 'average cost per registration' : 'average cost per visitor'} across paid campaigns. ${TIP.benchmark}`}
           footer={<a className="btn" href="#/channels" data-testid="to-channels">Open Channels</a>}>
           <table className="grid money">
             <thead><tr><th>Campaign</th><th className="r">{pre ? 'Cost / reg.' : 'Cost / visitor'}</th><th className="r">vs average</th><th className="r actions">Decision</th></tr></thead>
@@ -126,7 +126,7 @@ export function Overview({ st, actions }: { st: AppState; actions: Actions }) {
             })}</tbody>
           </table>
         </Card>
-        <Card testid="actions-card" ask={{ section: 'overview-actions', entities: [], asOf: s.asOf }} title={actionsTitle(s.phase, actionsList.length)} info="Computed from the diagnosis: the step with the biggest win, where we lose the most other people, and the campaign that costs the most per visitor. Create a task from any row."
+        <Card className="span6" testid="actions-card" ask={{ section: 'overview-actions', entities: [], asOf: s.asOf }} title={actionsTitle(s.phase, actionsList.length)} info="Computed from the diagnosis: the step with the biggest win, where we lose the most other people, and the campaign that costs the most per visitor. Create a task from any row."
           footer={actionsList.length > 0 && <button className="btn primary" data-testid="actions-bulk" onClick={() => setBulk(actionsList.map(a => a.draft))}>Create tasks ({actionsList.length})</button>}>
           <ActionList testid="week-actions">{actionsList.map((a, i) => (
             <ActionRow key={a.key} testid="week-action" lead={<span className="rank">{i + 1}</span>} title={a.text} sub={a.detail}
@@ -135,7 +135,7 @@ export function Overview({ st, actions }: { st: AppState; actions: Actions }) {
         </Card>
       </div>
 
-      <PlanCards st={st} actions={actions} />
+      <PlanSection st={st} />
 
       <details className="more panel more-line" data-testid="overview-details">
         <summary data-testid="details-overview-more">More detail: targets, projection, visitors, trends, history</summary>

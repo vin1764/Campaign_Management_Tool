@@ -431,8 +431,12 @@ textarea { padding: 8px; font-size: 13px; }
 .steploss { width: 100%; border-collapse: collapse; }
 .steploss td { padding: 10px 8px; border-top: 1px solid var(--line); font-size: 14px; vertical-align: middle; }
 .steploss tr:first-child td { border-top: 0; }
-.steploss .sl-name { width: 30%; white-space: nowrap; }
-.steploss .sl-bar { width: 50%; }
+.steploss { width: 100%; table-layout: auto; }
+.steploss .sl-name { width: 1%; white-space: nowrap; padding-right: 16px; }
+.steploss .sl-bar { width: auto; }
+.steploss .sl-bar .box { flex: 1; min-width: 40px; }
+.steploss .sl-pct { white-space: nowrap; flex: none; }
+.steploss .sl-gain { width: 1%; padding-left: 16px; }
 .steploss .sl-bar .track { display: flex; align-items: center; gap: 8px; }
 .steploss .sl-bar .fill { height: 10px; border-radius: 5px; background: #c4cad3; min-width: 2px; }
 .steploss tr.hot .sl-bar .fill { background: var(--bad, #c0392b); }
@@ -450,17 +454,12 @@ textarea { padding: 8px; font-size: 13px; }
 .funnel-table tr.hot td { color: var(--bad); font-weight: 600; }
 .funnel-table tr.hot .bar i { background: var(--bad); }
 .phase-text { font-size: 13px; color: var(--muted); padding-left: 4px; white-space: nowrap; }
-.steploss .sl-bar .box { flex: none; width: 240px; }
 .more-line > summary { font-size: 14px; }
 .pill.upload { display: inline-flex; align-items: center; }
 .grid2e > .card { align-self: start; }
 .legend-chips { display: inline-flex; gap: 12px; align-items: center; font-size: 12px; color: var(--muted); }
 .legend-chips .lchip { display: inline-flex; align-items: center; gap: 6px; }
 .legend-chips .lchip i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; opacity: .8; }
-.steploss .sl-name { width: 28%; }
-.steploss .sl-bar { width: auto; }
-.steploss .sl-bar .box { width: 200px; }
-.steploss .sl-gain { width: 180px; }
 details.more-line, details.signals-line { background: transparent; border: 0; box-shadow: none; padding: 4px 0; }
 .recharts-reference-area, .recharts-reference-line, .recharts-label-list { pointer-events: none; }
 
@@ -595,11 +594,6 @@ button.decision.apply-pill:hover { filter: brightness(.95); text-decoration: und
 .badge.plan { margin-left: 8px; font-weight: 500; color: var(--assume); border-color: #e9d6ae; background: #fbf5ea; vertical-align: 2px; }
 .badge.plan .mk { margin-left: 4px; }
 .dot.ok { background: var(--good, #2f855a); }
-.guardrails { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
-.guard { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font-size: 13px; }
-.guard .dot { flex: none; transform: translateY(1px); }
-.guard .gk { color: var(--muted); }
-.guard .gv { margin-left: auto; white-space: nowrap; }
 .plan-line { margin: 0 0 6px; font-size: 13px; }
 .conflict { color: var(--warn); font-size: 12px; white-space: nowrap; }
 .plan-table th.bar-col, .plan-table td.bar-col { width: 22%; min-width: 140px; }
@@ -620,3 +614,21 @@ button.decision.apply-pill:hover { filter: brightness(.95); text-decoration: und
 .pace-rule .dot { flex: none; }
 .guard .bad { color: var(--bad); }
 .plan-json { width: 100%; min-height: 420px; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; }
+.pct-muted { color: var(--muted); } tr.hot .pct-muted { color: inherit; opacity: .75; }
+
+/* ---- 0d content-width cards: 12-column grid at ≥ 1280px; half-width cards pair, wide tables / time series span 12 */
+.grid12 { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--s4, 16px); align-items: start; margin-bottom: var(--s4, 16px); }
+.grid12 > * { min-width: 0; margin: 0; }
+.span6 { grid-column: span 6; }
+.span12 { grid-column: span 12; }
+@media (max-width: 1279px) { .grid12 { grid-template-columns: minmax(0, 1fr); } .span6, .span12 { grid-column: auto; } }
+@media (max-width: 1279px) { .grid2e { grid-template-columns: 1fr; } }
+.link-quiet { color: var(--accent); text-decoration: none; font-size: 13px; white-space: nowrap; }
+.link-quiet:hover { text-decoration: underline; }
+td.wrap { white-space: normal; }
+.guard .dot { transform: translateY(1px); }
+/* half-width cards: numeric columns hug their content (content + 24px); the label column takes the rest */
+.span6 table.grid th.r, .span6 table.grid td.r { width: 1%; white-space: nowrap; padding-left: 24px; }
+/* Manage: one list per tab — content width (rows read title → meta without a screen-wide gap) */
+.manage-body { max-width: 1080px; }
+.manage-body > .card + .card { margin-top: var(--s4, 16px); }

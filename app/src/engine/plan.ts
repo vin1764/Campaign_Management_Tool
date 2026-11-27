@@ -153,11 +153,11 @@ export function guardrails(p: PlanConfig, s: Snapshot, ref: ReferenceRates | nul
   const spendGap = planToDate ? s.totals.spend / planToDate - 1 : null;
   const cpv = post ? s.totals.cpv : f.visitors > 0 && s.totals.spend > 0 ? s.totals.spend / f.visitors : null;
   return [
-    { id: 'busiest-day', label: 'Busiest day', value: busiest, limit: g.busiest_day_cap, ok: busiest == null || g.busiest_day_cap == null ? null : busiest <= g.busiest_day_cap, estimate: !post,
+    { id: 'busiest-day', label: 'Busiest day vs venue cap', value: busiest, limit: g.busiest_day_cap, ok: busiest == null || g.busiest_day_cap == null ? null : busiest <= g.busiest_day_cap, estimate: !post,
       detail: post ? 'Actual verified visitors on the busiest fest day.' : ref?.busiestDayShare != null ? `Forecast visitors × ${Math.round(ref.busiestDayShare * 100)}% (busiest-day share in ${ref.edition}).` : 'Needs a finished edition to estimate the busiest-day share.' },
     { id: 'spend', label: 'Spend vs plan', value: spendGap, limit: g.spend_tolerance, ok: spendGap == null || g.spend_tolerance == null ? null : Math.abs(spendGap) <= g.spend_tolerance, estimate: !post,
       detail: planTotal == null ? 'Plan spend per channel is pending (Part 1 hand-off).' : `Spent ${Math.round(s.totals.spend).toLocaleString('en-IN')} vs ${Math.round(planToDate ?? 0).toLocaleString('en-IN')} planned to date${post ? '' : ` (plan × ${ref?.edition ?? 'reference'} spend curve)`}.` },
-    { id: 'cost', label: '₹ per visitor', value: cpv, limit: g.cost_per_visitor_max_inr, ok: cpv == null || g.cost_per_visitor_max_inr == null ? null : cpv <= g.cost_per_visitor_max_inr, estimate: !post,
+    { id: 'cost', label: 'Cost per visitor (all)', value: cpv, limit: g.cost_per_visitor_max_inr, ok: cpv == null || g.cost_per_visitor_max_inr == null ? null : cpv <= g.cost_per_visitor_max_inr, estimate: !post,
       detail: post ? 'Net spend ÷ verified visitors.' : 'Spend so far ÷ forecast visitors (confirmed × show-up + walk-ins).' },
   ];
 }

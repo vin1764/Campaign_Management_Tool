@@ -50,8 +50,8 @@ export function Channels({ st, actions }: { st: AppState; actions: Actions }) {
     { key: 'spend', label: 'Spend', get: c => c.spend },
     { key: 'outcome', label: outName, get: c => (post ? c.visitors : c.registered), title: post ? 'visitors this campaign brought' : 'registrations this campaign brought' },
     { key: 'cost', label: post ? 'Cost / visitor' : 'Cost / registration', get: c => costOf(c) },
-    { key: 'show', label: 'Show-up', get: c => c.showRate, title: TIP.turnUp },
-    { key: 'attend', label: 'Attend', get: c => c.attendRate, title: TIP.attend },
+    { key: 'show', label: 'Show-up of confirmed', get: c => c.showRate, title: TIP.turnUp },
+    { key: 'attend', label: 'Attend of identified', get: c => c.attendRate, title: TIP.attend },
     { key: 'decision', label: 'Decision', get: (_c, r) => ['STOP', 'FIX', 'KEEP', 'SCALE'].indexOf(r?.decision ?? 'KEEP') },
   ];
   const rows = useMemo(() => {
@@ -79,7 +79,10 @@ export function Channels({ st, actions }: { st: AppState; actions: Actions }) {
       </div>
       <Verdict text={channelsVerdict(s, d.recommendations)} />
 
-      <CostScatter st={st} rec={rec} />
+      <div className="grid12">
+        <CostScatter className="span6" st={st} rec={rec} />
+        <ShareChart className="span6" st={st} by={view === 'personas' ? 'persona' : 'campaign'} />
+      </div>
 
       {view === 'campaigns' && (
         <div className="panel card" data-testid="channels-table">
@@ -132,9 +135,8 @@ export function Channels({ st, actions }: { st: AppState; actions: Actions }) {
 
       {view === 'personas' && <PersonaTable st={st} />}
 
-      <div className="grid2e">
-        <ShareChart st={st} by={view === 'personas' ? 'persona' : 'campaign'} />
-        <Simulator key={st.active.key} st={st} />
+      <div className="grid12">
+        <Simulator className="span6" key={st.active.key} st={st} />
       </div>
     </>
   );
@@ -144,7 +146,7 @@ const DECISION_COLOR: Record<string, string> = { STOP: '#b3261e', FIX: '#c98a00'
 
 /** Lead chart: cost per outcome (x) vs show-up / registration rate (y); bubble = spend; colour = decision. Fitted axes,
  *  two light zones split by the average-cost line and the Fix rule from Settings, every bubble labelled. */
-function CostScatter({ st, rec }: { st: AppState; rec: Map<string, Recommendation> }) {
+function CostScatter({ st, rec, className = '' }: { st: AppState; rec: Map<string, Recommendation>; className?: string }) {
   const { s } = st;
   const post = s.phase !== 'pre-event';
   const bench = post ? s.blended.cpv : s.blended.cpr;
@@ -231,8 +233,8 @@ function CostScatter({ st, rec }: { st: AppState; rec: Map<string, Recommendatio
     + `Dashed line = the average ${xName.toLowerCase()} across paid campaigns. Red zone: ${yName.toLowerCase()} below the Fix rule (${fmt(fixBelow, 'pct')}) — every campaign there is Fix or Stop. Green zone: cost at most ${T0.scaleCostRatio}× the average and ${yName.toLowerCase()} at least ${fmt(investRate, 'pct')} — the Invest more rule (other checks can still make it Fix). Rules are in Settings.`
     + (left.length ? ` Not plotted (no cost or no rate at this date): ${left.map(p => p.name).join(', ')}.` : '');
   return (
-    <Card testid="cost-scatter" title={title} info={info} ask={{ section: 'channels-chart', entities: [], asOf: s.asOf }}
-      actions={<span className="legend-chips" data-testid="scatter-legend">{present.map(k => <span key={k} className="lchip"><i style={{ background: DECISION_COLOR[k] }} />{decisionLabel(k)}</span>)}
+    <Card className={className} testid="cost-scatter" title={title} info={info} ask={{ section: 'channels-chart', entities: [], asOf: s.asOf }}
+      footer={<span className="legend-chips" data-testid="scatter-legend">{present.map(k => <span key={k} className="lchip"><i style={{ background: DECISION_COLOR[k] }} />{decisionLabel(k)}</span>)}
         {left.length > 0 && <span className="lchip not-plotted" data-testid="not-plotted" title={`Not plotted (no cost or no rate at this date): ${left.map(p => p.name).join(', ')}`}>{left.length} not plotted</span>}</span>}>
       {plotted.length ? <div className="chart" style={{ height: 240 }}><ResponsiveContainer>
         <ScatterChart margin={{ top: 18, right: 16, bottom: 16, left: 4 }}>
@@ -280,7 +282,7 @@ function PersonaTable({ st }: { st: AppState }) {
     <div className="panel card" data-testid="persona-table">
       <header className="card-header"><div className="ch-text"><h3>Personas: data and the 2026 plan<Info text={`Visitors, attend, show-up, cost and spend are measured in the active data. Plan spend, base visitors and the call are team inputs from the Part 1 plan (src/config/plan-2026.json). Campaigns map to personas by channel id (${s.assumptions.personaSource}; editable in Settings).${configuredButAbsent.length ? ` Mapped but not in this dataset: ${configuredButAbsent.join(', ')}.` : ''} ${TIP.turnUp} ${TIP.attend}`} /></h3></div></header>
       <table className="grid">
-        <thead><tr><th>Persona</th><th className="r">Visitors</th><th className="r">Attend<Info text={TIP.attend} /></th><th className="r">Show-up<Info text={TIP.turnUp} /></th><th className="r">₹ / visitor</th><th className="r">Spend → plan</th><th className="r">Base visitors</th><th>Call <PlanBadge /></th></tr></thead>
+        <thead><tr><th>Persona</th><th className="r">Visitors</th><th className="r">Attend of identified<Info text={TIP.attend} /></th><th className="r">Show-up of confirmed<Info text={TIP.turnUp} /></th><th className="r">₹ / visitor</th><th className="r">Spend → plan</th><th className="r">Base visitors</th><th>Call <PlanBadge /></th></tr></thead>
         <tbody>
           {rows.map(r => (
             <tr key={r.persona} data-testid={`persona-${r.persona}`}>
@@ -299,7 +301,7 @@ function PersonaTable({ st }: { st: AppState }) {
   );
 }
 
-function ShareChart({ st, by }: { st: AppState; by: 'campaign' | 'persona' }) {
+function ShareChart({ st, by, className = '' }: { st: AppState; by: 'campaign' | 'persona'; className?: string }) {
   const { outcome: outcomeRaw, rows } = useMemo(() => outcomeShares(st.s, by), [st.s, by]);
   const outcome = outcomeRaw === 'verified visitors' ? 'visitors' : outcomeRaw;
   const data = rows.map(r => ({ name: r.name, identified: (r.identifiedShare ?? 0) * 100, outcome: (r.outcomeShare ?? 0) * 100, spend: (r.spendShare ?? 0) * 100 }));
@@ -310,7 +312,7 @@ function ShareChart({ st, by }: { st: AppState; by: 'campaign' | 'persona' }) {
   const title = `Share of spend vs ${outcome}`;
   const ya = shareAxis(data.flatMap(r => [r.identified, r.outcome, r.spend]));
   return (
-    <div className="panel card" data-testid="share-chart">
+    <div className={`panel card ${className}`} data-testid="share-chart">
       <header className="card-header"><div className="ch-text"><h3>{title}<Info text={`Share of people who gave details, of ${outcome} and of spend, per ${by} (campaign-attributed people only). A ${by} whose ${outcome} share is well below its spend share is buying people who don't come; the red bar is the biggest such gap${over ? ` (${over.name}: ${over.spend.toFixed(0)}% of spend, ${over.outcome.toFixed(0)}% of ${outcome})` : ''}.`} /></h3></div>
         <div className="ch-actions"><AskButton about={{ section: 'channels-share', entities: [], asOf: st.s.asOf }} /></div></header>
         <div className="chart-legend"><span className="legend-chips" data-testid="share-legend">
@@ -333,7 +335,7 @@ function ShareChart({ st, by }: { st: AppState; by: 'campaign' | 'persona' }) {
 /** an estimate with a real minus sign (U+2212), never "- 63" */
 const Signed = ({ v }: { v: number }) => (v < 0 ? <>−<Num v={-v} kind="assumption" /></> : <Num v={v} kind="assumption" />);
 
-function Simulator({ st }: { st: AppState }) {
+function Simulator({ st, className = '' }: { st: AppState; className?: string }) {
   const { s } = st;
   // default move: from the most expensive paid campaign (vs the average) to the cheapest other one
   const ranked = costRatios(s).sort((a, b) => b.ratio - a.ratio);
@@ -351,7 +353,7 @@ function Simulator({ st }: { st: AppState }) {
     try { return simulateReallocation(s, from, to, Number(amount)); } catch { return { error: 'This move cannot be estimated with the current data.' }; }
   }, [s, from, to, amount]);
   return (
-    <div className="panel card" data-testid="simulator">
+    <div className={`panel card ${className}`} data-testid="simulator">
       <header className="card-header"><div className="ch-text"><h3>Budget-shift simulator<Info text="A planning estimate: every output rests on editable assumptions (diminishing returns per channel). Confirm with a 1–2 week holdout test before moving the full amount." /></h3></div>
         <div className="ch-actions"><AskButton about={{ section: 'channels-simulator', entities: [], asOf: s.asOf }} /></div></header>
       <div className="form-grid">

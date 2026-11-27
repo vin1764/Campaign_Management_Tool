@@ -222,3 +222,16 @@ describe('copilot get_plan: "Why are we below base?" names the step and the chan
     expect(b.result.bets[1].indicators[1]).toMatchObject({ source: 'entered by owner', flag: 'Rule pending' });
   });
 });
+
+describe('forecast vs pace in visitors (the Overview chart)', async () => {
+  const { visitorFactor, weeklyForecast } = await import('../pace');
+  it('pace in visitors = confirmed pace × last edition show-up × (1 + walk-in ratio); the weekly forecast agrees with forecastAt before the fest', () => {
+    const ref = referenceRates(ds)!;
+    const k = visitorFactor(ref)!;
+    expect(k).toBeCloseTo((1985 / 2500) * (1 + 125 / 1925), 10);
+    const pre = snapshot(ds, '2025-03-01');
+    const wf = weeklyForecast(ds, pre.asOf, [8, 6, 4], ref, pre.assumptions);
+    expect(wf.map(x => x.visitors == null)).toEqual([false, false, true]); // weeks after the as-of date are not drawn
+    expect(wf[1].visitors).toBe(forecastAt(ds, pre, ref).visitors); // 6 weeks out = 2025-03-01 = as-of
+  });
+});

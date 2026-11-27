@@ -4,14 +4,14 @@
 import { useMemo, useState } from 'react';
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { pendingFields, tierRows } from '../engine/plan';
+import { visitorFactor, weeklyForecast } from '../engine/pace';
 import { usePlanView, WEEKS } from '../ui/planView';
-import type { AppState } from '../state/useApp';
+import type { Actions, AppState } from '../state/useApp';
 import { costAxis } from '../ui/chartAxes';
 import { fmt } from '../ui/format';
 import { Card, Info } from '../ui/layout';
 import { addDays } from '../engine/data';
 import { addTask } from '../engine/workspace';
-import type { Actions } from '../state/useApp';
 import { Mark, Num } from '../ui/Num';
 
 export const PLAN_BADGE = 'Plan (Part 1)';
@@ -21,19 +21,23 @@ export function PlanBadge({ note }: { note?: string }) {
   return <span className="badge plan" data-testid="plan-badge" title={`Team input from the Part 1 plan (src/config/plan-2026.json, editable). ${note ?? ''}`}>{PLAN_BADGE}<Mark kind="assumption" note="plan value, not measured" /></span>;
 }
 
-const pending = (why: string) => <span className="hint" data-testid="plan-pending" title={why}>pending</span>;
+const missingNote = (st: AppState) => {
+  const missing = pendingFields(st.plan);
+  return missing.length ? `${st.plan.pending_note} Missing now: ${missing.slice(0, 6).join('; ')}${missing.length > 6 ? `; and ${missing.length - 6} more` : ''}.` : '';
+};
 
-export function PlanCards({ st, actions }: { st: AppState; actions: Actions }) {
-  const { plan, ref, s } = st;
-  const { v, g } = usePlanView(st);
-  const tiers = useMemo(() => tierRows(plan, ref), [plan, ref]);
-  const missing = useMemo(() => pendingFields(plan), [plan]);
-  const why = `${plan.pending_note} Missing now: ${missing.slice(0, 6).join('; ')}${missing.length > 6 ? `; and ${missing.length - 6} more` : ''}.`;
-  const data = v.weeks.filter(w => WEEKS.includes(w.weeksOut)).map(w => ({ label: w.weeksOut === 0 ? 'Fest' : `${w.weeksOut}w`, base: w.base, stretch: w.stretch, actual: w.actual }));
-  const axis = costAxis(data.flatMap(d => [d.base ?? 0, d.stretch ?? 0, d.actual ?? 0]));
-  const f = v.forecast;
-  const tiersPending = tiers.filter(t => t.source === 'plan' && t.pending).length;
-  const replay = st.s.phase === 'post-event';
+/** "2026 plan: forecast vs pace" — weekly forecast of verified visitors against the base and stretch pace (half width) */
+export function PaceCard({ st, actions, className = '' }: { st: AppState; actions: Actions; className?: string }) {
+  const { plan, ref, s, ds } = st;
+  const { v } = usePlanView(st);
+  const k = visitorFactor(ref);
+  const wf = useMemo(() => weeklyForecast(ds, s.asOf, WEEKS, ref, s.assumptions), [ds, s.asOf, ref, s.assumptions]);
+  const data = v.weeks.filter(w => WEEKS.includes(w.weeksOut)).map(w => ({
+    label: w.weeksOut === 0 ? 'Fest' : `${w.weeksOut}w`,
+    base: w.base != null && k != null ? Math.round(w.base * k) : null, stretch: w.stretch != null && k != null ? Math.round(w.stretch * k) : null,
+    baseConfirmed: w.base, stretchConfirmed: w.stretch, forecast: wf.find(x => x.weeksOut === w.weeksOut)?.visitors ?? null,
+  }));
+  const axis = costAxis(data.flatMap(d => [d.base ?? 0, d.stretch ?? 0, d.forecast ?? 0]));
   const [done, setDone] = useState<string | null>(null);
   const paceTask = () => {
     if (!v.flag) return;
@@ -44,52 +48,72 @@ export function PlanCards({ st, actions }: { st: AppState; actions: Actions }) {
   };
   const legend = (n: number | null) => (n == null ? 'pending' : fmt(n));
   return (
-    <section data-testid="plan-cards">
-      <div className="section-head"><h3>2026 plan <PlanBadge /><Info text={`Team inputs from the Part 1 plan (src/config/plan-2026.json): targets, tiers, guardrail limits and rules. Measured from the data: the actual row, confirmed people, the forecast and every guardrail value. Changing the plan moves only these cards, never a recommendation.${missing.length ? ` ${why}` : ''}`} /></h3></div>
+    <Card className={className} testid="pace-card" title="2026 plan: forecast vs pace" ask={{ section: 'overview-plan', entities: [], asOf: s.asOf }}
+      info={`Forecast (solid) = confirmed people at each week × each channel's show-up + walk-ins, with ${ref?.edition || 'the last finished edition'}'s rates — an estimate. Pace lines = that edition's confirmation curve (share of finally-confirmed people who had registered by each week out) × the plan's confirmed targets (base ${legend(plan.targets.confirmed.base)}, stretch ${legend(plan.targets.confirmed.stretch)} confirmed), shown in visitors with the same show-up and walk-in rates; hover a week for the confirmed numbers. ${s.phase === 'post-event' ? 'This data is a finished edition replayed against the 2026 plan. ' : ''}${v.available ? `At ${s.asOf}: ${fmt(v.actual)} confirmed vs base pace ${fmt(v.baseNow)} and stretch pace ${fmt(v.stretchNow)}.` : ''} ${missingNote(st)}`}
+      footer={v.flag ? <div className="pace-rule" data-testid="pace-status" title={v.flag.text}><span className={`dot ${v.status === 'behind base' ? 'high' : 'medium'}`} /><span><b>{v.status === 'behind base' ? 'Behind base.' : 'Ahead of stretch.'}</b> Plan rule: <span data-testid="pace-action">{v.flag.action}</span></span><span className="spacer" /><button className="btn" data-testid="pace-task" onClick={paceTask}>Create task</button></div>
+        : <div className="pace-rule" data-testid="pace-status"><span className="dot ok" /><span>{v.available ? <><b>On pace</b>: between base and stretch.</> : v.reason}</span></div>}>
       {done && <div className="msg ok" data-testid="pace-task-created" onClick={() => setDone(null)}>{done}</div>}
-      <div className="grid2e">
-      <Card testid="plan-card" title={tiersPending ? `Tiers (${tiersPending} pending) and guardrails` : 'Tiers and guardrails'} ask={{ section: 'overview-plan', entities: [], asOf: s.asOf }}
-        info={`"Actual (this data)" is computed from ${ref?.edition || 'the data'}; the four tiers are plan values. vs actual = tier visitors − actual visitors. Guardrails compare the data with the plan's limits: busiest fest day vs the venue cap, spend vs the plan to date, cost per visitor (net spend ÷ all verified visitors) vs the plan's maximum.${tiersPending ? ` Pending = the value is in the Part 1 hand-off, not yet in the plan file. ${why}` : ''}`}>
-        <table className="grid" data-testid="plan-tiers">
-          <thead><tr><th>Tier</th><th className="r">Visitors</th><th className="r">vs actual</th><th className="r">₹ / visitor</th></tr></thead>
-          <tbody>{tiers.map(t => (
-            <tr key={t.id} data-testid={`tier-${t.id}`}>
-              <td>{t.source === 'computed' ? 'Actual (this data)' : t.name}</td>
-              <td className="r">{t.visitors == null ? pending(why) : <Num v={t.visitors} kind={t.source === 'plan' ? 'assumption' : 'data'} note={t.source === 'plan' ? 'plan value' : undefined} />}</td>
-              <td className="r">{t.source === 'computed' ? <span className="hint">—</span> : t.vs2025 == null ? pending(why) : <>{t.vs2025 >= 0 ? '+' : ''}<Num v={t.vs2025} /></>}</td>
-              <td className="r">{t.costPerVisitor == null ? (t.source === 'computed' ? <span className="hint">n/a</span> : pending(why)) : <Num v={t.costPerVisitor} f="inr" kind={t.source === 'plan' ? 'assumption' : 'data'} />}</td>
-            </tr>))}</tbody>
-        </table>
-        <div className="guardrails" data-testid="guardrails">
-          {g.map(x => (
-            <div key={x.id} className="guard" data-testid={`guard-${x.id}`} title={`${x.detail}${x.value != null ? ` Value: ${x.id === 'spend' ? `${Math.round(x.value * 100)}%` : fmt(x.value, x.id === 'cost' ? 'inr' : 'int')}.` : ''}`}>
-              <span className={`dot ${x.ok === false ? 'high' : x.ok ? 'ok' : 'info'}`} />
-              <span className="gk">{x.label}</span>
-              <span className="gv">{x.limit == null ? <span className="hint">limit pending</span>
-                : x.value == null ? <span className="hint">{x.id === 'spend' ? 'plan spend pending' : 'n/a'}</span>
-                : x.id === 'busiest-day' ? <><Num v={x.value} kind={x.estimate ? 'assumption' : 'data'} /><span className="hint"> of {fmt(x.limit)}</span></>
-                : x.id === 'spend' ? <><Num v={x.value} f="pct" kind={x.estimate ? 'assumption' : 'data'} /><span className="hint"> (±{Math.round(x.limit * 100)}%)</span></>
-                : <span className={x.ok ? '' : 'bad'}>{x.ok ? 'within' : 'over'} {fmt(x.limit, 'inr')}</span>}</span>
-            </div>))}
-        </div>
-      </Card>
-      <Card testid="pace-card" title={replay ? 'This data replayed against the 2026 pace' : 'Confirmed people vs the 2026 pace'} ask={{ section: 'overview-plan', entities: [], asOf: s.asOf }}
-        info={`Pace lines = the confirmation curve of ${v.edition || 'a finished edition'} (share of finally-confirmed people who had registered by each week out) × the plan's confirmed targets. The solid line is confirmed people in the active data${replay ? ' — a finished edition replayed against the 2026 plan' : ''}. ${v.available ? `At ${s.asOf}: ${fmt(v.actual)} confirmed; base pace ${fmt(v.baseNow)}, stretch pace ${fmt(v.stretchNow)}.` : ''} ${f.phase === 'pre-event' ? `Forecast: ${fmt(f.visitors)} visitors = confirmed so far × each channel's show-up + walk-ins (${f.basis}; estimate).` : ''}`}
-        footer={v.flag ? <div className="pace-rule" data-testid="pace-status" title={v.flag.text}><span className={`dot ${v.status === 'behind base' ? 'high' : 'medium'}`} /><span><b>{v.status === 'behind base' ? 'Behind base' : 'Ahead of stretch'}.</b> Plan rule: <span data-testid="pace-action">{v.flag.action}</span></span><span className="spacer" /><button className="btn" data-testid="pace-task" onClick={paceTask}>Create task</button></div>
-          : <div className="pace-rule" data-testid="pace-status"><span className="dot ok" /><span>{v.available ? <><b>On pace</b>: between base and stretch.</> : v.reason}</span></div>}>
-        {v.available && (
-          <div className="chart" style={{ height: 210 }} data-testid="pace-chart"><ResponsiveContainer>
-            <LineChart data={data} margin={{ top: 6, right: 12, bottom: 0, left: 4 }}>
-              <CartesianGrid stroke="#eef0f3" vertical={false} />
-              <XAxis dataKey="label" fontSize={11} />
-              <YAxis fontSize={11} width={48} domain={axis.domain} ticks={axis.ticks} tickFormatter={(x: number) => (x >= 1000 ? `${(x / 1000).toFixed(x % 1000 ? 1 : 0)}k` : String(x))} />
-              <Tooltip formatter={(x: unknown) => fmt(Number(x))} />
-              <Legend iconType="plainline" wrapperStyle={{ fontSize: 12 }} />
-              <Line dataKey="stretch" name={`Stretch pace (${legend(plan.targets.confirmed.stretch)} confirmed)`} stroke="#8a94a3" strokeDasharray="2 3" dot={false} isAnimationActive={false} />
-              <Line dataKey="base" name={`Base pace (${legend(plan.targets.confirmed.base)} confirmed)`} stroke="#8a94a3" strokeDasharray="6 4" dot={false} isAnimationActive={false} />
-              <Line dataKey="actual" name="Confirmed (data)" stroke="#1f4e79" strokeWidth={2} dot={{ r: 2 }} connectNulls={false} isAnimationActive={false} />
-            </LineChart></ResponsiveContainer></div>)}
-      </Card>
+      {v.available && (
+        <div className="chart" style={{ height: 200 }} data-testid="pace-chart"><ResponsiveContainer>
+          <LineChart data={data} margin={{ top: 6, right: 12, bottom: 0, left: 4 }}>
+            <CartesianGrid stroke="#eef0f3" vertical={false} />
+            <XAxis dataKey="label" fontSize={11} />
+            <YAxis fontSize={11} width={44} domain={axis.domain} ticks={axis.ticks} tickFormatter={(x: number) => (x >= 1000 ? `${(x / 1000).toFixed(x % 1000 ? 1 : 0)}k` : String(x))} />
+            <Tooltip content={({ active, payload, label }) => {
+              if (!active || !payload?.length) return null;
+              const d = payload[0].payload as (typeof data)[number];
+              return <div className="tip" data-testid="pace-tip"><b>{label === 'Fest' ? 'Fest start' : `${String(label).replace('w', '')} weeks out`}</b>
+                <div>Forecast: {d.forecast == null ? '—' : `${fmt(d.forecast)} visitors (est.)`}</div>
+                <div>Base pace: {fmt(d.base)} visitors · {fmt(d.baseConfirmed)} confirmed</div>
+                <div>Stretch pace: {fmt(d.stretch)} visitors · {fmt(d.stretchConfirmed)} confirmed</div></div>;
+            }} />
+            <Legend iconType="plainline" wrapperStyle={{ fontSize: 12 }} />
+            <Line dataKey="stretch" name="Stretch pace" stroke="#8a94a3" strokeDasharray="2 3" dot={false} isAnimationActive={false} />
+            <Line dataKey="base" name="Base pace" stroke="#8a94a3" strokeDasharray="6 4" dot={false} isAnimationActive={false} />
+            <Line dataKey="forecast" name="Forecast (visitors)" stroke="#1f4e79" strokeWidth={2} dot={{ r: 2 }} connectNulls={false} isAnimationActive={false} />
+          </LineChart></ResponsiveContainer></div>)}
+    </Card>
+  );
+}
+
+/** "2026 plan" section: the tiers (half) and the guardrails (half) */
+export function PlanSection({ st }: { st: AppState }) {
+  const { plan, ref, s } = st;
+  const { g } = usePlanView(st);
+  const tiers = useMemo(() => tierRows(plan, ref), [plan, ref]);
+  const why = missingNote(st);
+  const pendingTiers = tiers.filter(t => t.source === 'plan' && t.pending);
+  return (
+    <section data-testid="plan-cards">
+      <div className="section-head"><h3>2026 plan <PlanBadge /><Info text={`Team inputs from the Part 1 plan (src/config/plan-2026.json): targets, tiers, guardrail limits and rules. Measured from the data: the actual row, the forecast and every guardrail value. Changing the plan moves only these cards and the pace, never a recommendation.${why ? ` ${why}` : ''}`} /></h3></div>
+      <div className="grid12">
+        <Card className="span6" testid="plan-card" title="Tiers" ask={{ section: 'overview-plan', entities: [], asOf: s.asOf }}
+          info={`"Actual (this data)" is computed from ${ref?.edition || 'the data'}; Base, Expected, Stretch and Ceiling are plan values. vs actual = tier visitors − actual visitors. ₹ / visitor, all = net spend ÷ all verified visitors (the Overview tile averages paid campaigns only).`}>
+          <table className="grid" data-testid="plan-tiers">
+            <thead><tr><th>Tier</th><th className="r">Visitors</th><th className="r">vs actual</th><th className="r">₹ / visitor, all</th></tr></thead>
+            <tbody>{tiers.filter(t => !(t.source === 'plan' && t.pending)).map(t => (
+              <tr key={t.id} data-testid={`tier-${t.id}`}>
+                <td>{t.source === 'computed' ? 'Actual (this data)' : t.name}</td>
+                <td className="r">{t.visitors == null ? <span className="hint">n/a</span> : <Num v={t.visitors} kind={t.source === 'plan' ? 'assumption' : 'data'} note={t.source === 'plan' ? 'plan value' : undefined} />}</td>
+                <td className="r">{t.source === 'computed' || t.vs2025 == null ? <span className="hint">—</span> : <>{t.vs2025 >= 0 ? '+' : ''}<Num v={t.vs2025} /></>}</td>
+                <td className="r">{t.costPerVisitor == null ? <span className="hint">n/a</span> : <Num v={t.costPerVisitor} f="inr" kind={t.source === 'plan' ? 'assumption' : 'data'} />}</td>
+              </tr>))}
+              {pendingTiers.length > 0 && <tr data-testid="tiers-pending"><td colSpan={4} className="hint wrap" title={why}>{pendingTiers.map(t => t.name).join(', ')}: waiting for the Part 1 hand-off (not in the plan file yet)</td></tr>}
+            </tbody>
+          </table>
+        </Card>
+        <Card className="span6" testid="guardrails-card" title="Plan guardrails" info="Each guardrail compares the data with a limit from the plan: the busiest fest day against the venue cap, spend against the plan to date, cost per visitor (net spend ÷ all verified visitors) against the plan's maximum. Before the fest the values are estimates from the forecast.">
+          <table className="grid" data-testid="guardrails">
+            <thead><tr><th>Guardrail</th><th className="r">Now</th><th className="r">Plan limit</th></tr></thead>
+            <tbody>{g.map(x => (
+              <tr key={x.id} className="guard" data-testid={`guard-${x.id}`} title={x.detail}>
+                <td><span className={`dot ${x.ok === false ? 'high' : x.ok ? 'ok' : 'info'}`} /> {x.label}</td>
+                <td className="r">{x.value == null ? <span className="hint">{x.limit == null ? 'limit pending' : x.id === 'spend' ? 'plan spend pending' : 'n/a'}</span>
+                  : x.id === 'spend' ? <Num v={x.value} f="pct" kind={x.estimate ? 'assumption' : 'data'} /> : <Num v={x.value} f={x.id === 'cost' ? 'inr' : 'int'} kind={x.estimate ? 'assumption' : 'data'} />}</td>
+                <td className="r hint">{x.limit == null ? '' : x.id === 'spend' ? `±${Math.round(x.limit * 100)}%` : `max ${fmt(x.limit, x.id === 'cost' ? 'inr' : 'int')}`}</td>
+              </tr>))}</tbody>
+          </table>
+        </Card>
       </div>
     </section>
   );

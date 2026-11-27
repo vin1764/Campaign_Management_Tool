@@ -150,16 +150,31 @@ async function checkScreens(label, exp) {
   check(`[${label}] overview: no "Targets in force" line and no You picker in the top bar`, !(await text('.page-head')).includes('Targets in force') && (await page.locator('.topbar select').count()) === 0);
   if (label === '2025') check('[2025] overview: the first action is a plain action merged across the flagged campaigns; no cost action (the money card shows the decision)', acts[0] === 'Send show-up reminders to confirmed people'
     && (await page.locator('[data-testid="week-action"] .ar-sub').first().innerText()) === 'Most in Paid Social (240) and Creator Partners (115)' && !acts.some(a => /^Stop or cut|^Cut the cost/.test(a)), acts.join(' | '));
+  // ---- 0d content-width cards: half-width pairs at ≥ 1280px, stacked below
+  {
+    const box = async sel => page.locator(sel).boundingBox();
+    const f = await box('[data-testid="funnel"]'), pc = await box('[data-testid="pace-card"]'), mc = await box('[data-testid="money-card"]'), ac = await box('[data-testid="actions-card"]');
+    const main = await box('main .tiles');
+    const half = b => Math.abs(b.width - (main.width - 16) / 2) <= 4;
+    check(`[${label}] layout 0d: "Where we lose people" is half width beside "2026 plan: forecast vs pace"; money and actions are a half-width pair`,
+      half(f) && half(pc) && Math.abs(f.y - pc.y) < 2 && pc.x > f.x && half(mc) && half(ac) && Math.abs(mc.y - ac.y) < 2, `${Math.round(f.width)} / ${Math.round(pc.width)} of ${Math.round(main.width)}`);
+    check(`[${label}] layout 0d: the funnel has 3 columns (Step | Lost · % | Could gain) and a quiet "Diagnose →" link`, (await page.locator('[data-testid="funnel"] thead th').count()) === 3 && (await text('[data-testid="to-diagnose"]')).trim() === 'Diagnose →'
+      && /\d · \d+\.\d%/.test(await text('[data-testid="funnel"] tbody tr')));
+    await page.setViewportSize({ width: 1200, height: 900 }); await page.waitForTimeout(300);
+    const f2 = await box('[data-testid="funnel"]'), p2 = await box('[data-testid="pace-card"]');
+    check(`[${label}] layout 0d: below 1280px the cards stack`, p2.y > f2.y + f2.height - 2 && Math.abs(p2.x - f2.x) < 2);
+    await page.setViewportSize({ width: 1440, height: 900 }); await page.waitForTimeout(200);
+  }
   // ---- the 2026 plan layer (Part 1): plan values labelled, last edition computed, pace and guardrails
-  check(`[${label}] overview plan: "2026 plan" card labelled "Plan (Part 1)" with the estimate marker; 5 tier rows; the actual row is computed`,
-    (await page.locator('[data-testid="plan-cards"] .section-head [data-testid="plan-badge"] .mk-assumption').count()) === 1 && (await page.locator('[data-testid="plan-tiers"] tbody tr').count()) === 5
+  check(`[${label}] overview plan: "2026 plan" card labelled "Plan (Part 1)" with the estimate marker; the actual row is computed; plan tiers or one pending line`,
+    (await page.locator('[data-testid="plan-cards"] .section-head [data-testid="plan-badge"] .mk-assumption').count()) === 1 && (await page.locator('[data-testid="tier-actual"]').count()) === 1 && (await page.locator('[data-testid="plan-tiers"] tbody tr').count()) >= 2
     && (await text('[data-testid="tier-actual"]')).includes(exp.visitors.toLocaleString('en-IN')), await text('[data-testid="plan-tiers"]'));
-  check(`[${label}] overview plan: values not in the plan file say "pending" (never guessed)`, (await page.locator('[data-testid="plan-tiers"] [data-testid="plan-pending"]').count()) > 0);
+  check(`[${label}] overview plan: tiers not in the plan file are named in ONE line that says why (never guessed)`, /Base, Expected, Stretch, Ceiling: waiting for the Part 1 hand-off/.test(await text('[data-testid="tiers-pending"]')), await text('[data-testid="plan-tiers"]'));
   check(`[${label}] overview plan: pace chart with base, stretch and confirmed lines; the status states the plan rule`, (await page.locator('[data-testid="pace-chart"] .recharts-line').count()) === 3
     && /^(Behind base|Ahead of stretch|On pace)/.test((await text('[data-testid="pace-status"]')).trim()), await text('[data-testid="pace-status"]'));
   check(`[${label}] overview plan: three guardrails (busiest day, spend vs plan, ₹ per visitor)`, (await page.locator('[data-testid="guardrails"] .guard').count()) === 3);
   if (label === '2025') check('[2025] overview plan: replaying 2025 → behind the base pace; the action is the plan rule (spend the reserve)', (await text('[data-testid="pace-status"]')).includes('Behind base') && /reserve/.test(await text('[data-testid="pace-action"]'))
-    && (await text('[data-testid="guard-busiest-day"]')).includes('1,430') && (await text('[data-testid="verdict"] p')).includes('Plan: behind base pace'), await text('[data-testid="pace-status"]'));
+    && (await text('[data-testid="guard-busiest-day"]')).includes('1,430') && (await text('[data-testid="verdict"] p')).includes('Plan: fewer confirmed than the base plan needs by now'), await text('[data-testid="pace-status"]'));
   check(`[${label}] overview: action rows ≤ 60 characters`, acts.every(a => a.length <= 60), acts.join(' | '));
   check(`[${label}] overview: identified counts only people identified by the deadline`, (await kpi('target-identified')) === exp.identified, String(await kpi('target-identified')));
   if (exp.identifiedAfter) check(`[${label}] overview: identified card shows the deadline split with walk-ins`, (await text('[data-testid="split-identified"]')).replace(/[DA]/g, '').includes(`+${exp.identifiedAfter.toLocaleString('en-IN')} walk-ins at the gate`), await text('[data-testid="split-identified"]'));

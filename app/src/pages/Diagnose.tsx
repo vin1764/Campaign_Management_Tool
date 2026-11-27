@@ -64,12 +64,13 @@ export function Diagnose({ st, actions }: { st: AppState; actions: Actions }) {
         </div>
       )}
 
-      <Card testid="bottleneck" title="Where we lose people" ask={{ section: 'diagnose-steps', entities: [], asOf }}
+      <div className="grid12">
+      <Card className="span6" testid="bottleneck" title="Where we lose people" ask={{ section: 'diagnose-steps', entities: [], asOf }}
         info={`Bar = % of people lost at each step. Could gain = extra visitors if the step converted as well as our best channel (at least ${s.assumptions.bottleneckMinPeople} people). ${BOTTLENECK_NOTE} Hover a row for its best channel.`}>
         <StepLoss steps={steps} strip={strip} />
       </Card>
 
-      <Card testid="problems" title="Problems to act on" ask={{ section: 'diagnose-problems', entities: [], asOf }}
+      <Card className="span6" testid="problems" title="Problems to act on" ask={{ section: 'diagnose-problems', entities: [], asOf }}
         info="Leaks and flags about the same problem are merged. Ranked by severity, then Could gain (this problem's share of its step's estimate), then people affected. Thresholds are editable in Settings."
         footer={list.length > SHOWN && <button className="btn" data-testid="problems-all" onClick={() => setAll(v => !v)}>{all ? 'Show fewer' : `Show all ${list.length}`}</button>}>
         <ActionList testid="problem-list">
@@ -77,6 +78,7 @@ export function Diagnose({ st, actions }: { st: AppState; actions: Actions }) {
           {!list.length && <p className="empty">No problems found at this date.</p>}
         </ActionList>
       </Card>
+      </div>
 
       <details className="more signals-line panel" data-testid="signals-panel">
         <summary data-testid="details-diagnose-signals">{signalsLine(lifts)} · Details <AskButton about={{ section: 'diagnose-signals', entities: [], asOf }} /></summary>
