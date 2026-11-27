@@ -59,7 +59,7 @@ describe('bets: a generic, data-driven object', () => {
     const c = s.campaigns.filter(x => x.spend > 0).slice(0, 2);
     const ids = c.map(x => x.campaign_id);
     const sum = (f: (x: (typeof c)[number]) => number) => c.reduce((a, x) => a + f(x), 0);
-    expect(betKpiValue(s, { kpi: 'show_up_rate', campaign_ids: ids }).value).toBeCloseTo(sum(x => x.registeredVisitors) / sum(x => x.registered), 12);
+    expect(betKpiValue(s, { kpi: 'show_up_rate', campaign_ids: ids }).value).toBeCloseTo(sum(x => x.funnel.reachedGate) / sum(x => x.funnel.confirmed), 12);
     expect(betKpiValue(s, { kpi: 'cost_per_visitor', campaign_ids: ids }).value).toBeCloseTo(sum(x => x.spend) / sum(x => x.visitors), 9);
     expect(betKpiValue(s, { kpi: 'visitors', campaign_ids: [] }).value).toBe(s.campaigns.reduce((a, x) => a + x.visitors, 0));
     expect(betKpiValue(sp, { kpi: 'show_up_rate', campaign_ids: ids }).value).toBeNull(); // not observable before the event

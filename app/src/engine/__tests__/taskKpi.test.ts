@@ -38,9 +38,9 @@ describe('a task created from the no-show problem', () => {
     expect(kpiProgress(ds, s, { ...draft, kpi_target: 0 })!.met).toBe(false);
     expect(kpiProgress(ds, s, { ...draft, kpi_target: null })!.met).toBeNull();
   });
-  it('a rate metric (turn-up) for a campaign matches the engine', () => {
+  it('a rate metric (show-up) for a campaign matches the engine', () => {
     const c = s.campaigns.find(x => x.campaign_id === leak.topCampaignId)!;
-    expect(kpiValue(ds, s, { metric: 'show_up_rate', campaign_id: c.campaign_id })).toBeCloseTo(c.registeredVisitors / c.registered, 10);
+    expect(kpiValue(ds, s, { metric: 'show_up_rate', campaign_id: c.campaign_id })).toBeCloseTo(c.funnel.reachedGate / c.funnel.confirmed, 10);
   });
 });
 

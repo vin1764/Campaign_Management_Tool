@@ -1,0 +1,127 @@
+{
+  "label": "Plan (Part 1)",
+  "edition": "2026",
+  "source": "docs/part1-handoff.md",
+  "complete": false,
+  "pending_note": "Values set to null are in the Part 1 hand-off (part1_handoff.md), which has not been added to the repository yet. The app shows them as 'pending' and never guesses them. Fill them here (or in the app: Plan → Edit) once the hand-off is in docs/part1-handoff.md.",
+
+  "targets": {
+    "confirmed": { "base": 3010, "stretch": 4200 },
+    "note": "Confirmed people the plan needs by the fest. The pace lines are the confirmation curve (computed from a finished edition's data) × these targets."
+  },
+
+  "tiers": [
+    { "id": "base", "name": "Base", "visitors": null, "spend_inr": null, "note": "pending: hand-off (tiers)" },
+    { "id": "expected", "name": "Expected", "visitors": null, "spend_inr": null, "note": "pending: hand-off (tiers). The brief's bridge ends at ~2,630; set it here if that is the Expected tier." },
+    { "id": "stretch", "name": "Stretch", "visitors": null, "spend_inr": null, "note": "pending: hand-off (tiers)" },
+    { "id": "ceiling", "name": "Ceiling", "visitors": null, "spend_inr": null, "note": "pending: hand-off (tiers)" }
+  ],
+
+  "bridge": {
+    "note": "From the brief: 2,050 → ~2,630 = +127 + 239 + ~214. Step names are in the hand-off.",
+    "steps": [
+      { "label": null, "visitors": 127 },
+      { "label": null, "visitors": 239 },
+      { "label": null, "visitors": 214, "approx": true }
+    ]
+  },
+
+  "guardrails": {
+    "busiest_day_cap": 3000,
+    "spend_tolerance": 0.10,
+    "cost_per_visitor_max_inr": 134
+  },
+
+  "pace_rules": {
+    "behind_base": "Spend the reserve; move money to the cheapest channel.",
+    "ahead_of_stretch": "Check the busiest day against the {cap} cap."
+  },
+
+  "channels": {
+    "ambassadors": { "base_spend_inr": null, "stretch_spend_inr": null },
+    "paid_social": { "base_spend_inr": null, "stretch_spend_inr": null },
+    "creators": { "base_spend_inr": null, "stretch_spend_inr": null },
+    "college_partners": { "base_spend_inr": null, "stretch_spend_inr": null },
+    "referrals": { "base_spend_inr": null, "stretch_spend_inr": null },
+    "organic": { "base_spend_inr": null, "stretch_spend_inr": null },
+    "community": { "base_spend_inr": null, "stretch_spend_inr": null }
+  },
+
+  "personas": [
+    { "name": "Plus-ones", "call": "Double down", "base_visitors": null },
+    { "name": "Crew", "call": "Grow partners", "base_visitors": null },
+    { "name": "Seekers", "call": "Cheap, small", "base_visitors": null },
+    { "name": "Scrollers", "call": "Cut and fix", "base_visitors": null }
+  ],
+  "personas_note": "Calls matched to personas by their names in the brief (Double down / Grow partners / Cheap, small / Cut and fix); confirm against the hand-off.",
+
+  "funding": { "funded_inr": 20500, "owner_weeks_funded": 8.1, "owner_weeks_available": 10, "owner_weeks_reserve": 1.9 },
+
+  "holdout": { "share": 0.15, "people": 450, "detectable_points": 6 },
+
+  "owners": ["APM", "Growth lead"],
+
+  "bets": [
+    {
+      "id": "bet1", "name": "Bet 1 — peer over paid", "name_pending": true,
+      "call": null, "fix_ids": [], "budget_inr": null, "owner_weeks": null, "timing": null, "owner": null,
+      "expected_extra_visitors": { "base": null, "stretch": null }, "main_risk": null, "holdout": null,
+      "indicators": [
+        { "id": "b1-ratio", "label": "Paid vs peer: ₹ per expected visitor", "source": "live", "metric": "paid_vs_peer_ratio",
+          "params": { "peer_channels": ["referrals", "ambassadors"], "paid_channels": ["paid_social", "creators"] },
+          "rules": { "scale": null, "change": null, "stop": null } },
+        { "id": "b1-ctr", "label": "Ad click rate", "source": "live", "metric": "click_rate",
+          "params": { "channels": ["paid_social", "creators"] },
+          "rules": { "scale": null, "change": null, "stop": null } }
+      ]
+    },
+    {
+      "id": "bet2", "name": "Bet 2 — show-up reminders", "name_pending": true,
+      "call": null, "fix_ids": [], "budget_inr": null, "owner_weeks": null, "timing": null, "owner": null,
+      "expected_extra_visitors": { "base": null, "stretch": null }, "main_risk": null, "holdout": null,
+      "indicators": [
+        { "id": "b2-showup", "label": "Show-up (outcome)", "source": "live", "metric": "show_up", "params": {},
+          "rules": { "scale": null, "change": null, "stop": null } },
+        { "id": "b2-optin", "label": "WhatsApp opt-in", "source": "manual", "unit": "share", "rules": { "scale": null, "change": null, "stop": null } },
+        { "id": "b2-d3", "label": "D−3 replies", "source": "manual", "unit": "share", "rules": { "scale": null, "change": null, "stop": null } },
+        { "id": "b2-block", "label": "Block rate", "source": "manual", "unit": "share", "better": "lower", "rules": { "scale": null, "change": null, "stop": null } }
+      ]
+    },
+    {
+      "id": "bet3", "name": "Bet 3 — referrals", "name_pending": true,
+      "call": null, "fix_ids": [], "budget_inr": null, "owner_weeks": null, "timing": null, "owner": null,
+      "expected_extra_visitors": { "base": null, "stretch": null }, "main_risk": null, "holdout": null,
+      "indicators": [
+        { "id": "b3-referred", "label": "Referred per 100 identified", "source": "live", "metric": "per_100_identified",
+          "params": { "channels": ["referrals"] }, "rules": { "scale": null, "change": null, "stop": null } }
+      ]
+    },
+    {
+      "id": "bet4", "name": "Bet 4 — ambassadors", "name_pending": true,
+      "call": null, "fix_ids": [], "budget_inr": null, "owner_weeks": null, "timing": null, "owner": null,
+      "expected_extra_visitors": { "base": null, "stretch": null }, "main_risk": null, "holdout": null,
+      "indicators": [
+        { "id": "b4-gate", "label": "Gate pass rate, ambassador sign-ups", "source": "live", "metric": "gate_pass_rate",
+          "params": { "channels": ["ambassadors"] }, "rules": { "scale": null, "change": null, "stop": null } },
+        { "id": "b4-elig", "label": "Eligibility pass at sign-up", "source": "manual", "unit": "share", "rules": { "scale": null, "change": null, "stop": null } },
+        { "id": "b4-perpay", "label": "Sign-ups per ambassador, by pay", "source": "manual", "unit": "number", "rules": { "scale": null, "change": null, "stop": null } }
+      ]
+    },
+    {
+      "id": "bet5", "name": "Bet 5 — registration form", "name_pending": true,
+      "call": null, "fix_ids": [], "budget_inr": null, "owner_weeks": null, "timing": null, "owner": null,
+      "expected_extra_visitors": { "base": null, "stretch": null }, "main_risk": null, "holdout": null,
+      "indicators": [
+        { "id": "b5-form", "label": "Form completion (started → registered)", "source": "live", "metric": "form_completion",
+          "params": {}, "rules": { "scale": null, "change": null, "stop": null } }
+      ]
+    }
+  ],
+
+  "not_doing": [
+    { "name": "Shuttle", "reason": null },
+    { "name": "Refundable deposit", "reason": null },
+    { "name": "Early sign-up nudges", "reason": null },
+    { "name": "More creator money", "reason": null }
+  ]
+}
