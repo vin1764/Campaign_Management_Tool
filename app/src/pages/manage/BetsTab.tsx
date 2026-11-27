@@ -10,6 +10,7 @@ import { askCopilot } from '../../ui/ask';
 import { AskButton } from '../../ui/AskButton';
 import { Drawer, Info, RowMenu } from '../../ui/layout';
 import { initials } from '../../ui/listFormat';
+import { PlanBets } from './PlanBets';
 
 const STATUSES: BetStatus[] = ['draft', 'running', 'scaled', 'changed', 'stopped'];
 const blank = (me: string): Bet => ({ id: '', name: '', hypothesis: '', owner: me, budget_inr: null, campaign_ids: [], kpi: 'show_up_rate', kpi_target: null,
@@ -21,7 +22,12 @@ const fromInput = (s: string, unit: string) => (s.trim() === '' ? null : unit ==
 const show = (v: number | null, unit: string) => fmt(v, unit === 'share' ? 'pct1' : unit === 'inr' ? 'inr' : 'int');
 
 export function BetsTab({ st, actions }: { st: AppState; actions: Actions }) {
-  const bets = st.ws.bets ?? [];
+  return <><PlanBets st={st} actions={actions} /><TeamBets st={st} actions={actions} /></>;
+}
+
+/** the team's own experiments (beyond the plan's five bets); the old placeholder drafts are hidden — the plan replaced them */
+function TeamBets({ st, actions }: { st: AppState; actions: Actions }) {
+  const bets = (st.ws.bets ?? []).filter(b => b.label !== 'Sample');
   const [edit, setEdit] = useState<Bet | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -57,7 +63,7 @@ export function BetsTab({ st, actions }: { st: AppState; actions: Actions }) {
   const open = bets.find(b => b.id === openId) ?? null;
   return (
     <div className="panel card" data-testid="bets">
-      <header className="card-header"><div className="ch-text"><h3>Bets and experiments<Info text="Each bet names a KPI the engine computes; its current value is compared with your scale / change / stop thresholds. Hypotheses, budgets, thresholds and expected lift are assumptions." /></h3></div>
+      <header className="card-header"><div className="ch-text"><h3>Team experiments<Info text="Your own experiments beyond the plan's five bets. Each names a KPI the engine computes; its current value is compared with your scale / change / stop thresholds. Hypotheses, budgets, thresholds and expected lift are assumptions." /></h3></div>
         <div className="ch-actions"><AskButton about={{ section: 'manage-bets', entities: [], asOf: st.asOf }} />
           <button className="btn" onClick={() => file.current?.click()} data-testid="import-bets">Import bets</button>
           <input ref={file} type="file" accept=".csv,.json,text/csv,application/json" hidden data-testid="import-bets-input" onChange={e => { onFile(e.target.files?.[0]); e.target.value = ''; }} />
@@ -81,7 +87,7 @@ export function BetsTab({ st, actions }: { st: AppState; actions: Actions }) {
               </div>
             </div>);
         })}
-        {!bets.length && <p className="empty">No bets yet.</p>}
+        {!bets.length && <p className="empty">No team experiments yet. The plan's five bets are above.</p>}
       </div>
       {open && !edit && <BetDrawer b={open} st={st} campaignName={campaignName} onEdit={() => { setErr([]); setEdit(open); }} onStatus={x => setStatus(open, x)} onDelete={() => { remove(open); setOpenId(null); }} onClose={() => setOpenId(null)} />}
       {imp && (

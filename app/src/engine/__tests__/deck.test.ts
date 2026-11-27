@@ -200,3 +200,25 @@ describe('persona view: data next to the plan call; contradictions are said', as
     expect(rows.find(r => r.persona === 'Crew')!.planSpend).toBeNull();
   });
 });
+
+describe('copilot get_plan: "Why are we below base?" names the step and the channel, splits evidence from assumption, drafts a task', async () => {
+  const { executeTool } = await import('../../copilot/tools');
+  const { seedWorkspace } = await import('../workspace');
+  it('replaying 2025 the day before the fest', () => {
+    const asOf = '2025-04-11';
+    const ctx = { ds, s: snapshot(ds, asOf), ws: seedWorkspace(ds, asOf), asOf, datasetLabel: 'test' };
+    const r = executeTool(ctx, 'get_plan', {}) as { ok: boolean; result: any };
+    expect(r.ok).toBe(true);
+    expect(r.result.pace.status).toBe('behind base');
+    const w = r.result.why_below_base;
+    expect(w.step).toMatch(/→/);
+    expect(w.campaign).toBeTruthy();
+    expect(w.channel).toBeTruthy();
+    expect(w.evidence.length).toBeGreaterThan(1);
+    expect(w.assumptions.join(' ')).toMatch(/plan input/);
+    expect(w.suggested_task).toMatchObject({ deadline: '2025-04-18' });
+    const b = executeTool(ctx, 'get_bets', {}) as { ok: boolean; result: any };
+    expect(b.result.bets).toHaveLength(5);
+    expect(b.result.bets[1].indicators[1]).toMatchObject({ source: 'entered by owner', flag: 'Rule pending' });
+  });
+});

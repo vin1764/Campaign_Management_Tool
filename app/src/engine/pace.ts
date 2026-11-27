@@ -89,7 +89,17 @@ export interface ReferenceRates {
   curve: ConfirmationCurve | null;
 }
 
+const refCache = new WeakMap<Dataset, Map<string, ReferenceRates | null>>();
+/** Rates of a finished edition (cached per dataset object + assumptions: datasets are immutable once built). */
 export function referenceRates(ds: Dataset, A?: Partial<Assumptions>): ReferenceRates | null {
+  const key = JSON.stringify(A ?? null);
+  let m = refCache.get(ds);
+  if (!m) { m = new Map(); refCache.set(ds, m); }
+  if (!m.has(key)) m.set(key, computeReferenceRates(ds, A));
+  return m.get(key)!;
+}
+
+function computeReferenceRates(ds: Dataset, A?: Partial<Assumptions>): ReferenceRates | null {
   if (!isFinished(ds)) return null;
   const end = dataEnd(ds);
   const s = snapshot(ds, end, A);

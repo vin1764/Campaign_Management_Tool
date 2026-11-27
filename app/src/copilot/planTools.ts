@@ -5,6 +5,7 @@ import type { ToolContext, ToolDef } from './tools';
 import { addDays } from '../engine/data';
 import { bottleneckStrip } from '../engine/diagnosis';
 import { isFinished, referenceRates, weeklyConfirmed, type ReferenceRates } from '../engine/pace';
+import type { PlanCtx } from '../engine/taskKpi';
 import { betViews, FLAG_WORD, guardrails, paceView, pendingFields, PLAN_DEFAULT, ruleText, tierRows } from '../engine/plan';
 
 const NO_ARGS: JSONSchema = { type: 'object', properties: {}, additionalProperties: false };
@@ -14,6 +15,8 @@ const money = (x: number | null | undefined) => (x == null || !Number.isFinite(x
 /** reference edition: what the app passes, else the active data if it has finished */
 const refOf = (ctx: ToolContext): ReferenceRates | null => (ctx.ref !== undefined ? ctx.ref : isFinished(ctx.ds) ? referenceRates(ctx.ds, ctx.ws.assumptions) : null);
 const planOf = (ctx: ToolContext) => ctx.ws.plan ?? PLAN_DEFAULT;
+/** what bet-indicator task KPIs need */
+export const planCtxOf = (ctx: ToolContext): PlanCtx => ({ plan: planOf(ctx), ref: refOf(ctx), entries: ctx.ws.betEntries ?? [] });
 
 export const PLAN_TOOLS: ToolDef[] = [
   {

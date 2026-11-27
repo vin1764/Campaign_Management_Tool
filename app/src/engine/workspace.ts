@@ -144,7 +144,7 @@ export function seedWorkspace(ds?: Dataset, asOf?: string, assumptions: Assumpti
     tasks,
     campaignMeta: {},
     assumptions: withDefaults(assumptions),
-    bets: seedBets(now),
+    bets: seedBets(),
     activity: [{ at: now, by: 'seed', text: ds ? `Workspace created from ${ds.event.event_name ?? 'the source'} data.` : 'Workspace created.' }],
   };
 }

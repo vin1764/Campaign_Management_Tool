@@ -3,6 +3,7 @@
 import { BET_KPIS, validateBet, type Bet, type BetKpiKey, type BetStatus } from './bets';
 import type { Snapshot } from './metrics';
 import { uid } from './uid';
+import type { PlanConfig } from './plan';
 
 export const BET_COLUMNS = ['name', 'hypothesis', 'owner', 'campaigns', 'budget_inr', 'kpi', 'kpi_target', 'holdout', 'expected_lift', 'scale_threshold', 'change_threshold', 'stop_threshold', 'status'] as const;
 export const BET_STATUSES: BetStatus[] = ['draft', 'running', 'scaled', 'changed', 'stopped'];
@@ -90,3 +91,27 @@ export function importBets(records: Record<string, unknown>[], s: Snapshot, now 
 
 /** Confirm: the placeholder (Sample) bets are replaced; bets the team made are kept. */
 export const replaceDraftBets = (current: Bet[], imported: Bet[]): Bet[] => [...current.filter(b => b.label !== 'Sample'), ...imported];
+
+// ---------------------------------------------------------------- plan bets → the import format (docs/bets-2026.csv)
+/** the nearest engine KPI for a plan indicator (the import format carries one KPI per bet; the plan's full indicator
+ * list with its rules stays in src/config/plan-2026.json) */
+const NEAREST: Record<string, BetKpiKey> = { paid_vs_peer_ratio: 'cost_per_visitor', click_rate: 'cost_per_registration', show_up: 'show_up_rate', per_100_identified: 'identified', gate_pass_rate: 'gate_pass_rate', form_completion: 'reg_rate' };
+const csvCell = (v: unknown) => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+
+export function planBetsToCsv(plan: PlanConfig, s: Snapshot): string {
+  const rows = plan.bets.map(b => {
+    const live = b.indicators.find(i => i.source === 'live');
+    const chans = live?.params?.paid_channels ?? live?.params?.channels ?? [];
+    const camps = s.campaigns.filter(c => chans.includes(String(c.channel))).map(c => c.campaign_name);
+    const r = live?.rules ?? { scale: null, change: null, stop: null };
+    const share = (x: { value: number } | null) => (x == null ? '' : x.value);
+    const ev = b.expected_extra_visitors;
+    return {
+      name: b.name, hypothesis: [b.call, b.main_risk ? `Main risk: ${b.main_risk}` : null, `Indicators: ${b.indicators.map(i => `${i.label} (${i.source === 'live' ? 'live' : 'entered by owner'})`).join('; ')}`].filter(Boolean).join('. '),
+      owner: b.owner ?? '', campaigns: camps.join(';'), budget_inr: b.budget_inr ?? '', kpi: live?.metric ? NEAREST[live.metric] : 'show_up_rate', kpi_target: '',
+      holdout: b.holdout ?? '', expected_lift: ev.base == null ? '' : `+${ev.base}–${ev.stretch} visitors (est.)`,
+      scale_threshold: share(r.scale), change_threshold: share(r.change), stop_threshold: share(r.stop), status: 'draft',
+    } as Record<(typeof BET_COLUMNS)[number], unknown>;
+  });
+  return [BET_COLUMNS.join(','), ...rows.map(r => BET_COLUMNS.map(c => csvCell(r[c])).join(','))].join('\n') + '\n';
+}

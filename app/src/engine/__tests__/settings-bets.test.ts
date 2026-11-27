@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildDataset, type SourcePack } from '../data';
 import { DEFAULT_ASSUMPTIONS, validateAssumptions, withDefaults } from '../config';
-import { betKpiValue, BET_KPIS, seedBets, suggestBetStatus, validateBet, type Bet } from '../bets';
+import { betKpiValue, BET_KPIS, suggestBetStatus, validateBet, type Bet } from '../bets';
 import { diagnose } from '../insights';
 import { snapshot } from '../metrics';
 import { normalizeWorkspace, seedWorkspace } from '../workspace';
@@ -41,17 +41,10 @@ describe('settings: assumptions are validated, saved per workspace, and every sc
 });
 
 describe('bets: a generic, data-driven object', () => {
-  it('two placeholder bets are seeded as drafts with no numbers', () => {
+  it('no placeholder bets are seeded: the plan\'s five bets (plan-2026.json) replaced the drafts', () => {
     const w = seedWorkspace(ds25, '2025-04-20');
-    expect(w.bets).toHaveLength(2);
-    for (const b of w.bets!) {
-      expect(b.status).toBe('draft');
-      expect(b.name).toMatch(/draft — Part 1 pending/);
-      expect(b.label).toBe('Sample');
-      expect([b.budget_inr, b.kpi_target, b.thresholds.scale, b.thresholds.change, b.thresholds.stop]).toEqual([null, null, null, null, null]);
-      for (const text of [b.hypothesis, b.holdout, b.expected_lift, b.notes]) expect(text.replace('Part 1', '')).not.toMatch(/\d/); // wording only, no numbers
-    }
-    expect(normalizeWorkspace({ ...w, bets: undefined }).bets).toHaveLength(2); // older saves get the placeholders
+    expect(w.bets).toEqual([]);
+    expect(normalizeWorkspace({ ...w, bets: undefined }).bets).toEqual([]);
   });
 
   it.each([['2025', ds25, '2025-03-15', '2025-04-20'], ['2026 generated', ds26, d26[1], d26[3]]] as const)('every catalog KPI computes from the engine (%s)', (_n, ds, pre, end) => {
@@ -84,7 +77,7 @@ describe('bets: a generic, data-driven object', () => {
   });
 
   it('validation', () => {
-    const b: Bet = { ...seedBets()[0], name: ' ', budget_inr: -5 };
+    const b: Bet = { ...({ id: 'B-draft', name: 'Bet 1 — draft', hypothesis: '', owner: 'Growth lead', budget_inr: null, campaign_ids: [], kpi: 'show_up_rate', kpi_target: null, holdout: '', expected_lift: '', thresholds: { scale: null, change: null, stop: null }, status: 'draft', notes: '', created_at: '2025-01-01T00:00:00Z', label: 'Sample' } as Bet), name: ' ', budget_inr: -5 };
     expect(validateBet(b).join()).toMatch(/needs a name.*cannot be negative|cannot be negative.*needs a name/);
   });
 });

@@ -2,10 +2,9 @@
 // A bet's KPI is chosen from a catalog of metrics the ENGINE can compute, so adding a bet is a data change, not code.
 
 import type { CampaignMetrics, Snapshot } from './metrics';
-import { uid } from './uid';
 
 export type BetStatus = 'draft' | 'running' | 'scaled' | 'changed' | 'stopped';
-export type BetKpiKey = 'show_up_rate' | 'attend_rate' | 'reg_rate' | 'confirmed_rate' | 'cost_per_visitor' | 'cost_per_registration' | 'visitors' | 'registrations' | 'identified' | 'spend';
+export type BetKpiKey = 'show_up_rate' | 'attend_rate' | 'gate_pass_rate' | 'reg_rate' | 'confirmed_rate' | 'cost_per_visitor' | 'cost_per_registration' | 'visitors' | 'registrations' | 'identified' | 'spend';
 
 export interface Bet {
   id: string;
@@ -34,6 +33,7 @@ export interface BetKpiDef { key: BetKpiKey; label: string; unit: 'share' | 'inr
 export const BET_KPIS: BetKpiDef[] = [
   { key: 'show_up_rate', label: 'Show-up', unit: 'share', better: 'higher' },
   { key: 'attend_rate', label: 'Attend', unit: 'share', better: 'higher' },
+  { key: 'gate_pass_rate', label: 'Gate pass rate (let in ÷ reached the gate)', unit: 'share', better: 'higher' },
   { key: 'reg_rate', label: 'Gave details → registered rate', unit: 'share', better: 'higher' },
   { key: 'confirmed_rate', label: 'Registered → confirmed rate', unit: 'share', better: 'higher' },
   { key: 'cost_per_visitor', label: 'Cost per visitor, incl. unpaid campaigns', unit: 'inr', better: 'lower' },
@@ -60,6 +60,7 @@ export function betKpiValue(s: Snapshot, bet: Pick<Bet, 'kpi' | 'campaign_ids'>)
   switch (bet.kpi) {
     case 'show_up_rate': value = post ? div(sum(c => c.funnel.reachedGate), sum(c => c.funnel.confirmed)) : null; break;
     case 'attend_rate': value = post ? div(sum(c => c.visitors), sum(c => c.identified)) : null; break;
+    case 'gate_pass_rate': value = post ? div(sum(c => c.funnel.admitted), sum(c => c.funnel.reachedGate)) : null; break;
     case 'reg_rate': value = div(sum(c => c.registered), sum(c => c.identified)); break;
     case 'confirmed_rate': value = div(sum(c => c.funnel.confirmed), sum(c => c.registered)); break;
     case 'cost_per_visitor': value = post && spend > 0 ? div(spend, sum(c => c.visitors)) : null; break;
@@ -90,13 +91,10 @@ export function suggestBetStatus(value: number | null, bet: Pick<Bet, 'kpi' | 't
 }
 
 /** Two placeholder bets: structure only, wording only — Part 1 of the strategy fills them in. No numbers. */
-export function seedBets(now = new Date().toISOString()): Bet[] {
-  const b = (n: number, kpi: BetKpiKey): Bet => ({
-    id: uid('B'), name: `Bet ${n} — draft — Part 1 pending`, hypothesis: 'To be filled in from the Part 1 strategy deck.',
-    owner: 'Growth lead', budget_inr: null, campaign_ids: [], kpi, kpi_target: null, holdout: 'To be defined.', expected_lift: 'To be defined (assumption).',
-    thresholds: { scale: null, change: null, stop: null }, status: 'draft', notes: '', created_at: now, label: 'Sample',
-  });
-  return [b(1, 'show_up_rate'), b(2, 'cost_per_visitor')];
+/** The plan's five bets (src/config/plan-2026.json, Manage → Bets) replaced the two placeholder drafts: a new workspace
+ * starts with no team experiments. Older saves may still hold the drafts (label "Sample"); the Bets tab hides them. */
+export function seedBets(): Bet[] {
+  return [];
 }
 
 export function validateBet(b: Bet): string[] {

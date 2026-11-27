@@ -6,6 +6,7 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from 're
 import { ASSUMPTION_META, DEFAULT_ASSUMPTIONS, validateAssumptions, withDefaults, type Assumptions, type Thresholds } from '../engine/config';
 import { EVENT_TYPES } from '../engine/schema';
 import type { Actions, AppState } from '../state/useApp';
+import { PlanEditor } from './PlanEditor';
 import { Info } from '../ui/Layout';
 
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
@@ -148,6 +149,10 @@ export function Settings({ st, actions }: { st: AppState; actions: Actions }) {
         <details className="more set-advanced" data-testid="settings-advanced">
           <summary data-testid="details-settings-advanced">Advanced</summary>
           <div className="more-body">
+            <section className="set-section" data-testid="settings-plan">
+              <h3>2026 plan<Info text="Team inputs from the Part 1 plan (src/config/plan-2026.json). Editing them moves the plan cards, pace, guardrails and bet flags only — never a campaign decision." /></h3>
+              <PlanEditor st={st} actions={actions} />
+            </section>
             <section className="set-section">
               <h3>Forecast and signals</h3>
               <Row k="paceWindowDays">{num('paceWindowDays', a.paceWindowDays, (x, v) => { x.paceWindowDays = v; })}</Row>

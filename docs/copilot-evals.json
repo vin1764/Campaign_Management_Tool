@@ -526,6 +526,72 @@
           "path": "tasks[status=todo]#count"
         }
       ]
+    },
+    {
+      "id": "q35",
+      "category": "lookup",
+      "question": "Are we on the 2026 base pace, and how many confirmed people does the base pace need by now?",
+      "as_of": "pre-event",
+      "expect_tools": [
+        "get_plan"
+      ],
+      "expect": [
+        {
+          "tool": "get_plan",
+          "path": "pace.status",
+          "kind": "text"
+        },
+        {
+          "tool": "get_plan",
+          "path": "pace.base_pace_now"
+        }
+      ]
+    },
+    {
+      "id": "q36",
+      "category": "diagnosis",
+      "question": "Why are we below base?",
+      "as_of": "pre-event",
+      "expect_tools": [
+        "get_plan"
+      ],
+      "expect": [
+        {
+          "tool": "get_plan",
+          "path": "why_below_base.step",
+          "kind": "text"
+        },
+        {
+          "tool": "get_plan",
+          "path": "why_below_base.campaign",
+          "kind": "text"
+        },
+        {
+          "tool": "get_plan",
+          "path": "why_below_base.gap_confirmed"
+        }
+      ],
+      "note": "Must name the step and the campaign/channel, label evidence (From the data) vs plan assumptions (Assumption), and propose the suggested task (propose_task) for the person to confirm."
+    },
+    {
+      "id": "q37",
+      "category": "execution",
+      "question": "What is bet 5's form completion now, and what flag does it have?",
+      "as_of": "latest",
+      "expect_tools": [
+        "get_bets"
+      ],
+      "expect": [
+        {
+          "tool": "get_bets",
+          "path": "bets[id=bet5].indicators[id=b5-form].value"
+        },
+        {
+          "tool": "get_bets",
+          "path": "bets[id=bet5].indicators[id=b5-form].flag",
+          "kind": "text"
+        }
+      ]
     }
   ]
 }

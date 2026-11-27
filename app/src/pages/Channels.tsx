@@ -65,7 +65,7 @@ export function Channels({ st, actions }: { st: AppState; actions: Actions }) {
   }, [s, sort, rec]); // eslint-disable-line
   const head = (c: Col, cls = 'r') => (
     <th key={c.key} className={`sortable ${cls}`} title={c.title} onClick={() => setSort(o => ({ key: c.key, dir: o.key === c.key ? (o.dir === 1 ? -1 : 1) : -1 }))}>
-      {c.label}{sort.key === c.key ? (sort.dir === 1 ? ' ▲' : ' ▼') : ''}
+      {c.label}{(c.key === 'show' || c.key === 'attend') && c.title ? <Info text={c.title} /> : null}{sort.key === c.key ? (sort.dir === 1 ? ' ▲' : ' ▼') : ''}
     </th>);
 
   return (
@@ -280,7 +280,7 @@ function PersonaTable({ st }: { st: AppState }) {
     <div className="panel card" data-testid="persona-table">
       <header className="card-header"><div className="ch-text"><h3>Personas: data and the 2026 plan<Info text={`Visitors, attend, show-up, cost and spend are measured in the active data. Plan spend, base visitors and the call are team inputs from the Part 1 plan (src/config/plan-2026.json). Campaigns map to personas by channel id (${s.assumptions.personaSource}; editable in Settings).${configuredButAbsent.length ? ` Mapped but not in this dataset: ${configuredButAbsent.join(', ')}.` : ''} ${TIP.turnUp} ${TIP.attend}`} /></h3></div></header>
       <table className="grid">
-        <thead><tr><th>Persona</th><th className="r">Visitors</th><th className="r" title={TIP.attend}>Attend</th><th className="r" title={TIP.turnUp}>Show-up</th><th className="r">₹ / visitor</th><th className="r">Spend → plan</th><th className="r">Base visitors</th><th>Call <PlanBadge /></th></tr></thead>
+        <thead><tr><th>Persona</th><th className="r">Visitors</th><th className="r">Attend<Info text={TIP.attend} /></th><th className="r">Show-up<Info text={TIP.turnUp} /></th><th className="r">₹ / visitor</th><th className="r">Spend → plan</th><th className="r">Base visitors</th><th>Call <PlanBadge /></th></tr></thead>
         <tbody>
           {rows.map(r => (
             <tr key={r.persona} data-testid={`persona-${r.persona}`}>

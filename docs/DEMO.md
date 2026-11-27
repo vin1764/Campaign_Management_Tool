@@ -1,40 +1,57 @@
-# Growth Center — a 3-minute grader path
+# Growth Center — the bet 1 workflow (3 minutes)
 
-Every step names the exact click and what to look for. No numbers are written here: they come from whatever data
-is loaded, so the same path works on the original data, after your edits, and on an uploaded file.
+The demo follows one bet of the 2026 plan from signal to action: **Bet 1 — peer over paid** (is paid money buying
+visitors at a worse price than peer channels?). Every step names the click and what to look for. No numbers are
+written here: they come from whatever data is loaded, so the same path works on the original data, after your
+edits and on an uploaded file.
 
-Live app: https://campaignmanagementtool.vercel.app · If the free AI quota runs out, a recorded walkthrough of this
-same path is listed in [SUBMISSION.md](SUBMISSION.md).
+Live app: https://campaignmanagementtool.vercel.app · A recorded walkthrough of this path is in [docs/demo](demo/).
 
-## 0:00 — Overview (are we on track?)
-1. Open the app. Read the **one verdict line** at the top: the goal result and the biggest win.
-2. The four tiles: visitors, registrations, spend vs budget, average cost per visitor. Hover any number: it says where it comes from.
-3. **Where we lose people**: the red row is the step where matching our best channel would add the most visitors (the "i" explains Could gain). Lost and % lost are counted for you.
-4. **Fix for next edition** (after the fest) lists three computed actions; **Create task** on any of them.
+> **Plan values.** Bet 1's scale / change / stop rules come from the Part 1 hand-off (`part1_handoff.md`, section 5),
+> which is not in the repository yet. Until it is, the plan file has no rule for bet 1, so step 4 first enters one in
+> the app (Settings → Advanced → Edit plan). Once the hand-off's rules are in `app/src/config/plan-2026.json`, skip
+> that sub-step: the flag is already there.
 
-## 0:40 — Diagnose (what do we act on?)
-5. Left nav → **Diagnose**. The verdict names the biggest win and its estimate.
-6. **Problems to act on**: leaks and flags merged into one ranked list (the turn-up flags and the no-show leak are one problem).
-7. On the first problem: **⋯ → Show people** (the actual people, paged), then **Create task**. Save it.
+## 1 · Overview — where do we stand against the plan? (0:00)
+Read the verdict line: the goal result, the biggest win and, when the data breaks the plan, a short **"Plan: …"**
+clause. Scroll to **2026 plan**: the tiers (last edition's actual is computed; the plan tiers are labelled
+*Plan (Part 1)*), three guardrails (busiest day vs the cap, spend vs plan, cost per visitor vs the plan's maximum) and
+**confirmed people vs the 2026 pace**. On the 2025 data the replay sits behind the base pace, and the footer shows
+the plan rule (*spend the reserve; move money to the cheapest channel*).
 
-## 1:10 — Ask about a card (the copilot)
-8. On the **Problems to act on** card, click the small speech-bubble **Ask** button. The copilot opens with an "About: Problems to act on" chip and three suggestions. Nothing has been sent yet.
-9. Click the first suggestion. Under the answer, **Sources** lists the tools in plain words and **✓ Numbers checked** confirms every number matches the dashboard.
-10. Ask: **"Turn that into a task for the campaign owner, due in a week."** A task card appears; it is only proposed. Click **Confirm**.
+## 2 · Ask why (0:30)
+On the pace card, click the speech-bubble **Ask** button and pick **"Why are we below base?"**. The answer names
+the funnel step and the campaign/channel losing the most people, keeps **From the data** apart from
+**Assumption** (the plan target, last year's timing), and proposes a task. Click **Confirm** on the task card.
+(If the model answers in text, ask **"Create that as a task"**.)
 
-## 1:50 — Close the loop (Manage)
-11. Left nav → **Manage** → Tasks. The task you confirmed is there (one line: status circle, title, campaign, due date, owner). Click it: the drawer shows the **KPI baseline → now → target** and its history.
-12. **Data edits → New data edit → Check-ins**: search a confirmed registrant of that campaign and remove their admission.
-13. Back in Tasks, open the same task: **now** has moved; the baseline has not. Overview and Channels moved too.
-14. Ask the copilot the same question again: the answer changes and still matches the dashboard.
-15. Ask: **"Why did students cancel their registrations?"** It says the data cannot answer and names the missing field.
+## 3 · Bet 1 in Manage (1:00)
+Left nav → **Manage → Bets**. Open **Bet 1**: *Paid vs peer: ₹ per expected visitor* is **live from the data**
+(expected visitor = confirmed × show-up), with the ₹ per expected visitor of every channel underneath; *Ad click
+rate* is live too. Manual indicators of the other bets say **entered by owner** with who and when.
 
-## 2:30 — Decide (Channels)
-16. Left nav → **Channels**. The chart's green and red zones come from the rules in Settings.
-17. Click a **Stop** decision in the table → the sheet says exactly what changes in the plan (never the data) → **Apply**. Switch the table to **Plan**: the campaign is stopped, Unallocated is shown.
-18. **Manage → Decision log**: the entry with "result so far". **⋯ → Undo** restores the plan.
+## 4 · The rule turns the flag (1:30)
+If bet 1 has no rule yet: **Settings → Advanced → 2026 plan → Edit plan**, give `bet1 / b1-ratio` its scale /
+change / stop rules from the hand-off, **Save plan**. Back on Bet 1 the indicator shows a green / amber / red dot
+with the rule text and the action.
 
-## 3:00 — Start clean
-19. Top bar → **Data → Reset to original**.
+## 5 · A data edit moves the flag (2:00)
+**Manage → Data edits → New data edit → Daily spend**: pick a paid campaign (Paid Social) and a day, enter a much
+higher amount, **Save** (logged, can be undone). Back on Bet 1: the ratio has moved, and so has the flag when it
+crosses a rule. Overview's cost guardrail and Channels move too — the plan did not change, the data did.
 
-**Try it on a changed dataset:** Data → Download data (.xlsx) → change anything in Excel → Data → Upload .xlsx. Every screen, verdict and copilot answer recomputes from the file.
+## 6 · Act and close the loop (2:30)
+On the amber or red indicator click **Create task**: owner = the bet owner, KPI = that indicator, deadline = the
+as-of date + 7 days, category = Bet 1. **Manage → Tasks**: filter by category *Bet 1*, open the task: its KPI shows
+baseline → now. Undo the data edit and *now* moves back. Finally **Data → Reset to original** (asks first) so the
+next person starts clean.
+
+---
+
+**Also worth a look:** Channels → **Personas** (attend, show-up, spend → plan, base visitors and the plan's call;
+"data disagrees" appears when the data contradicts a call); Channels → **Plan** (2026 base / stretch spend per
+channel next to 2025 spend); Diagnose (one ranked list of problems). Show-up = confirmed people who reached the gate
+÷ confirmed; Attend = visitors ÷ people who gave contact details — the deck's definitions, everywhere.
+
+**Try it on a changed dataset:** Data → Download data (.xlsx) → change anything → Data → Upload .xlsx. Every screen,
+verdict, bet indicator and copilot answer recomputes from the file; the plan stays the plan.

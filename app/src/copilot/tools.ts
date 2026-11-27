@@ -13,7 +13,7 @@ import { COST_LABELS, personaOfChannel, targetProgress } from '../engine/overvie
 import { calculate, runQuery, tableFields, TIME_FIELD, type QSpec, type QTable } from '../engine/query';
 import type { Workspace } from '../engine/workspace';
 import type { ReferenceRates } from '../engine/pace';
-import { PLAN_TOOLS } from './planTools';
+import { PLAN_TOOLS, planCtxOf } from './planTools';
 import { validateArgs, type JSONSchema } from './args';
 
 export interface ToolContext { ds: Dataset; s: Snapshot; ws: Workspace; asOf: string; datasetLabel: string;
@@ -218,17 +218,17 @@ export const TOOLS: ToolDef[] = [
     name: 'list_tasks',
     description: 'Tasks in the workspace with status, owner, deadline, campaign, KPI and who created them, plus live KPI progress (baseline when the task was created → now → target, kpi_met); overdue is judged against the as-of date.',
     parameters: { type: 'object', properties: { owner: { type: 'string', maxLength: 120 }, status: { type: 'string', enum: ['todo', 'doing', 'done', 'open'] } }, additionalProperties: false },
-    run: ({ ds, ws, s }, a) => ({
+    run: (ctx, a) => { const { ds, ws, s } = ctx; return {
       as_of: s.asOf,
       tasks: ws.tasks.filter(t => (!a.owner || t.owner.toLowerCase() === String(a.owner).toLowerCase()) && (!a.status || (a.status === 'open' ? t.status !== 'done' : t.status === a.status)))
         .map(t => {
-          const p = kpiProgress(ds, s, t);
+          const p = kpiProgress(ds, s, t, planCtxOf(ctx));
           return { title: t.title, status: t.status, owner: t.owner, deadline: t.due, overdue: !!t.due && t.status !== 'done' && t.due < s.asOf,
             campaign: t.campaign_id ? s.campaigns.find(c => c.campaign_id === t.campaign_id)?.campaign_name ?? t.campaign_id : null, kpi: t.kpi ?? null, kpi_target: t.kpi_target ?? null,
             kpi_progress: p ? { metric: p.label, unit: p.unit, better: p.better, baseline: p.baseline, baseline_as_of: p.baselineAt, now: p.now, target: p.target, improved_by: p.gain, kpi_met: p.met } : null,
-            created_by: t.created_by, sample: t.label === 'Sample' };
+            created_by: t.created_by, sample: t.label === 'Sample', category: t.category ?? null };
         }),
-    }),
+    }; },
   },
   {
     name: 'list_bets',

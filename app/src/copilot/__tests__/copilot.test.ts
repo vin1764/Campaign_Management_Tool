@@ -106,7 +106,8 @@ describe.each([['2025', ds25, END25], ['2026 generated', ds26, END26]] as const)
   });
   it('list_tasks / list_bets reflect the workspace', () => {
     expect((run(ctx, 'list_tasks').result as any).tasks.length).toBe(ctx.ws.tasks.length);
-    expect((run(ctx, 'list_bets').result as any).bets.length).toBe(2);
+    expect((run(ctx, 'list_bets').result as any).bets.length).toBe((ctx.ws.bets ?? []).length);
+    expect((run(ctx, 'get_bets').result as any).bets.length).toBe(5); // the plan's five bets
   });
   it('propose_task creates NOTHING and validates its input', () => {
     const before = JSON.stringify(ctx.ws);

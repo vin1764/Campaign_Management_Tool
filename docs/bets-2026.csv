@@ -1,0 +1,6 @@
+name,hypothesis,owner,campaigns,budget_inr,kpi,kpi_target,holdout,expected_lift,scale_threshold,change_threshold,stop_threshold,status
+Bet 1 — peer over paid,Indicators: Paid vs peer: ₹ per expected visitor (live); Ad click rate (live),,Paid Social;Creator Partners,,cost_per_visitor,,,,,,,draft
+Bet 2 — show-up reminders,Indicators: Show-up (outcome) (live); WhatsApp opt-in (entered by owner); D−3 replies (entered by owner); Block rate (entered by owner),,,,show_up_rate,,,,,,,draft
+Bet 3 — referrals,Indicators: Referred per 100 identified (live),,Student Referrals,,identified,,,,,,,draft
+Bet 4 — ambassadors,"Indicators: Gate pass rate, ambassador sign-ups (live); Eligibility pass at sign-up (entered by owner); Sign-ups per ambassador, by pay (entered by owner)",,Campus Ambassadors,,gate_pass_rate,,,,,,,draft
+Bet 5 — registration form,Indicators: Form completion (started → registered) (live),,,,reg_rate,,,,,,,draft

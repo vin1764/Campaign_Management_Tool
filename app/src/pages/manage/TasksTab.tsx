@@ -7,6 +7,7 @@ import { useMemo, useState } from 'react';
 import { addTask, patchTask, type Task, type TaskDraft, type TaskStatus } from '../../engine/workspace';
 import type { Actions, AppState } from '../../state/useApp';
 import { draftError, dueWithin7, isOverdue } from '../../state/taskFilters';
+import { taskCategories } from '../../engine/plan';
 import { Drawer, Info, RowMenu } from '../../ui/layout';
 import { initials, shortDate, when } from '../../ui/listFormat';
 import { peopleNames } from '../../ui/nav';
@@ -28,6 +29,8 @@ export function TasksTab({ st, actions }: { st: AppState; actions: Actions }) {
   const { ws, asOf, s } = st;
   const [filter, setFilter] = useState<Filter>('all');
   const [owner, setOwner] = useState('all');
+  const [category, setCategory] = useState('all');
+  const cats = useMemo(() => taskCategories(st.plan), [st.plan]);
   const [view, setView] = useState<'list' | 'board'>('list');
   const [openId, setOpenId] = useState<string | null>(null);
   const [focusOwner, setFocusOwner] = useState(false);
@@ -43,7 +46,7 @@ export function TasksTab({ st, actions }: { st: AppState; actions: Actions }) {
     all: () => true, overdue: t => isOverdue(t, asOf), soon: t => dueWithin7(t, asOf), mine: t => t.owner === st.me,
   };
   const count = (f: Filter) => ws.tasks.filter(match[f]).length;
-  const shown = ws.tasks.filter(t => match[filter](t) && (owner === 'all' || t.owner === owner))
+  const shown = ws.tasks.filter(t => match[filter](t) && (owner === 'all' || t.owner === owner) && (category === 'all' || (t.category ?? '') === category))
     .sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999') || a.title.localeCompare(b.title));
 
   const patch = (id: string, p: Partial<TaskDraft>) => actions.mutateWs(w => patchTask(w, id, p, st.me));
@@ -83,6 +86,8 @@ export function TasksTab({ st, actions }: { st: AppState; actions: Actions }) {
         </div>
         {owners.length > 1 && <select value={owner} onChange={e => setOwner(e.target.value)} aria-label="Owner" data-testid="owner-filter">
           <option value="all">All owners</option>{owners.map(n => <option key={n} value={n}>{n}</option>)}</select>}
+        {ws.tasks.some(t => t.category) && <select value={category} onChange={e => setCategory(e.target.value)} aria-label="Category" data-testid="category-filter">
+          <option value="all">All categories</option>{cats.filter(c => ws.tasks.some(t => t.category === c.id)).map(c => <option key={c.id} value={c.id}>{c.label}</option>)}</select>}
         <div className="seg" role="group" aria-label="View"><button className={view === 'list' ? 'on' : ''} onClick={() => setView('list')} data-testid="view-list">List</button><button className={view === 'board' ? 'on' : ''} onClick={() => setView('board')} data-testid="view-board">Board</button></div>
         <span className="spacer" />
         <AskButton about={{ section: 'manage-tasks', entities: [], asOf }} />
@@ -154,7 +159,7 @@ function TaskRow({ t, campaign, overdue, onOpen, onCycle, onOwner, onDelete }: {
 
 function TaskDrawer({ t, st, names, focusOwner, onPatch, onDelete, onClose }: { t: Task; st: AppState; names: string[]; focusOwner: boolean; onPatch: (p: Partial<TaskDraft>) => void; onDelete: () => void; onClose: () => void }) {
   const [title, setTitle] = useState(t.title);
-  const progress = kpiProgress(st.ds, st.s, t);
+  const progress = kpiProgress(st.ds, st.s, t, st.pc);
   const commitTitle = () => { const v = title.trim(); if (v && v !== t.title) onPatch({ title: v }); else setTitle(t.title); };
   const by = t.created_by === 'ai' ? 'the Copilot (confirmed by a person)' : t.created_by === 'seed' ? 'the diagnosis (sample task)' : 'a person';
   // created by + date is the first history entry (said once)
@@ -169,6 +174,8 @@ function TaskDrawer({ t, st, names, focusOwner, onPatch, onDelete, onClose }: { 
         <span>Deadline</span><input type="date" value={t.due ?? ''} onChange={e => onPatch({ due: e.target.value || null })} data-testid="d-due" />
         <span>Campaign</span><select value={t.campaign_id ?? ''} onChange={e => onPatch({ campaign_id: e.target.value || null })} data-testid="d-campaign">
           <option value="">All campaigns</option>{st.s.campaigns.map(c => <option key={c.campaign_id} value={c.campaign_id}>{c.campaign_name}</option>)}</select>
+        <span>Category</span><select value={t.category ?? ''} onChange={e => onPatch({ category: e.target.value || null })} data-testid="d-category">
+          <option value="">None</option>{taskCategories(st.plan).map(c => <option key={c.id} value={c.id}>{c.label}</option>)}</select>
         <span>Priority</span><select value={t.priority} onChange={e => onPatch({ priority: e.target.value as Task['priority'] })} data-testid="d-priority">{(['P0', 'P1', 'P2'] as const).map(p => <option key={p} value={p}>{PRIORITY_LABEL[p]}</option>)}</select>
       </div>
       <datalist id="drawer-people">{names.map(n => <option key={n} value={n} />)}</datalist>
@@ -177,8 +184,9 @@ function TaskDrawer({ t, st, names, focusOwner, onPatch, onDelete, onClose }: { 
         {progress && <KpiBar p={progress} />}
         <div className="dfields">
           <span>Metric</span><select value={t.kpi_metric?.metric ?? ''} data-testid="d-kpi-metric"
-            onChange={e => { const m = e.target.value; if (!m) { onPatch({ kpi_metric: null, kpi_baseline: null }); return; } const ref = { metric: m, campaign_id: t.campaign_id }; onPatch({ kpi_metric: ref, kpi_baseline: kpiValue(st.ds, st.s, ref), kpi_baseline_at: st.asOf }); }}>
-            <option value="">None</option>{KPI_METRICS.map(m => <option key={m} value={m}>{kpiMeta(m)?.label ?? m}</option>)}</select>
+            onChange={e => { const m = e.target.value; if (!m) { onPatch({ kpi_metric: null, kpi_baseline: null }); return; } const ref = { metric: m, campaign_id: t.campaign_id }; onPatch({ kpi_metric: ref, kpi_baseline: kpiValue(st.ds, st.s, ref, st.pc), kpi_baseline_at: st.asOf }); }}>
+            <option value="">None</option>{KPI_METRICS.map(m => <option key={m} value={m}>{kpiMeta(m)?.label ?? m}</option>)}
+            {st.plan.bets.flatMap(b => b.indicators.map(i => <option key={i.id} value={`ind:${i.id}`}>{`${b.name}: ${i.label}`}</option>))}</select>
           <span>Target{progress?.unit === 'share' ? ' (%)' : progress?.unit === 'inr' ? ' (₹)' : ''}</span><input type="number" defaultValue={t.kpi_target == null ? '' : progress?.unit === 'share' ? Math.round(t.kpi_target * 1000) / 10 : t.kpi_target} key={`kt-${t.kpi_target}`} data-testid="d-kpi-target"
             onBlur={e => { const raw = e.target.value === '' ? null : Number(e.target.value); const v = raw == null ? null : progress?.unit === 'share' ? raw / 100 : raw; if (v !== (t.kpi_target ?? null) && (v === null || Number.isFinite(v))) onPatch({ kpi_target: v }); }} />
           <span>Note</span><textarea rows={2} style={{ width: '100%', resize: 'vertical' }} defaultValue={t.kpi ?? ''} key={`k-${t.kpi}`} onBlur={e => { if (e.target.value !== (t.kpi ?? '')) onPatch({ kpi: e.target.value }); }} />
@@ -218,7 +226,7 @@ function KpiBar({ p }: { p: KpiProgress }) {
 /** one line: KPIs tracked / met / improving, then the open tasks per owner (click to filter) */
 function SummaryStrip({ st, owner, onOwner }: { st: AppState; owner: string; onOwner: (o: string) => void }) {
   const open = st.ws.tasks.filter(t => t.status !== 'done');
-  const prog = st.ws.tasks.map(t => kpiProgress(st.ds, st.s, t)).filter((x): x is KpiProgress => !!x);
+  const prog = st.ws.tasks.map(t => kpiProgress(st.ds, st.s, t, st.pc)).filter((x): x is KpiProgress => !!x);
   const byOwner = [...open.reduce((m, t) => m.set(t.owner, (m.get(t.owner) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1]);
   return (
     <div className="summary-strip" data-testid="task-summary">

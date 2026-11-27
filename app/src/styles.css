@@ -603,3 +603,20 @@ button.decision.apply-pill:hover { filter: brightness(.95); text-decoration: und
 .plan-line { margin: 0 0 6px; font-size: 13px; }
 .conflict { color: var(--warn); font-size: 12px; white-space: nowrap; }
 .plan-table th.bar-col, .plan-table td.bar-col { width: 22%; min-width: 140px; }
+.not-doing { margin: 0; padding-left: 18px; font-size: 13px; }
+.not-doing li { margin: 2px 0; }
+.ind { border-top: 1px solid var(--line); padding: 8px 0; }
+.ind-head { display: flex; align-items: baseline; gap: 8px; }
+.ind-head .dot { transform: translateY(1px); flex: none; }
+.ind-head .hint { font-size: 12px; }
+.ind-v { margin-left: auto; font-weight: 600; }
+.ind-body { font-size: 13px; margin: 4px 0 0 18px; }
+.ind-actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; }
+.ind-actions input { width: 120px; }
+.lrow > .dot { flex: none; margin-right: 10px; }
+.section-head { margin: var(--s4, 16px) 0 8px; }
+.section-head h3 { margin: 0; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 2px; }
+.pace-rule { display: flex; align-items: center; gap: 8px; width: 100%; font-size: 13px; }
+.pace-rule .dot { flex: none; }
+.guard .bad { color: var(--bad); }
+.plan-json { width: 100%; min-height: 420px; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; }

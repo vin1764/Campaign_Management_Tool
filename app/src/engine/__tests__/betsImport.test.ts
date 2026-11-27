@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildDataset, type SourcePack } from '../data';
 import { BET_COLUMNS, importBets, parseCsv, readBetRecords, replaceDraftBets } from '../betsImport';
-import { seedBets } from '../bets';
+import type { Bet } from '../bets';
 import { snapshot } from '../metrics';
 import { repoFile } from './helpers';
 
@@ -39,8 +39,24 @@ describe('bets import', () => {
     expect(r.bets[0].kpi_target).toBe(2500);
   });
   it('confirm replaces the placeholder drafts and keeps the team\'s own bets', () => {
-    const own = { ...seedBets()[0], id: 'mine', label: undefined, name: 'Ours' };
-    const out = replaceDraftBets([...seedBets(), own], importBets(readBetRecords(template).records, s).bets);
+    const legacy = ({ id: 'B-draft', name: 'Bet 1 — draft', hypothesis: '', owner: 'Growth lead', budget_inr: null, campaign_ids: [], kpi: 'show_up_rate', kpi_target: null, holdout: '', expected_lift: '', thresholds: { scale: null, change: null, stop: null }, status: 'draft', notes: '', created_at: '2025-01-01T00:00:00Z', label: 'Sample' } as Bet);
+    const own = { ...legacy, id: 'mine', label: undefined, name: 'Ours' };
+    const out = replaceDraftBets([legacy, own], importBets(readBetRecords(template).records, s).bets);
     expect(out.map(b => b.name)).toEqual(['Ours', 'Personal reminder from the person who brought them']);
+  });
+});
+
+describe('docs/bets-2026.csv: the plan bets in the import format', async () => {
+  const { planBetsToCsv } = await import('../betsImport');
+  const { PLAN_DEFAULT } = await import('../plan');
+  const { existsSync, writeFileSync } = await import('node:fs');
+  const csv = planBetsToCsv(PLAN_DEFAULT, s);
+  const file = repoFile('docs/bets-2026.csv');
+  if (process.env.WRITE_DOCS || !existsSync(file)) writeFileSync(file, csv);
+  it('is generated from plan-2026.json (never hand-typed) and imports without errors', () => {
+    expect(readFileSync(file, 'utf8')).toBe(csv);
+    const r = importBets(readBetRecords(csv).records, s);
+    expect(r.errors).toEqual([]);
+    expect(r.bets.map(b => b.name)).toEqual(PLAN_DEFAULT.bets.map(b => b.name));
   });
 });

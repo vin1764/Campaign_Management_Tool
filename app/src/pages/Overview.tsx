@@ -20,7 +20,8 @@ import { TaskForm } from './manage/TaskForm';
 import { FunnelTable } from '../ui/FunnelTable';
 import { decisionLabel, FUNNEL_SUB, TIP } from '../ui/glossary';
 import { weekActions } from '../ui/actions';
-import { PlanCards, planVerdict, usePlanView } from './PlanCards';
+import { PlanCards } from './PlanCards';
+import { planVerdict, usePlanView } from '../ui/planView';
 
 const axisNum = (v: number) => (Math.abs(v) >= 1e5 ? `${(v / 1e5).toFixed(1)}L` : Math.abs(v) >= 1e3 ? `${(v / 1e3).toFixed(0)}k` : String(v));
 
@@ -134,7 +135,7 @@ export function Overview({ st, actions }: { st: AppState; actions: Actions }) {
         </Card>
       </div>
 
-      <PlanCards st={st} />
+      <PlanCards st={st} actions={actions} />
 
       <details className="more panel more-line" data-testid="overview-details">
         <summary data-testid="details-overview-more">More detail: targets, projection, visitors, trends, history</summary>

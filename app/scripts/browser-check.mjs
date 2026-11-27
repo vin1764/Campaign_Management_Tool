@@ -152,7 +152,7 @@ async function checkScreens(label, exp) {
     && (await page.locator('[data-testid="week-action"] .ar-sub').first().innerText()) === 'Most in Paid Social (240) and Creator Partners (115)' && !acts.some(a => /^Stop or cut|^Cut the cost/.test(a)), acts.join(' | '));
   // ---- the 2026 plan layer (Part 1): plan values labelled, last edition computed, pace and guardrails
   check(`[${label}] overview plan: "2026 plan" card labelled "Plan (Part 1)" with the estimate marker; 5 tier rows; the actual row is computed`,
-    (await page.locator('[data-testid="plan-card"] [data-testid="plan-badge"] .mk-assumption').count()) >= 1 && (await page.locator('[data-testid="plan-tiers"] tbody tr').count()) === 5
+    (await page.locator('[data-testid="plan-cards"] .section-head [data-testid="plan-badge"] .mk-assumption').count()) === 1 && (await page.locator('[data-testid="plan-tiers"] tbody tr').count()) === 5
     && (await text('[data-testid="tier-actual"]')).includes(exp.visitors.toLocaleString('en-IN')), await text('[data-testid="plan-tiers"]'));
   check(`[${label}] overview plan: values not in the plan file say "pending" (never guessed)`, (await page.locator('[data-testid="plan-tiers"] [data-testid="plan-pending"]').count()) > 0);
   check(`[${label}] overview plan: pace chart with base, stretch and confirmed lines; the status states the plan rule`, (await page.locator('[data-testid="pace-chart"] .recharts-line').count()) === 3
@@ -513,9 +513,54 @@ const planAfter = await page.locator('[data-testid="plan-table"] tbody tr', { ha
 await go('manage/tasks', '[data-testid="tasks-table"]');
 check('apply: Undo restores the plan (no longer fixing) and removes the untouched tasks', !planAfter.includes('fixing') && (await page.locator('[data-testid="task-row"]').count()) === tasksBeforeApply, planAfter);
 
-// ---- Bets: two Sample drafts; a new running bet shows its live KPI and a suggestion
-await go('manage/bets', '[data-testid="bets"]');
-check('bets: two placeholder drafts (sample tooltip, no badge), one line each', (await page.locator('[data-testid="bet-card"][data-sample="1"]').count()) === 2 && (await page.locator('[data-testid="bets"] .badge').count()) === 0);
+// ---- The five 2026 bets (plan): live + manual indicators, flags from the plan rules, Create task, Not doing, funding
+await go('manage/bets', '[data-testid="plan-bets"]');
+check('plan bets: five bets from the plan file, labelled "Plan (Part 1)", funded totals from the plan', (await page.locator('[data-testid="plan-bet"]').count()) === 5
+  && (await page.locator('[data-testid="plan-bets"] [data-testid="plan-badge"]').count()) >= 1 && /₹20,500 funded, 8\.1 of ~10 owner-weeks/.test(await text('[data-testid="bets-funding"]')) && /1\.9 in reserve/.test((await page.locator('[data-testid="bets-funding"]').getAttribute('title')) ?? ''), await text('[data-testid="bets-funding"]'));
+check('plan bets: no placeholder drafts any more (the plan replaced them)', (await page.locator('[data-testid="bet-card"][data-sample="1"]').count()) === 0);
+await page.locator('[data-testid="plan-bet"]').nth(1).click();
+await page.waitForSelector('[data-testid="plan-bet-drawer"]');
+const inds = page.locator('[data-testid="plan-bet-drawer"] [data-testid="indicator"]');
+check('plan bets: bet 2 has a live show-up value and manual indicators "entered by owner"', /\d+(\.\d)?%/.test(await inds.first().locator('[data-testid="indicator-value"]').innerText()) && /entered by owner/.test(await inds.nth(1).innerText()), await inds.first().innerText());
+await inds.nth(1).locator('[data-testid="indicator-input"]').fill('42');
+await inds.nth(1).locator('[data-testid="indicator-save"]').click();
+await page.waitForTimeout(300);
+check('plan bets: a manual weekly value is stored with who and when', (await inds.nth(1).locator('[data-testid="indicator-value"]').innerText()) === '42.0%' && /Entered by .+, \d{4}-\d{2}-\d{2}/.test(await inds.nth(1).locator('[data-testid="indicator-entered"]').innerText()), await inds.nth(1).innerText());
+check('plan bets: no rules yet → "Rule pending", no Create task offered', /Rule pending/.test(await inds.first().innerText()) && (await page.locator('[data-testid="indicator-task"]').count()) === 0);
+await page.click('[data-testid="drawer-close"]');
+// a plan rule (edited in the app) turns bet 1's ratio red → Create task (owner = bet owner, KPI = that indicator, due as-of + 7)
+await go('settings', '[data-testid="settings-page"]');
+await page.click('[data-testid="details-settings-advanced"]');
+await page.click('[data-testid="plan-edit"]');
+const planJson = JSON.parse(await page.locator('[data-testid="plan-json"]').inputValue());
+planJson.bets[0].owner = 'APM';
+planJson.bets[0].indicators[0].rules = { scale: { op: '<=', value: 1.5 }, change: { op: '>', value: 1.5 }, stop: { op: '>=', value: 2.5, action: 'Move paid money to peer channels' } };
+await page.fill('[data-testid="plan-json"]', JSON.stringify(planJson, null, 2));
+await page.click('[data-testid="plan-save"]');
+await go('manage/bets', '[data-testid="plan-bets"]');
+check('plan bets: after the plan edit, bet 1 shows a red flag in its row', (await page.locator('[data-testid="plan-bet"]').first().getAttribute('data-flag')) === 'red');
+await page.locator('[data-testid="plan-bet"]').first().click();
+await page.waitForSelector('[data-testid="plan-bet-drawer"]');
+check('plan bets: the red indicator states the rule and the action', /Stop — Stop if ≥ 2\.5×\. Move paid money to peer channels/.test(await page.locator('[data-testid="indicator"]').first().innerText()), await page.locator('[data-testid="indicator"]').first().innerText());
+await page.locator('[data-testid="indicator-task"]').first().click();
+await page.click('[data-testid="drawer-close"]');
+await go('manage/tasks', '[data-testid="tasks-table"]');
+await page.locator('[data-testid="task-row"]', { hasText: 'Move paid money to peer channels' }).first().click();
+await page.waitForSelector('[data-testid="task-drawer"]');
+check('plan bets: the task has owner APM, category bet 1, the indicator as KPI and a deadline 7 days after the as-of date',
+  (await page.locator('[data-testid="d-owner"]').inputValue()) === 'APM' && (await page.locator('[data-testid="d-category"]').inputValue()) === 'bet1'
+  && (await page.locator('[data-testid="d-kpi-metric"]').inputValue()) === 'ind:b1-ratio' && (await page.locator('[data-testid="d-due"]').inputValue()) === '2025-04-27' && (await page.locator('[data-testid="kpi-progress"]').count()) === 1);
+await page.click('[data-testid="drawer-close"]');
+check('plan bets: bets are task categories (filter)', (await page.locator('[data-testid="category-filter"] option').allInnerTexts()).some(o => /Bet 1/.test(o)));
+await go('settings', '[data-testid="settings-page"]');
+await page.click('[data-testid="details-settings-advanced"]');
+await page.click('[data-testid="plan-edit"]');
+await page.click('[data-testid="plan-reset"]');
+await go('manage/bets', '[data-testid="plan-bets"]');
+check('plan: "Reset to the plan file" restores the shipped plan (bet 1 no longer red)', (await page.locator('[data-testid="plan-bet"]').first().getAttribute('data-flag')) !== 'red');
+await page.click('[data-testid="details-bets-not-doing"]');
+check('plan bets: "Not doing" lists shuttle, refundable deposit, early sign-up nudges, more creator money', /Shuttle[\s\S]*Refundable deposit[\s\S]*Early sign-up nudges[\s\S]*More creator money/.test(await text('[data-testid="not-doing"]')));
+// ---- team experiments (beyond the plan): a new running bet shows its live KPI and a suggestion
 await page.click('[data-testid="new-bet"]');
 await page.fill('[data-testid="bet-name"]', 'Browser-check bet');
 await page.selectOption('[data-testid="bet-kpi"]', 'show_up_rate');
@@ -538,7 +583,7 @@ check('bets import: the template previews with no errors', (await page.locator('
 await page.click('[data-testid="import-confirm"]');
 await page.waitForTimeout(300);
 const betNames = await page.locator('[data-testid="bet-card"] .lt').allInnerTexts();
-check('bets import: replaces the two drafts, keeps the team\'s own bet', betNames.some(n => /Personal reminder/.test(n)) && betNames.some(n => /Browser-check bet/.test(n)) && (await page.locator('[data-testid="bet-card"][data-sample="1"]').count()) === 0, betNames.join(' | '));
+check('bets import: adds the imported bet, keeps the team\'s own bet', betNames.some(n => /Personal reminder/.test(n)) && betNames.some(n => /Browser-check bet/.test(n)) && (await page.locator('[data-testid="bet-card"][data-sample="1"]').count()) === 0, betNames.join(' | '));
 const badCsv = path.join(os.tmpdir(), 'bad-bets.csv');
 (await import('node:fs')).writeFileSync(badCsv, 'name,kpi\nX,nope');
 await page.setInputFiles('[data-testid="import-bets-input"]', badCsv);
@@ -720,8 +765,8 @@ await page.locator('[data-testid="problem-menu"]').first().click(); await page.l
 await go('manage/campaigns', '[data-testid="campaigns-table"]');
 const campName = (await page.locator('[data-testid="campaign-row"] .lt').first().innerText()).trim();
 await page.locator('[data-testid="campaign-menu"]').first().click(); await page.locator('[data-testid="campaign-ask"]').first().click(); await chipThen('manage campaign row', campName);
-await go('manage/bets', '[data-testid="bets"]');
-await page.locator('[data-testid="bet-menu"]').first().click(); await page.locator('[data-testid="bet-ask"]').first().click(); await chipThen('bet row', 'Bet');
+await go('manage/bets', '[data-testid="plan-bets"]');
+await page.locator('[data-testid="plan-bet-menu"]').first().click(); await page.locator('[data-testid="plan-bet-ask"]').first().click(); await chipThen('bet row', 'Bet 1');
 check('ask: row variants (Channels campaign, Diagnose problem, Manage campaign, bet) name their entity in the chip', askBad.length === 0, askBad.join(' | '));
 check('ask: clicking Ask never calls the model (0 /api/chat requests until a suggestion is picked or a question typed)', askPosts.length === 0, String(askPosts.length));
 // pick a suggestion: the About line (section + entity + as-of) is in the request; the answer shows the chip
