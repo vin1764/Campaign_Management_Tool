@@ -6,6 +6,7 @@ import { addDays, eventDays, istDate, type Dataset, type Edit } from './data';
 import { DEFAULT_ASSUMPTIONS, withDefaults, type Assumptions } from './config';
 import { fullSnapshot } from './insights';
 import { seedBets, type Bet } from './bets';
+import type { BetEntry, PlanConfig } from './plan';
 
 export type TaskStatus = 'todo' | 'doing' | 'done';
 export interface Task {
@@ -26,6 +27,8 @@ export interface Task {
   kpi_metric?: KpiRef | null;
   kpi_baseline?: number | null;
   kpi_baseline_at?: string;
+  /** task category: a bet id ("bet1") or a fix ID from the plan; null = none */
+  category?: string | null;
 }
 export interface TaskEvent { at: string; by: string; text: string }
 export interface CampaignMeta { status: 'active' | 'scaling' | 'fixing' | 'paused' | 'stopped'; planned_budget_inr: number | null; notes: string }
@@ -41,6 +44,10 @@ export interface Workspace {
   bets?: Bet[];
   /** decisions applied to the plan (engine/decisions.ts); optional so older saves load */
   decisions?: DecisionRecord[];
+  /** the plan (Part 1) as edited in the app; absent = src/config/plan-2026.json as shipped */
+  plan?: PlanConfig;
+  /** weekly values the bet owners enter for manual indicators (with who and when) */
+  betEntries?: BetEntry[];
   // NOTE: copilot conversations are NOT part of the workspace: they stay in each browser (src/copilot/session.ts).
   // Older saves may still carry a `copilot` field; normalizeWorkspace() drops it.
 }

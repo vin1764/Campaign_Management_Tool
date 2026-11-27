@@ -590,3 +590,16 @@ button.decision.apply-pill:hover { filter: brightness(.95); text-decoration: und
 .lrow.undone { opacity: .55; }
 .lrow .lt .decision { margin-right: 4px; }
 .btn.ask-btn[data-testid="row-ask"] { margin-left: 8px; }
+
+/* ---- plan layer (Part 1) */
+.badge.plan { margin-left: 8px; font-weight: 500; color: var(--assume); border-color: #e9d6ae; background: #fbf5ea; vertical-align: 2px; }
+.badge.plan .mk { margin-left: 4px; }
+.dot.ok { background: var(--good, #2f855a); }
+.guardrails { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.guard { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font-size: 13px; }
+.guard .dot { flex: none; transform: translateY(1px); }
+.guard .gk { color: var(--muted); }
+.guard .gv { margin-left: auto; white-space: nowrap; }
+.plan-line { margin: 0 0 6px; font-size: 13px; }
+.conflict { color: var(--warn); font-size: 12px; white-space: nowrap; }
+.plan-table th.bar-col, .plan-table td.bar-col { width: 22%; min-width: 140px; }

@@ -3,6 +3,9 @@ import { buildDataset, istDate, type Dataset, type Edit, type SourcePack } from 
 import { snapshot, type Snapshot } from '../engine/metrics';
 import type { ImportResult } from '../engine/importXlsx';
 import { seedWorkspace, type Workspace } from '../engine/workspace';
+import { isFinished, referenceRates, type ReferenceRates } from '../engine/pace';
+import { PLAN_DEFAULT, type PlanConfig } from '../engine/plan';
+import type { PlanCtx } from '../engine/taskKpi';
 import { forgetConversation } from '../copilot/session';
 import { browserKV } from '../copilot/guard';
 import { emptyDoc, ensureWorkspace, ORIGINAL_KEY, updateSettings, updateWorkspace, type AppDoc } from './appDoc';
@@ -21,6 +24,12 @@ export interface AppState {
   shared: boolean;
   /** increments on Reset to original */
   resets: number;
+  /** PLAN (Part 1): the workspace's edited plan, else src/config/plan-2026.json */
+  plan: PlanConfig;
+  /** the finished edition the pace and forecast lean on: the active data if it has finished, else the original 2025 data */
+  ref: ReferenceRates | null;
+  /** plan + reference + owners' entries, for bet-indicator KPIs */
+  pc: PlanCtx;
 }
 
 const dateRange = (ds: Dataset) => {
@@ -115,6 +124,16 @@ export function useApp() {
   const range = useMemo(() => (ds ? dateRange(ds) : { min: '', max: '' }), [ds]);
   const asOf = active && doc ? clamp(doc.settings.asOf[active.key], range) : '';
   const s = useMemo(() => (ds && asOf && ws ? snapshot(ds, asOf, ws.assumptions) : null), [ds, asOf, ws?.assumptions]); // eslint-disable-line
+  // reference edition for the plan's pace: the active data once it has finished, else the original (fetched once)
+  const [origPack, setOrigPack] = useState<SourcePack | null>(null);
+  const activeFinished = useMemo(() => (ds ? isFinished(ds) : false), [ds]);
+  useEffect(() => {
+    if (!ds || activeFinished || origPack) return;
+    (async () => { try { setOrigPack(original.current ?? (original.current = await fetchOriginal())); } catch { /* pace shows "no reference" */ } })();
+  }, [ds, activeFinished, origPack]);
+  const ref = useMemo(() => (!ds ? null : activeFinished ? referenceRates(ds, ws?.assumptions) : origPack ? referenceRates(buildDataset(origPack)) : null), [ds, activeFinished, origPack, ws?.assumptions]); // eslint-disable-line
+  const plan = ws?.plan ?? PLAN_DEFAULT;
+  const pc = useMemo<PlanCtx>(() => ({ plan, ref, entries: ws?.betEntries ?? [] }), [plan, ref, ws?.betEntries]);
 
   // ---- actions
   const mutateWs = useCallback((fn: (w: Workspace) => Workspace) => {
@@ -162,7 +181,7 @@ export function useApp() {
     setResets(n => n + 1);
   }, []);
 
-  const state: AppState | null = active && doc && ws && ds && s ? { active, doc, ws, ds, s, asOf, range, me: doc.settings.me, save, shared, resets } : null;
+  const state: AppState | null = active && doc && ws && ds && s ? { active, doc, ws, ds, s, asOf, range, me: doc.settings.me, save, shared, resets, plan, ref, pc } : null;
   return { phase, fatal, state, actions: { mutateWs, setAsOf, setMe, applyEdit, undoEdit, resetEdits, readUpload, acceptUpload, resetToOriginal } };
 }
 

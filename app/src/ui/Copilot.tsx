@@ -20,7 +20,7 @@ type Status = { kind: 'checking' } | { kind: 'ready'; model: string } | { kind: 
 const TOOL_LABEL: Record<string, string> = {
   get_overview: 'Overview figures', get_campaigns: 'Campaign table', diagnose: 'Diagnosis (biggest win and flags)', get_leaks: 'Where we lose people',
   get_signal_lifts: 'Signals that predict who comes', simulate_reallocation: 'Budget simulator', query: 'Data query', calculate: 'Calculator',
-  get_schema: 'What the data contains', list_tasks: 'Tasks', list_bets: 'Bets', propose_task: 'Task proposal', propose_decision: 'Decision preview', list_decisions: 'Decision log',
+  get_schema: 'What the data contains', list_tasks: 'Tasks', list_bets: 'Bets', propose_task: 'Task proposal', propose_decision: 'Decision preview', list_decisions: 'Decision log', get_plan: '2026 plan and pace', get_bets: 'Bets and their flags',
 };
 
 // ---- minimal, safe markdown: paragraphs, headings, bullet / numbered lists, short tables, **bold**, *italic*, `code`
@@ -163,7 +163,7 @@ export function CopilotPanel({ open, onClose, st, actions }: { open: boolean; on
   const update = (fn: (c: CopilotState) => CopilotState) => setConversation(fn(convRef.current));
   const { turns, history } = conversation;
   const starters = useMemo(() => starterQuestions(st.ds, st.s).slice(0, 4), [st.ds, st.s]);
-  const ctx: ToolContext = { ds: st.ds, s: st.s, ws: st.ws, asOf: st.asOf, datasetLabel: st.active.kind === 'original' ? 'Original dataset' : `Uploaded: ${st.active.fileName}` };
+  const ctx: ToolContext = { ds: st.ds, s: st.s, ws: st.ws, asOf: st.asOf, datasetLabel: st.active.kind === 'original' ? 'Original dataset' : `Uploaded: ${st.active.fileName}`, ref: st.ref };
 
   useEffect(() => {
     if (!open || status.kind !== 'checking') return;

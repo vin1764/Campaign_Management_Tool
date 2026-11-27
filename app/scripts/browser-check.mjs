@@ -150,6 +150,16 @@ async function checkScreens(label, exp) {
   check(`[${label}] overview: no "Targets in force" line and no You picker in the top bar`, !(await text('.page-head')).includes('Targets in force') && (await page.locator('.topbar select').count()) === 0);
   if (label === '2025') check('[2025] overview: the first action is a plain action merged across the flagged campaigns; no cost action (the money card shows the decision)', acts[0] === 'Send show-up reminders to confirmed people'
     && (await page.locator('[data-testid="week-action"] .ar-sub').first().innerText()) === 'Most in Paid Social (240) and Creator Partners (115)' && !acts.some(a => /^Stop or cut|^Cut the cost/.test(a)), acts.join(' | '));
+  // ---- the 2026 plan layer (Part 1): plan values labelled, last edition computed, pace and guardrails
+  check(`[${label}] overview plan: "2026 plan" card labelled "Plan (Part 1)" with the estimate marker; 5 tier rows; the actual row is computed`,
+    (await page.locator('[data-testid="plan-card"] [data-testid="plan-badge"] .mk-assumption').count()) >= 1 && (await page.locator('[data-testid="plan-tiers"] tbody tr').count()) === 5
+    && (await text('[data-testid="tier-actual"]')).includes(exp.visitors.toLocaleString('en-IN')), await text('[data-testid="plan-tiers"]'));
+  check(`[${label}] overview plan: values not in the plan file say "pending" (never guessed)`, (await page.locator('[data-testid="plan-tiers"] [data-testid="plan-pending"]').count()) > 0);
+  check(`[${label}] overview plan: pace chart with base, stretch and confirmed lines; the status states the plan rule`, (await page.locator('[data-testid="pace-chart"] .recharts-line').count()) === 3
+    && /^(Behind base|Ahead of stretch|On pace)/.test((await text('[data-testid="pace-status"]')).trim()), await text('[data-testid="pace-status"]'));
+  check(`[${label}] overview plan: three guardrails (busiest day, spend vs plan, ₹ per visitor)`, (await page.locator('[data-testid="guardrails"] .guard').count()) === 3);
+  if (label === '2025') check('[2025] overview plan: replaying 2025 → behind the base pace; the action is the plan rule (spend the reserve)', (await text('[data-testid="pace-status"]')).includes('Behind base') && /reserve/.test(await text('[data-testid="pace-action"]'))
+    && (await text('[data-testid="guard-busiest-day"]')).includes('1,430') && (await text('[data-testid="verdict"] p')).includes('Plan: behind base pace'), await text('[data-testid="pace-status"]'));
   check(`[${label}] overview: action rows ≤ 60 characters`, acts.every(a => a.length <= 60), acts.join(' | '));
   check(`[${label}] overview: identified counts only people identified by the deadline`, (await kpi('target-identified')) === exp.identified, String(await kpi('target-identified')));
   if (exp.identifiedAfter) check(`[${label}] overview: identified card shows the deadline split with walk-ins`, (await text('[data-testid="split-identified"]')).replace(/[DA]/g, '').includes(`+${exp.identifiedAfter.toLocaleString('en-IN')} walk-ins at the gate`), await text('[data-testid="split-identified"]'));
@@ -193,6 +203,9 @@ async function checkScreens(label, exp) {
   await page.waitForSelector('[data-testid="persona-table"]');
   const names = (await page.locator('[data-testid="persona-table"] tbody td:first-child b').allInnerTexts()).map(x => x.trim());
   const pt = await text('[data-testid="persona-table"] tbody');
+  check(`[${label}] channels: persona view shows attend, show-up, spend → plan, base visitors and the plan's call`, await (async () => { const hs = (await page.locator('[data-testid="persona-table"] thead th').allInnerTexts()).join('|'); return ['Attend', 'Show-up', 'Spend → plan', 'Base visitors', 'Call'].every(h => hs.includes(h)); })()
+    && (await page.locator('[data-testid="persona-table"] thead [data-testid="plan-badge"]').count()) === 1, (await page.locator('[data-testid="persona-table"] thead th').allInnerTexts()).join('|'));
+  if (label === '2025') check('[2025] channels: personas carry the plan calls (Double down, Grow partners, Cheap small, Cut and fix)', ['Double down', 'Grow partners', 'Cheap, small', 'Cut and fix'].every(c => pt.includes(c)), pt.slice(0, 300));
   check(`[${label}] channels: persona view ${exp.unmapped ? 'shows Unmapped' : 'has no Unmapped'}`, exp.unmapped ? names.includes('Unmapped') && pt.includes(exp.unmapped) : !names.includes('Unmapped'), names.join(','));
 
   // ---- Diagnose
@@ -479,6 +492,7 @@ await shot('19-apply-stop.png');
 await page.click('[data-testid="apply-confirm"]');
 await page.waitForSelector('[data-testid="apply-done"]');
 await page.click('[data-testid="table-plan"]');
+check('channels plan view: a 2026 base / stretch column from the plan file next to spend', (await page.locator('[data-testid="plan-table"] [data-testid="plan-2026"]').count()) === (await page.locator('[data-testid="plan-table"] tbody tr').count()) - 1);
 const planRow = page.locator('[data-testid="plan-table"] tbody tr', { hasText: stopName });
 check('apply: the Plan view shows the campaign as fixing; Unallocated is shown', (await planRow.innerText()).includes('fixing') && (await page.locator('[data-testid="plan-unallocated"]').count()) === 1);
 await go('overview', '[data-testid="kpi-visitors"]');

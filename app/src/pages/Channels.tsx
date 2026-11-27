@@ -8,6 +8,8 @@ import { COST_LABELS, defaultCampaignOrder, outcomeShares, personaOfChannel, per
 import type { Actions, AppState } from '../state/useApp';
 import { ApplyDecisionSheet } from './ApplyDecision';
 import { planView } from '../engine/decisions';
+import { personaPlanRows } from '../engine/personaPlan';
+import { PlanBadge } from './PlanCards';
 import { fmt } from '../ui/format';
 import { Mark, Num } from '../ui/Num';
 import { Card, Info, Verdict } from '../ui/Layout';
@@ -269,27 +271,27 @@ function scatterTitle(pts: { name: string; x: number; y: number }[], bench: numb
 }
 
 function PersonaTable({ st }: { st: AppState }) {
-  const { s } = st;
-  const { rows, configuredButAbsent } = useMemo(() => personaRollup(s), [s]);
+  const { s, plan } = st;
+  const rows = useMemo(() => personaPlanRows(s, plan), [s, plan]);
   const post = s.phase !== 'pre-event';
+  const { configuredButAbsent } = useMemo(() => personaRollup(s), [s]);
+  const na = (kind: string) => <span className="hint">{kind === 'walk-ins' ? '—' : post ? 'n/a' : 'n/a — before event'}</span>;
   return (
     <div className="panel card" data-testid="persona-table">
-      <header className="card-header"><div className="ch-text"><h3>Personas<Info text={`Campaigns grouped by channel id → persona (${s.assumptions.personaSource}; an editable assumption in Settings). Unmapped channels are never dropped.${configuredButAbsent.length ? ` Mapped in Settings but not in this dataset: ${configuredButAbsent.join(', ')}.` : ''}`} /></h3></div></header>
+      <header className="card-header"><div className="ch-text"><h3>Personas: data and the 2026 plan<Info text={`Visitors, attend, show-up, cost and spend are measured in the active data. Plan spend, base visitors and the call are team inputs from the Part 1 plan (src/config/plan-2026.json). Campaigns map to personas by channel id (${s.assumptions.personaSource}; editable in Settings).${configuredButAbsent.length ? ` Mapped but not in this dataset: ${configuredButAbsent.join(', ')}.` : ''} ${TIP.turnUp} ${TIP.attend}`} /></h3></div></header>
       <table className="grid">
-        <thead><tr><th>Persona</th><th>Campaigns</th><th className="r">Identified</th><th className="r">Registered</th><th className="r">Confirmed</th><th className="r">Visitors</th><th className="r" title={TIP.turnUp}>Show-up</th><th className="r" title={TIP.attend}>Attend</th><th className="r">Spend</th><th className="r">Cost / visitor</th></tr></thead>
+        <thead><tr><th>Persona</th><th className="r">Visitors</th><th className="r" title={TIP.attend}>Attend</th><th className="r" title={TIP.turnUp}>Show-up</th><th className="r">₹ / visitor</th><th className="r">Spend → plan</th><th className="r">Base visitors</th><th>Call <PlanBadge /></th></tr></thead>
         <tbody>
           {rows.map(r => (
-            <tr key={r.persona}>
-              <td><b>{r.persona}</b>{r.kind === 'unmapped' && <span className="sub">channels not in any persona: {r.channels.join(', ')}</span>}{r.kind === 'walk-ins' && <span className="sub">walk-ins and other visitors with no campaign</span>}</td>
-              <td>{r.kind === 'walk-ins' ? <span className="hint">—</span> : r.campaigns.map(c => c.name).join(', ') || <span className="hint">none in this dataset</span>}</td>
-              <td className="r"><Num v={r.identified} /></td>
-              <td className="r">{r.registered == null ? <span className="hint">—</span> : <Num v={r.registered} />}</td>
-              <td className="r">{r.confirmed == null ? <span className="hint">—</span> : <Num v={r.confirmed} />}</td>
+            <tr key={r.persona} data-testid={`persona-${r.persona}`}>
+              <td><b>{r.persona}</b><span className="sub">{r.kind === 'walk-ins' ? 'walk-ins and other visitors with no campaign' : r.kind === 'unmapped' ? `not in any persona: ${r.channels.join(', ')}` : r.campaigns.join(', ') || 'none in this dataset'}</span></td>
               <td className="r"><Num v={r.visitors} /></td>
-              <td className="r">{r.showRate == null ? <span className="hint">{r.kind === 'walk-ins' ? '—' : post ? 'n/a' : 'n/a — before event'}</span> : <Num v={r.showRate} f="pct" />}</td>
-              <td className="r">{r.attendRate == null ? <span className="hint">{r.kind === 'walk-ins' ? '—' : post ? 'n/a' : 'n/a — before event'}</span> : <Num v={r.attendRate} f="pct" />}</td>
-              <td className="r"><Num v={r.spend} f="inr" /></td>
-              <td className="r">{r.cpv == null ? <span className="hint">{r.spend <= 0 ? 'n/a — no spend' : post ? 'n/a' : 'n/a — before event'}</span> : <Num v={r.cpv} f="inr" />}</td>
+              <td className="r">{r.attendRate == null ? na(r.kind) : <Num v={r.attendRate} f="pct" />}</td>
+              <td className="r">{r.showRate == null ? na(r.kind) : <Num v={r.showRate} f="pct" />}</td>
+              <td className="r">{r.cpv == null ? <span className="hint">{r.spend <= 0 ? 'no spend' : 'n/a'}</span> : <Num v={r.cpv} f="inr" />}</td>
+              <td className="r">{r.kind !== 'persona' ? <span className="hint">—</span> : <><Num v={r.spend} f="inr" /> → {r.planSpend == null ? <span className="hint" title="Plan spend per channel is pending (Part 1 hand-off)">pending</span> : <Num v={r.planSpend} f="inr" kind="assumption" note="plan value" />}</>}</td>
+              <td className="r">{r.kind !== 'persona' ? <span className="hint">—</span> : r.baseVisitors == null ? <span className="hint" title="Pending: Part 1 hand-off">pending</span> : <Num v={r.baseVisitors} kind="assumption" note="plan value" />}</td>
+              <td>{r.call ?? <span className="hint">—</span>}{r.conflict && <span className="conflict" data-testid="persona-conflict" title={r.conflict}> <span className="dot medium" /> data disagrees</span>}</td>
             </tr>))}
         </tbody>
       </table>
@@ -378,15 +380,19 @@ function PlanTable({ st }: { st: AppState }) {
   const max = Math.max(1, ...p.rows.map(r => Math.max(r.planned, r.spent)));
   return (
     <table className="grid plan-table" data-testid="plan-table">
-      <thead><tr><th>Campaign</th><th className="bar-col" aria-label="planned vs spent" /><th className="r">Spent</th><th className="r">Planned</th><th className="r">Plan status</th></tr></thead>
+      <thead><tr><th>Campaign</th><th className="bar-col" aria-label="planned vs spent" /><th className="r">Spent</th><th className="r">Planned</th><th className="r">Plan status</th><th className="r" title="Base and stretch spend for this channel in the 2026 plan (Part 1)">2026 base / stretch <PlanBadge /></th></tr></thead>
       <tbody>
         {p.rows.map(r => (
           <tr key={r.id} title={st.ws.campaignMeta[r.id]?.planned_budget_inr == null ? 'No planned budget entered: the plan counts what is spent so far' : undefined}>
             <td>{r.name}</td>
             <td className="bar-col"><span className="plan-bar"><i className="planned" style={{ width: `${(r.planned / max) * 100}%` }} /><i className="spent" style={{ width: `${(Math.min(r.spent, max) / max) * 100}%` }} /></span></td>
             <td className="r"><Num v={r.spent} f="inr" /></td><td className="r"><Num v={r.planned} f="inr" /></td><td className="r hint">{r.status}</td>
+            <td className="r" data-testid="plan-2026">{(() => { const ch = st.s.campaigns.find(c => c.campaign_id === r.id)?.channel; const pc = ch ? st.plan.channels[String(ch)] : undefined;
+              if (!pc) return <span className="hint" title="This channel is not in the 2026 plan">not in plan</span>;
+              const v = (x: number | null) => (x == null ? <span className="hint" title="Pending: Part 1 hand-off">pending</span> : <Num v={x} f="inr" kind="assumption" note="plan value" />);
+              return <>{v(pc.base_spend_inr)} / {v(pc.stretch_spend_inr)}</>; })()}</td>
           </tr>))}
-        <tr className="plan-total" data-testid="plan-unallocated"><td><b>Unallocated</b></td><td /><td /><td className="r"><b>{p.unallocated == null ? 'no budget in force' : <Num v={p.unallocated} f="inr" />}</b></td><td className="r hint">{p.budget == null ? '' : <>of <Num v={p.budget} f="inr" /></>}</td></tr>
+        <tr className="plan-total" data-testid="plan-unallocated"><td><b>Unallocated</b></td><td /><td /><td className="r"><b>{p.unallocated == null ? 'no budget in force' : <Num v={p.unallocated} f="inr" />}</b></td><td className="r hint">{p.budget == null ? '' : <>of <Num v={p.budget} f="inr" /></>}</td><td /></tr>
       </tbody>
     </table>
   );

@@ -92,7 +92,7 @@ export async function callModels<T>(models: string[], fn: (model: string, timeou
   if (tried.length && tried.every(a => a.kind === 'quota')) return { ok: false, kind: 'quota', attempts, last };
   return { ok: false, kind: sawRetryable ? 'busy' : 'failed', attempts, last };
 }
-export const ALLOWED_TOOLS = ['get_overview', 'get_campaigns', 'diagnose', 'get_leaks', 'get_signal_lifts', 'simulate_reallocation', 'query', 'calculate', 'get_schema', 'list_tasks', 'list_bets', 'propose_task', 'propose_decision', 'list_decisions'];
+export const ALLOWED_TOOLS = ['get_overview', 'get_campaigns', 'diagnose', 'get_leaks', 'get_signal_lifts', 'simulate_reallocation', 'query', 'calculate', 'get_schema', 'list_tasks', 'list_bets', 'propose_task', 'propose_decision', 'list_decisions', 'get_plan', 'get_bets'];
 
 export const SYSTEM_PROMPT = `You are the Growth Analyst copilot inside a college-fest growth command center. Users: the growth lead, campaign owners and volunteers.
 

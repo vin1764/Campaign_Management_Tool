@@ -20,6 +20,7 @@ import { TaskForm } from './manage/TaskForm';
 import { FunnelTable } from '../ui/FunnelTable';
 import { decisionLabel, FUNNEL_SUB, TIP } from '../ui/glossary';
 import { weekActions } from '../ui/actions';
+import { PlanCards, planVerdict, usePlanView } from './PlanCards';
 
 const axisNum = (v: number) => (Math.abs(v) >= 1e5 ? `${(v / 1e5).toFixed(1)}L` : Math.abs(v) >= 1e3 ? `${(v / 1e3).toFixed(0)}k` : String(v));
 
@@ -74,6 +75,8 @@ export function Overview({ st, actions }: { st: AppState; actions: Actions }) {
   // only actionable items: top recoverable step (merged across campaigns), largest other leak, worst-cost campaign
   const actionsList = useMemo(() => weekActions(s, strip, lk, d.flags, d.recommendations, st.me, { cost: false }), [s, strip, lk, d, st.me]);
   const names = peopleNames(st);
+  const pv = usePlanView(st);
+  const planLine = planVerdict(pv.v, pv.g);
   const saveOne = () => {
     if (!draft) return;
     const problem = draftError(draft); if (problem) { setErr(problem); return; }
@@ -88,7 +91,7 @@ export function Overview({ st, actions }: { st: AppState; actions: Actions }) {
   return (
     <>
       <div className="page-head"><h2>Overview</h2></div>
-      <Verdict text={overviewVerdict(s, progress, strip)} />
+      <Verdict text={[overviewVerdict(s, progress, strip), planLine].filter(Boolean).join(' ')} />
       {done && <div className="msg ok" data-testid="task-created">{done}</div>}
 
       <div className="tiles">
@@ -130,6 +133,8 @@ export function Overview({ st, actions }: { st: AppState; actions: Actions }) {
           </ActionList>
         </Card>
       </div>
+
+      <PlanCards st={st} />
 
       <details className="more panel more-line" data-testid="overview-details">
         <summary data-testid="details-overview-more">More detail: targets, projection, visitors, trends, history</summary>

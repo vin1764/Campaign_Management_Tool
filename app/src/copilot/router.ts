@@ -6,7 +6,8 @@
 const RULES: { tool: string; pattern: RegExp }[] = [
   { tool: 'get_schema', pattern: /\b(why|reason|price|ticket|age|gender|demograph|capacity|feedback|satisf|creative|competitor|weather|location|city)\b/i },
   { tool: 'list_tasks', pattern: /\btasks?\b|overdue|to-?do/i },
-  { tool: 'list_bets', pattern: /\bbets?\b|experiment/i },
+  { tool: 'get_bets', pattern: /\bbets?\b|experiment|indicator|flag/i },
+  { tool: 'get_plan', pattern: /\bplan\b|\bbase\b|stretch|\bpace\b|tier|guardrail|forecast|\bcap\b/i },
   { tool: 'list_decisions', pattern: /decision log|decisions? (we|i|you) (applied|made|took)|applied|undo/i },
   { tool: 'get_signal_lifts', pattern: /signal|predict|why\b.*\b(show|come|came|attend|turn(ed)? up)|why\b.*\bno.?show/i },
   { tool: 'get_leaks', pattern: /leak|waitlist|never finish|unconfirmed|cancel+ed|losing|lost|drop.?off/i },

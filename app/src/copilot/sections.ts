@@ -10,7 +10,7 @@ import { isOverdue } from '../state/taskFilters';
 import { LEAK_NOUN } from '../engine/plain';
 
 export type SectionId =
-  | 'overview-funnel' | 'overview-money' | 'overview-actions'
+  | 'overview-funnel' | 'overview-money' | 'overview-actions' | 'overview-plan'
   | 'channels-chart' | 'channels-table' | 'channels-share' | 'channels-simulator'
   | 'diagnose-steps' | 'diagnose-problems' | 'diagnose-signals'
   | 'manage-tasks' | 'manage-campaigns' | 'manage-bets' | 'manage-edits';
@@ -22,6 +22,7 @@ export const SECTIONS: Record<SectionId, { label: string; tools: string[] }> = {
   'overview-funnel': { label: 'Where we lose people', tools: ['diagnose', 'get_overview'] },
   'overview-money': { label: 'Cost per visitor by campaign', tools: ['get_campaigns'] },
   'overview-actions': { label: 'Actions', tools: ['diagnose', 'get_leaks', 'get_campaigns'] },
+  'overview-plan': { label: '2026 plan and pace', tools: ['get_plan', 'diagnose'] },
   'channels-chart': { label: 'Cost vs show-up chart', tools: ['get_campaigns'] },
   'channels-table': { label: 'Campaigns and decisions', tools: ['get_campaigns'] },
   'channels-share': { label: 'Share of spend vs visitors', tools: ['get_campaigns', 'get_overview'] },
@@ -31,7 +32,7 @@ export const SECTIONS: Record<SectionId, { label: string; tools: string[] }> = {
   'diagnose-signals': { label: 'What predicts turning up', tools: ['get_signal_lifts'] },
   'manage-tasks': { label: 'Tasks', tools: ['list_tasks'] },
   'manage-campaigns': { label: 'Campaigns', tools: ['get_campaigns'] },
-  'manage-bets': { label: 'Bets', tools: ['list_bets'] },
+  'manage-bets': { label: 'Bets', tools: ['get_bets'] },
   'manage-edits': { label: 'Data edits', tools: ['get_overview'] },
 };
 
@@ -86,6 +87,11 @@ export function suggestionsFor(a: About, ds: Dataset, s: Snapshot, ws: Workspace
       add(`What should we ${when} first, and who owns it?`);
       if (top) add(`How would we know the ${STEP_WORD[top.to] ?? 'top'} fix worked?`);
       add('Turn the top action into a task for its owner.');
+      break;
+    case 'overview-plan':
+      add('Why are we below base?');
+      add('What would bring us back on the base pace?');
+      add('Which plan guardrail is closest to breaking?');
       break;
     case 'channels-share':
       add('Which campaign takes a bigger share of spend than of visitors?');

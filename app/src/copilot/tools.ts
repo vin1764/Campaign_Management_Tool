@@ -12,9 +12,13 @@ import type { Snapshot } from '../engine/metrics';
 import { COST_LABELS, personaOfChannel, targetProgress } from '../engine/overview';
 import { calculate, runQuery, tableFields, TIME_FIELD, type QSpec, type QTable } from '../engine/query';
 import type { Workspace } from '../engine/workspace';
+import type { ReferenceRates } from '../engine/pace';
+import { PLAN_TOOLS } from './planTools';
 import { validateArgs, type JSONSchema } from './args';
 
-export interface ToolContext { ds: Dataset; s: Snapshot; ws: Workspace; asOf: string; datasetLabel: string }
+export interface ToolContext { ds: Dataset; s: Snapshot; ws: Workspace; asOf: string; datasetLabel: string;
+  /** the finished edition the plan's pace leans on (the app passes it; absent = the active data if finished) */
+  ref?: ReferenceRates | null }
 export interface TaskProposal { title: string; owner: string; deadline: string | null; campaign_id: string | null; kpi: string; kpi_target: number | null; rationale: string }
 export interface ToolDef { name: string; description: string; parameters: JSONSchema; run: (ctx: ToolContext, args: Record<string, unknown>) => unknown }
 
@@ -285,6 +289,7 @@ export const TOOLS: ToolDef[] = [
       return { status: 'awaiting_user_confirmation', created: false, proposal, instruction: 'Tell the user a task is proposed and waits for their Yes/No in the card. Do not say it was created.' };
     },
   },
+  ...PLAN_TOOLS,
 ];
 
 export const TOOL_NAMES = TOOLS.map(t => t.name);

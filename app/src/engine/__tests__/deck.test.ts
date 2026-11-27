@@ -184,3 +184,19 @@ describe('Rule #1: the same functions work on the 2026 file and the odd upload',
     });
   }
 });
+
+describe('persona view: data next to the plan call; contradictions are said', async () => {
+  const { personaPlanRows } = await import('../personaPlan');
+  it('2025: measured rates + plan calls, no contradiction with the shipped plan', () => {
+    const rows = personaPlanRows(s, PLAN_DEFAULT);
+    expect(rows.find(r => r.persona === 'Scrollers')).toMatchObject({ call: 'Cut and fix', visitors: 515, conflict: null });
+    expect(rows.every(r => r.conflict == null)).toBe(true);
+  });
+  it('a plan that cuts the cheapest persona is flagged; plan spend sums the channels once every channel has one', () => {
+    const plan: PlanConfig = { ...PLAN_DEFAULT, personas: PLAN_DEFAULT.personas.map(p => (p.name === 'Seekers' ? { ...p, call: 'Cut and fix' } : p)), channels: { ...PLAN_DEFAULT.channels, organic: { base_spend_inr: 9000, stretch_spend_inr: 12000 } } };
+    const rows = personaPlanRows(s, plan);
+    expect(rows.find(r => r.persona === 'Seekers')!.conflict).toMatch(/cheapest persona/);
+    expect(rows.find(r => r.persona === 'Seekers')!.planSpend).toBe(9000);
+    expect(rows.find(r => r.persona === 'Crew')!.planSpend).toBeNull();
+  });
+});

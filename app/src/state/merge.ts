@@ -51,6 +51,9 @@ export function mergeWorkspace(base: Workspace | undefined, local: Workspace, re
     tasks: mergeById(base?.tasks, local.tasks, remote.tasks),
     bets: mergeById(base?.bets, local.bets ?? [], remote.bets ?? []),
     decisions: mergeById(base?.decisions, local.decisions ?? [], remote.decisions ?? []),
+    betEntries: mergeById(base?.betEntries, local.betEntries ?? [], remote.betEntries ?? []),
+    // the plan: whoever changed it since the common base wins (an untouched local plan takes the remote one, even when both bases are unset)
+    plan: same(local.plan, base?.plan) ? remote.plan : local.plan,
     campaignMeta: mergeRecord(base?.campaignMeta, local.campaignMeta, remote.campaignMeta),
     assumptions: mergeValue(base?.assumptions, local.assumptions, remote.assumptions),
     activity: mergeActivity(local.activity, remote.activity),
