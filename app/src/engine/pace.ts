@@ -216,7 +216,7 @@ export function weeklyForecast(ds: Dataset, asOf: string, weeks: number[], ref: 
   const walk = ref?.walkInRatio ?? A.walkinShare;
   return weeks.map(w => {
     const date = addDays(evStart, -7 * w);
-    if (date > asOf) return { weeksOut: w, date, visitors: null };
+    if (date > asOf || date < istDate(ds.event.history_start)) return { weeksOut: w, date, visitors: null };
     const conf = confirmedByChannel(ds, date);
     const exp = Object.entries(conf).filter(([ch]) => ch !== 'unattributed').reduce((a, [ch, n]) => a + n * show(ch), 0);
     return { weeksOut: w, date, visitors: Math.round(exp * (1 + walk)) };

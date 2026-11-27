@@ -8,9 +8,10 @@ export const WEEKS = [12, 10, 8, 6, 4, 2, 0];
 
 /** one-line plan status for the Overview verdict (null when the plan has nothing to say) */
 export function planVerdict(v: PaceView, g: Guardrail[]): string | null {
-  const SHORT: Record<Guardrail['id'], string> = { 'busiest-day': 'busiest day over the venue cap', spend: 'spend off plan', cost: 'cost per visitor above the plan\'s maximum' };
+  const SHORT: Record<Guardrail['id'], string> = { 'busiest-day': 'busiest day over the cap', spend: 'spend off plan', cost: 'cost per visitor over plan' };
   const parts: string[] = [];
-  if (v.flag) parts.push(v.status === 'behind base' ? 'fewer confirmed than the base plan needs by now' : 'more confirmed than the stretch plan expects');
+  const when = v.forecast.phase === 'pre-event' ? ' by now' : '';
+  if (v.flag) parts.push(v.status === 'behind base' ? `behind on confirmed people${when}` : `ahead on confirmed people${when}`);
   for (const x of g) if (x.ok === false) parts.push(SHORT[x.id]);
   return parts.length ? `Plan: ${parts.join(', ')}.` : null;
 }

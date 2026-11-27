@@ -38,8 +38,8 @@ export function PlanBets({ st, actions }: { st: AppState; actions: Actions }) {
     activity: [...w.activity, { at: new Date().toISOString(), by: 'user', text: `${i.ind.label}: ${i.unit === 'share' ? `${Math.round(value * 1000) / 10}%` : value} entered by ${st.me}` }],
   }));
   return (
-    <div className="panel card" data-testid="plan-bets">
-      <header className="card-header"><div className="ch-text"><h3><span data-testid="bets-funding" title={`Funded ${fmt(F.funded_inr, 'inr')} · ${fmt(F.owner_weeks_funded, 'dec1')} of ~${fmt(F.owner_weeks_available)} owner-weeks · ${fmt(F.owner_weeks_reserve, 'dec1')} in reserve (plan values)`}>2026 bets: {fmt(F.funded_inr, 'inr')} funded, {fmt(F.owner_weeks_funded, 'dec1')} of ~{fmt(F.owner_weeks_available)} owner-weeks{views.some(v => v.indicators.every(i => i.flag === 'no-rule')) ? '; rules pending' : ''}</span> <PlanBadge /><Info text={`The five bets of the Part 1 plan. Calls, owners, budgets and the scale / change / stop rules are team inputs (src/config/plan-2026.json). Live indicators are computed from the data at ${st.s.asOf}; manual ones are entered weekly by the owner. Green = scale, amber = change, red = stop.`} /></h3></div>
+    <div className="panel card span6" data-testid="plan-bets">
+      <header className="card-header"><div className="ch-text"><h3><span data-testid="bets-funding" title={`Funded ${fmt(F.funded_inr, 'inr')} · ${fmt(F.owner_weeks_funded, 'dec1')} of ~${fmt(F.owner_weeks_available)} owner-weeks · ${fmt(F.owner_weeks_reserve, 'dec1')} in reserve (plan values)`}>2026 bets: {fmt(F.funded_inr, 'inr')} funded</span> <PlanBadge /><Info text={`The five bets of the Part 1 plan. Calls, owners, budgets and the scale / change / stop rules are team inputs (src/config/plan-2026.json). Live indicators are computed from the data at ${st.s.asOf}; manual ones are entered weekly by the owner. Green = scale, amber = change, red = stop.`} /></h3></div>
         <div className="ch-actions"><AskButton about={{ section: 'manage-bets', entities: [], asOf: st.asOf }} /></div></header>
       {msg && <div className="msg ok" data-testid="bet-task-created" onClick={() => setMsg(null)}>{msg}</div>}
       <div className="lrows">
@@ -47,7 +47,7 @@ export function PlanBets({ st, actions }: { st: AppState; actions: Actions }) {
           const w = worst(indicators);
           return (
             <div key={bet.id} className="lrow" role="button" tabIndex={0} onClick={() => setOpenId(bet.id)} onKeyDown={e => { if (e.key === 'Enter') setOpenId(bet.id); }} data-testid="plan-bet" data-flag={w}>
-              <span className={`dot ${DOT[w]}`} title={FLAG_WORD[w]} />
+              {w !== 'no-rule' && <span className={`dot ${DOT[w]}`} title={FLAG_WORD[w]} />}
               <div className="lmain"><div className="lt"><span>{bet.name}</span></div>
                 <div className="ls">{indicators.map(i => i.ind.label).join(' · ')}</div></div>
               <div className="lr">

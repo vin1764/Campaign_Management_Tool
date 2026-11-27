@@ -632,3 +632,8 @@ td.wrap { white-space: normal; }
 /* Manage: one list per tab — content width (rows read title → meta without a screen-wide gap) */
 .manage-body { max-width: 1080px; }
 .manage-body > .card + .card { margin-top: var(--s4, 16px); }
+
+.span6 table.grid { width: auto; min-width: 0; max-width: 100%; }
+.span6 table.grid td:first-child, .span6 table.grid th:first-child { padding-right: 24px; }
+.manage-body { max-width: 880px; }
+.manage-body:has(> .grid12) { max-width: none; }

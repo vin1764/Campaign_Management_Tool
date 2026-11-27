@@ -22,7 +22,7 @@ const fromInput = (s: string, unit: string) => (s.trim() === '' ? null : unit ==
 const show = (v: number | null, unit: string) => fmt(v, unit === 'share' ? 'pct1' : unit === 'inr' ? 'inr' : 'int');
 
 export function BetsTab({ st, actions }: { st: AppState; actions: Actions }) {
-  return <><PlanBets st={st} actions={actions} /><TeamBets st={st} actions={actions} /></>;
+  return <div className="grid12"><PlanBets st={st} actions={actions} /><TeamBets st={st} actions={actions} /></div>;
 }
 
 /** the team's own experiments (beyond the plan's five bets); the old placeholder drafts are hidden — the plan replaced them */
@@ -62,7 +62,7 @@ function TeamBets({ st, actions }: { st: AppState; actions: Actions }) {
 
   const open = bets.find(b => b.id === openId) ?? null;
   return (
-    <div className="panel card" data-testid="bets">
+    <div className="panel card span6" data-testid="bets">
       <header className="card-header"><div className="ch-text"><h3>Team experiments<Info text="Your own experiments beyond the plan's five bets. Each names a KPI the engine computes; its current value is compared with your scale / change / stop thresholds. Hypotheses, budgets, thresholds and expected lift are assumptions." /></h3></div>
         <div className="ch-actions"><AskButton about={{ section: 'manage-bets', entities: [], asOf: st.asOf }} />
           <button className="btn" onClick={() => file.current?.click()} data-testid="import-bets">Import bets</button>
@@ -87,7 +87,7 @@ function TeamBets({ st, actions }: { st: AppState; actions: Actions }) {
               </div>
             </div>);
         })}
-        {!bets.length && <p className="empty">No team experiments yet. The plan's five bets are above.</p>}
+        {!bets.length && <p className="empty">No team experiments yet. The plan's five bets are on the left.</p>}
       </div>
       {open && !edit && <BetDrawer b={open} st={st} campaignName={campaignName} onEdit={() => { setErr([]); setEdit(open); }} onStatus={x => setStatus(open, x)} onDelete={() => { remove(open); setOpenId(null); }} onClose={() => setOpenId(null)} />}
       {imp && (

@@ -15,7 +15,7 @@ const browser = await chromium.launch();
 const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
 const shoot = async label => {
   for (const s of SCREENS) {
-    await page.goto(`${BASE}/#/${s}`); await page.waitForSelector('main'); await page.waitForTimeout(600);
+    await page.goto(`${BASE}/#/${s}`); await page.waitForSelector('main'); await page.mouse.move(0, 0); await page.waitForTimeout(600);
     await page.screenshot({ path: path.join(OUT, `${s.replace(/\//g, "-")}-${label}.png`) });
     // <main> scrolls inside the window: grow the viewport to its full height for the whole-page shot
     const h = await page.evaluate(() => { const m = document.querySelector('main'); return m ? m.scrollHeight + m.getBoundingClientRect().top + 16 : 900; });

@@ -29,7 +29,7 @@ const ErrorsCtx = createContext<string[]>([]);
 
 /** Plain labels and ≤ 12-word hints for the rows; the full "why" (with sources) stays in ASSUMPTION_META → tooltip. */
 const ROW: Record<string, { label: string; hint: string; unit?: string }> = {
-  venueCapacityPerDay: { label: 'Venue capacity per day', hint: 'Empty = no limit', unit: 'people' },
+  venueCapacityPerDay: { label: 'Venue capacity per day', hint: 'Empty = no limit (the 2026 plan cap is under Advanced)', unit: 'people' },
   expectedShowRate: { label: 'Expected show-up before the fest', hint: 'Used for projections until check-ins exist', unit: '%' },
   walkinShare: { label: 'Walk-ins', hint: 'As a share of registered visitors, before the fest', unit: '%' },
   paceWindowDays: { label: 'Run-rate window', hint: 'Days averaged to project registrations and spend', unit: 'days' },

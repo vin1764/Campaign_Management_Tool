@@ -98,7 +98,7 @@ export function PlanSection({ st }: { st: AppState }) {
                 <td className="r">{t.source === 'computed' || t.vs2025 == null ? <span className="hint">—</span> : <>{t.vs2025 >= 0 ? '+' : ''}<Num v={t.vs2025} /></>}</td>
                 <td className="r">{t.costPerVisitor == null ? <span className="hint">n/a</span> : <Num v={t.costPerVisitor} f="inr" kind={t.source === 'plan' ? 'assumption' : 'data'} />}</td>
               </tr>))}
-              {pendingTiers.length > 0 && <tr data-testid="tiers-pending"><td colSpan={4} className="hint wrap" title={why}>{pendingTiers.map(t => t.name).join(', ')}: waiting for the Part 1 hand-off (not in the plan file yet)</td></tr>}
+              {pendingTiers.length > 0 && <tr data-testid="tiers-pending"><td colSpan={4} className="hint wrap" title={why}>{pendingTiers.map(t => t.name).join(', ')} visitors and spend: waiting for the Part 1 hand-off. The confirmed targets behind the pace lines are in the plan.</td></tr>}
             </tbody>
           </table>
         </Card>

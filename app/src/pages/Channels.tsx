@@ -81,7 +81,7 @@ export function Channels({ st, actions }: { st: AppState; actions: Actions }) {
 
       <div className="grid12">
         <CostScatter className="span6" st={st} rec={rec} />
-        <ShareChart className="span6" st={st} by={view === 'personas' ? 'persona' : 'campaign'} />
+        <Simulator className="span6" key={st.active.key} st={st} />
       </div>
 
       {view === 'campaigns' && (
@@ -136,7 +136,7 @@ export function Channels({ st, actions }: { st: AppState; actions: Actions }) {
       {view === 'personas' && <PersonaTable st={st} />}
 
       <div className="grid12">
-        <Simulator className="span6" key={st.active.key} st={st} />
+        <ShareChart className="span12" st={st} by={view === 'personas' ? 'persona' : 'campaign'} />
       </div>
     </>
   );

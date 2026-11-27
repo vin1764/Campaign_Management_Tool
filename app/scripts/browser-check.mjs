@@ -169,12 +169,12 @@ async function checkScreens(label, exp) {
   check(`[${label}] overview plan: "2026 plan" card labelled "Plan (Part 1)" with the estimate marker; the actual row is computed; plan tiers or one pending line`,
     (await page.locator('[data-testid="plan-cards"] .section-head [data-testid="plan-badge"] .mk-assumption').count()) === 1 && (await page.locator('[data-testid="tier-actual"]').count()) === 1 && (await page.locator('[data-testid="plan-tiers"] tbody tr').count()) >= 2
     && (await text('[data-testid="tier-actual"]')).includes(exp.visitors.toLocaleString('en-IN')), await text('[data-testid="plan-tiers"]'));
-  check(`[${label}] overview plan: tiers not in the plan file are named in ONE line that says why (never guessed)`, /Base, Expected, Stretch, Ceiling: waiting for the Part 1 hand-off/.test(await text('[data-testid="tiers-pending"]')), await text('[data-testid="plan-tiers"]'));
+  check(`[${label}] overview plan: tiers not in the plan file are named in ONE line that says why (never guessed)`, /Base, Expected, Stretch, Ceiling visitors and spend: waiting for the Part 1 hand-off/.test(await text('[data-testid="tiers-pending"]')), await text('[data-testid="plan-tiers"]'));
   check(`[${label}] overview plan: pace chart with base, stretch and confirmed lines; the status states the plan rule`, (await page.locator('[data-testid="pace-chart"] .recharts-line').count()) === 3
     && /^(Behind base|Ahead of stretch|On pace)/.test((await text('[data-testid="pace-status"]')).trim()), await text('[data-testid="pace-status"]'));
   check(`[${label}] overview plan: three guardrails (busiest day, spend vs plan, ₹ per visitor)`, (await page.locator('[data-testid="guardrails"] .guard').count()) === 3);
   if (label === '2025') check('[2025] overview plan: replaying 2025 → behind the base pace; the action is the plan rule (spend the reserve)', (await text('[data-testid="pace-status"]')).includes('Behind base') && /reserve/.test(await text('[data-testid="pace-action"]'))
-    && (await text('[data-testid="guard-busiest-day"]')).includes('1,430') && (await text('[data-testid="verdict"] p')).includes('Plan: fewer confirmed than the base plan needs by now'), await text('[data-testid="pace-status"]'));
+    && (await text('[data-testid="guard-busiest-day"]')).includes('1,430') && (await text('[data-testid="verdict"] p')).includes('Plan: behind on confirmed people.'), await text('[data-testid="pace-status"]'));
   check(`[${label}] overview: action rows ≤ 60 characters`, acts.every(a => a.length <= 60), acts.join(' | '));
   check(`[${label}] overview: identified counts only people identified by the deadline`, (await kpi('target-identified')) === exp.identified, String(await kpi('target-identified')));
   if (exp.identifiedAfter) check(`[${label}] overview: identified card shows the deadline split with walk-ins`, (await text('[data-testid="split-identified"]')).replace(/[DA]/g, '').includes(`+${exp.identifiedAfter.toLocaleString('en-IN')} walk-ins at the gate`), await text('[data-testid="split-identified"]'));
@@ -531,7 +531,7 @@ check('apply: Undo restores the plan (no longer fixing) and removes the untouche
 // ---- The five 2026 bets (plan): live + manual indicators, flags from the plan rules, Create task, Not doing, funding
 await go('manage/bets', '[data-testid="plan-bets"]');
 check('plan bets: five bets from the plan file, labelled "Plan (Part 1)", funded totals from the plan', (await page.locator('[data-testid="plan-bet"]').count()) === 5
-  && (await page.locator('[data-testid="plan-bets"] [data-testid="plan-badge"]').count()) >= 1 && /₹20,500 funded, 8\.1 of ~10 owner-weeks/.test(await text('[data-testid="bets-funding"]')) && /1\.9 in reserve/.test((await page.locator('[data-testid="bets-funding"]').getAttribute('title')) ?? ''), await text('[data-testid="bets-funding"]'));
+  && (await page.locator('[data-testid="plan-bets"] [data-testid="plan-badge"]').count()) >= 1 && /^2026 bets: ₹20,500 funded$/.test((await text('[data-testid="bets-funding"]')).trim()) && /8\.1 of ~10 owner-weeks · 1\.9 in reserve/.test((await page.locator('[data-testid="bets-funding"]').getAttribute('title')) ?? ''), await text('[data-testid="bets-funding"]'));
 check('plan bets: no placeholder drafts any more (the plan replaced them)', (await page.locator('[data-testid="bet-card"][data-sample="1"]').count()) === 0);
 await page.locator('[data-testid="plan-bet"]').nth(1).click();
 await page.waitForSelector('[data-testid="plan-bet-drawer"]');
