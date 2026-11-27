@@ -42,6 +42,7 @@ describe('generated 2026 dataset: TS engine == independent Python reference', ()
       check(asOf, 'registered visitors', e.registered_visitors, T.registeredVisitors);
       check(asOf, 'walk-in visitors', e.walkin_visitors, T.walkinVisitors);
       check(asOf, 'show-up rate', e.show_up_rate, T.showRate);
+      check(asOf, 'attend rate', e.attend_rate, T.attendRate);
       check(asOf, 'net spend', e.net_spend, T.spend);
       check(asOf, 'visitors by event day', e.visitors_by_event_day, Object.fromEntries(T.visitorsByDay.map(d => [d.date, d.visitors])));
       check(asOf, 'visitors on 2+ event days', e.visitors_multi_day, T.visitorsMultiDay);

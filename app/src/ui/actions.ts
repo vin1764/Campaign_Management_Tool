@@ -25,7 +25,7 @@ function mostIn(byCampaign: Record<string, number> | undefined): string | null {
 export interface WeekAction { key: string; text: string; detail: string; draft: TaskDraft }
 
 const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
-/** "Paid Social and Creator Partners: 50% turned up" or, for many, "Worst: Reels Ads (35%) and 3 more" — one short line */
+/** "Paid Social and Creator Partners: 59% reached the gate" or, for many, "Worst: Reels Ads (35%) and 3 more" — one short line */
 function whereLine(camps: { name: string; rate: number | null }[], says: string): string {
   const named = camps.map(c => c.name);
   const rates = camps.map(c => c.rate).filter((x): x is number => x != null);
@@ -37,7 +37,7 @@ function whereLine(camps: { name: string; rate: number | null }[], says: string)
 /** which campaign flag kind belongs to which funnel step */
 const STEP_METRIC: Record<string, string> = { Registered: 'reg_rate', Confirmed: 'confirmed_rate', Came: 'show_up_rate' };
 const STEP_FLAG: Record<string, { kind: string; rate: (c: Snapshot['campaigns'][number]) => number | null; says: string }> = {
-  Came: { kind: 'show-up bottleneck', rate: c => c.showRate, says: 'turned up' },
+  Came: { kind: 'show-up bottleneck', rate: c => c.showRate, says: 'reached the gate' },
   Registered: { kind: 'conversion bottleneck', rate: c => c.regRate, says: 'registered' },
 };
 

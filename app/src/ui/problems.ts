@@ -2,8 +2,8 @@
 // Presentation only: every count, rate and estimate comes from leaks(), diagnose() and bottleneckStrip().
 //
 // Merge rules (computed, nothing written in):
-//  - a flag about a funnel step (turn-up, registration) joins the leak at that step with the most people, so the
-//    per-campaign turn-up flags and the no-show leak become one problem; with no leak at that step, the flags of one
+//  - a flag about a funnel step (show-up, registration) joins the leak at that step with the most people, so the
+//    per-campaign show-up flags and the no-show leak become one problem; with no leak at that step, the flags of one
 //    kind form one problem;
 //  - other flags (cost, budget pace, momentum, no spend) are merged per kind across campaigns;
 //  - the goal-gap flag is an outcome, not a cause: it stays in the verdict and on the Overview.
@@ -108,7 +108,7 @@ export function problems(s: Snapshot, strip: BottleneckStep[], leaks: Leak[], fl
       action = names.length === 1 ? `Cut the cost of ${names[0]}` : `Cut the cost of ${list(names)}`;
       where = rs.length > 1 ? clip(rs.map(x => `${x.name} ${x.r!.toFixed(1)}×`).join(' · '), 70) : 'Compared with the average cost across paid campaigns';
     } else if (STEP_OF_FLAG[kind]) {
-      title = kind === 'show-up bottleneck' ? `Low turn-up at ${names.length} campaign${names.length === 1 ? '' : 's'}` : `Few who gave details register at ${names.length} campaign${names.length === 1 ? '' : 's'}`;
+      title = kind === 'show-up bottleneck' ? `Low show-up at ${names.length} campaign${names.length === 1 ? '' : 's'}` : `Few who gave details register at ${names.length} campaign${names.length === 1 ? '' : 's'}`;
       where = clip(list(names), 70); action = STEP_ACTION[kind === 'show-up bottleneck' ? 'Came' : 'Registered'];
     } else if (kind === 'budget pacing') {
       title = names.length === 1 ? `${names[0]} is off its budget pace` : `${names.length} campaigns off their budget pace`; where = clip(list(names), 70);

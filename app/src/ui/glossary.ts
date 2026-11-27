@@ -13,7 +13,8 @@ export const WORD = {
   couldGain: 'Could gain',
   estimate: 'est.',
   leaks: 'Where we lose people',
-  turnUp: 'Turn-up rate',
+  turnUp: 'Show-up',
+  attend: 'Attend',
   benchmarkPost: 'Average cost per visitor across paid campaigns',
   benchmarkPre: 'Average cost per registration across paid campaigns',
   dataUpTo: 'Data up to',
@@ -25,7 +26,8 @@ export const TIP = {
   came: 'Confirmed and at least one check-in record (admitted, denied or pending) — reached the gate.',
   letIn: 'Confirmed, admitted and verified at the gate.',
   visitors: 'Distinct external people with an admitted + verified check-in on or before the date (verified visitors).',
-  turnUp: 'Registrants who came and were let in ÷ registrations (show-up rate).',
+  turnUp: 'Show-up = confirmed people who reached the gate ÷ confirmed (a check-in record of any result counts, even if not let in). Same definition as the Part 1 deck.',
+  attend: 'Attend = verified visitors ÷ people who gave contact details. Same definition as the Part 1 deck.',
   couldGain: 'Extra visitors if this step converted as well as our best channel (with at least the minimum number of people): people entering × gap × conversion from here to let in. An estimate; the steps can\'t be added up.',
   estimate: 'Estimate based on an editable assumption',
   benchmark: 'Net spend of campaigns with spend ÷ the visitors (or registrations) they brought; walk-ins excluded. Decisions compare each campaign with it.',
@@ -41,7 +43,7 @@ export const STAGE_LABEL: Record<string, string> = {
   Identified: 'Gave details', Registered: 'Registered', Confirmed: 'Confirmed', 'Reached the gate': 'Came', Admitted: 'Let in',
 };
 /** Flag kinds and signal verdicts in plain words. */
-export const KIND_LABEL: Record<string, string> = { 'show-up bottleneck': 'turn-up', 'conversion bottleneck': 'registration', 'inefficient spend': 'cost', 'goal gap': 'goal', 'budget pacing': 'budget', momentum: 'momentum' };
+export const KIND_LABEL: Record<string, string> = { 'show-up bottleneck': 'show-up', 'conversion bottleneck': 'registration', 'inefficient spend': 'cost', 'goal gap': 'goal', 'budget pacing': 'budget', momentum: 'momentum' };
 export const VERDICT_LABEL: Record<string, string> = { 'predicts show-up': 'predicts who comes', 'no predictive value': 'no difference', 'too few people to judge': 'too few people to judge', 'insufficient data': 'not enough data', 'not testable': 'not testable' };
 
 export const FUNNEL_SUB = 'Highlighted = the step where matching our best channel would add the most visitors. Not the same as the most people lost.';
@@ -49,6 +51,6 @@ export const FUNNEL_SUB = 'Highlighted = the step where matching our best channe
 /** Plain action titles (≤ 60 characters) for tasks and the Overview actions, by funnel step or leak. */
 export const STEP_ACTION: Record<string, string> = {
   Registered: 'Send registration reminders to people who gave details', Confirmed: 'Ask registrants to confirm their spot',
-  Came: 'Send turn-up reminders to confirmed people', 'Let in': 'Fix entry problems at the gate',
+  Came: 'Send show-up reminders to confirmed people', 'Let in': 'Fix entry problems at the gate',
 };
 export { LEAK_ACTION } from '../engine/plain';

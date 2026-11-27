@@ -15,9 +15,13 @@ const s = snapshot(ds, END);
 const d = diagnose(s);
 const ws0 = seedWorkspace(ds, END);
 const rec = (k: string) => d.recommendations.find(r => r.decision === k)!;
+// With the deck's show-up (gate ÷ confirmed) no 2025 campaign meets the Stop rule; the mechanics are tested on the
+// costliest campaign given a Stop decision (applying is about the plan, not about which rule produced it).
+const costliest = [...d.recommendations].sort((a, b) => (b.value ?? 0) - (a.value ?? 0))[0];
+const STOP_REC = d.recommendations.find(r => r.decision === 'STOP') ?? { ...costliest, decision: 'STOP' as const };
 
 describe('Stop, then Undo', () => {
-  const stop = rec('STOP');
+  const stop = STOP_REC;
   const { ws, record } = applyDecision(ws0, s, { rec: stop, flags: d.flags, by: 'Growth lead', owner: 'Nisha Rao' });
   it('stops the campaign in the plan (no new spend), creates a wind-down task, logs the numbers', () => {
     expect(ws.campaignMeta[stop.campaign_id]).toMatchObject({ status: 'stopped', planned_budget_inr: Math.round(s.campaigns.find(c => c.campaign_id === stop.campaign_id)!.spend) });
@@ -49,7 +53,7 @@ describe('Fix, Invest more, Keep', () => {
   });
   it('Invest more: moves planned budget (total unchanged, never over budget), refuses more than the source has left', () => {
     const scale = rec('SCALE');
-    const from = rec('STOP').campaign_id;
+    const from = STOP_REC.campaign_id;
     const spare = plannedOf(ws0, s, from) - s.campaigns.find(c => c.campaign_id === from)!.spend;
     expect(previewDecision(ws0, s, { rec: scale, flags: d.flags, owner: 'me', move: { from, amount: spare + 1 } }).error).toMatch(/left to move/);
     // give the source a planned budget with room, then move part of it
@@ -72,7 +76,7 @@ describe('Fix, Invest more, Keep', () => {
     expect(ws.tasks.find(t => t.id === record.task_ids[0])!.due).toBe('2025-05-04');
   });
   it('result so far compares the logged numbers with the active data', () => {
-    const { record } = applyDecision(ws0, s, { rec: rec('STOP'), flags: d.flags, by: 'me', owner: 'me' });
+    const { record } = applyDecision(ws0, s, { rec: STOP_REC, flags: d.flags, by: 'me', owner: 'me' });
     const r = resultSoFar(s, record)!;
     expect(r.value).toBe(record.snapshot.value);
     expect(r.visitors).toBe(record.snapshot.visitors);
@@ -92,12 +96,14 @@ describe('copilot tools', () => {
   it('propose_decision previews and changes nothing; list_decisions shows applied decisions with result so far', async () => {
     const { executeTool } = await import('../../copilot/tools');
     const ctx = { ds, s, ws: ws0, asOf: END, datasetLabel: 'test' };
-    const stop = rec('STOP');
+    const stop = STOP_REC;
     const before = JSON.stringify(ws0);
     const p = executeTool(ctx, 'propose_decision', { campaign: stop.campaign_name }) as { ok: boolean; result: Record<string, unknown> };
     expect(p.ok).toBe(true);
-    expect(p.result).toMatchObject({ decision: 'Stop', applied: false });
-    expect((p.result.changes as string[]).some(l => /stopped/.test(l))).toBe(true);
+    // the copilot proposes the ENGINE's decision for that campaign (Fix for Creators with the deck show-up), never applies it
+    const engineWord = { STOP: 'Stop', FIX: 'Fix', SCALE: 'Invest more', KEEP: 'Keep' }[d.recommendations.find(r => r.campaign_id === stop.campaign_id)!.decision];
+    expect(p.result).toMatchObject({ decision: engineWord, applied: false });
+    expect((p.result.changes as string[]).length).toBeGreaterThan(0);
     expect(JSON.stringify(ws0)).toBe(before);
     const { ws } = applyDecision(ws0, s, { rec: stop, flags: d.flags, by: 'me', owner: 'me' });
     const l = executeTool({ ...ctx, ws }, 'list_decisions', {}) as { ok: boolean; result: { decisions: { decision: string; then: number; now: number; undone: boolean }[] } };

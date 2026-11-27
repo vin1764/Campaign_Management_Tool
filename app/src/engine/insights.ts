@@ -128,7 +128,7 @@ export function leaks(ds: Dataset, asOf: string, assumptions?: Partial<Assumptio
   /** "X% of <status> registrations attended vs Y% of confirmed" — or an honest "not measurable yet". */
   const statusEvidence = (status: string): { text: string; evidence: Leak['evidence'] } => {
     const o = outcome.byStatus[status];
-    if (!outcome.measurable) return { text: `Turn-up of ${status} registrations can't be measured yet: no verified admissions exist on or before ${asOf}.`, evidence: 'hypothesis' };
+    if (!outcome.measurable) return { text: `Show-up of ${status} registrations can't be measured yet: no verified admissions exist on or before ${asOf}.`, evidence: 'hypothesis' };
     if (!o || !o.registrations) return { text: `No registrations are ${status} at this date.`, evidence: 'measured' };
     return { text: `Measured to ${asOf}: ${o.attended} of ${o.registrations} ${status} registrations attended (${pct(o.showRate)})${conf?.registrations ? ` vs ${pct(conf.showRate)} of confirmed` : ''}.`, evidence: 'measured' };
   };
@@ -249,7 +249,7 @@ export function diagnose(s: Snapshot, assumptions?: Partial<Assumptions>): { fla
   /** show-up / conversion / momentum problems — the non-cost evidence */
   const nonCostIssues = (c: CampaignMetrics): string[] => {
     const issues: string[] = [];
-    if (post && c.showRate != null && c.showRate < T0.minShowRate) issues.push(`turn-up rate only ${pct(c.showRate)}`);
+    if (post && c.showRate != null && c.showRate < T0.minShowRate) issues.push(`show-up only ${pct(c.showRate)} (confirmed who reached the gate)`);
     if (c.regRate != null && c.regRate < T0.minRegRate) issues.push(`identified→registered ${pct(c.regRate)} < ${pct(T0.minRegRate)}`);
     if (c.momentum != null && c.momentum <= T0.momentumDrop && !post) issues.push(`registrations down ${pct(-c.momentum)} window-on-window`);
     return issues;
@@ -264,24 +264,24 @@ export function diagnose(s: Snapshot, assumptions?: Partial<Assumptions>): { fla
 
     if (c.spend <= 0) {
       // No cost → cost rules cannot apply. Decide on show-up / conversion only; SCALE here means effort, not budget.
-      reasons.push('No spend recorded: cost per outcome is not available, so the cost rules do not apply; decided on turn-up and registration only.');
+      reasons.push('No spend recorded: cost per outcome is not available, so the cost rules do not apply; decided on show-up and registration only.');
       const issues = nonCostIssues(c);
       if (issues.length) { decision = 'FIX'; reasons.push(...issues.map(sentence)); }
       else if (post && c.showRate != null && c.showRate >= T0.goodShowRate && c.regRate != null && c.regRate >= T0.minRegRate) {
         decision = 'SCALE';
-        reasons.push(`Turn-up rate ${pct(c.showRate)} ≥ ${pct(T0.goodShowRate)} and gave details → registered ${pct(c.regRate)} ≥ ${pct(T0.minRegRate)}.`,
+        reasons.push(`Show-up ${pct(c.showRate)} ≥ ${pct(T0.goodShowRate)} and gave details → registered ${pct(c.regRate)} ≥ ${pct(T0.minRegRate)}.`,
           'Invest more effort (people, partners); there is no cost-per-visitor evidence yet to justify a budget.');
-      } else reasons.push(post ? `Turn-up rate ${pct(c.showRate)}, gave details → registered ${pct(c.regRate)}: within normal range.` : `Gave details → registered ${pct(c.regRate)}; turn-up can't be seen before the fest.`);
+      } else reasons.push(post ? `Show-up ${pct(c.showRate)}, gave details → registered ${pct(c.regRate)}: within normal range.` : `Gave details → registered ${pct(c.regRate)}; show-up can't be seen before the fest.`);
       return rec();
     }
 
     const ratio = v != null && blended ? v / blended : null;
     if (ratio != null && ratio >= T0.stopCostRatio && (!post || (c.showRate ?? 1) < T0.minShowRate)) {
       decision = 'STOP'; reasons.push(`${metricName} ${inr(v)} is ${ratio.toFixed(1)}× the average ${inr(blended)} across paid campaigns.`);
-      if (post) reasons.push(`Only ${pct(c.showRate)} of its registrants showed up (floor ${pct(T0.minShowRate)}).`);
+      if (post) reasons.push(`Only ${pct(c.showRate)} of its confirmed people reached the gate (floor ${pct(T0.minShowRate)}).`);
     } else if (ratio != null && ratio <= T0.scaleCostRatio && (!post || (c.showRate ?? 0) >= T0.goodShowRate)) {
       decision = 'SCALE'; reasons.push(`${metricName} ${inr(v)} is ${ratio.toFixed(2)}× the average across paid campaigns — among the cheapest.`);
-      if (post) reasons.push(`Turn-up rate ${pct(c.showRate)} ≥ ${pct(T0.goodShowRate)}.`);
+      if (post) reasons.push(`Show-up ${pct(c.showRate)} ≥ ${pct(T0.goodShowRate)}.`);
     } else {
       const issues = nonCostIssues(c);
       if (ratio != null && ratio > T0.fixCostRatio) issues.push(`${metricName} ${ratio.toFixed(1)}× the average`);
@@ -297,7 +297,7 @@ export function diagnose(s: Snapshot, assumptions?: Partial<Assumptions>): { fla
       flags.push({ campaign_id: c.campaign_id, campaign_name: c.campaign_name, severity: 'info', kind: 'no spend recorded', message: `${c.campaign_name}: no spend recorded — cost metrics are not available.`,
         evidence: `Net spend to date ${inr(c.spend)}; ${c.registered} registration(s), ${c.visitors} verified visitor(s). Excluded from the average cost across paid campaigns.` });
     if (post && c.showRate != null && c.showRate < T0.minShowRate)
-      flags.push({ campaign_id: c.campaign_id, campaign_name: c.campaign_name, severity: 'high', kind: 'show-up bottleneck', message: `${c.campaign_name}: ${pct(1 - c.showRate)} of its registrants never came.`, evidence: `${c.registeredVisitors}/${c.registered} registrants attended (${pct(c.showRate)}).` });
+      flags.push({ campaign_id: c.campaign_id, campaign_name: c.campaign_name, severity: 'high', kind: 'show-up bottleneck', message: `${c.campaign_name}: ${pct(1 - c.showRate)} of its confirmed people never reached the gate.`, evidence: `${c.funnel.reachedGate}/${c.funnel.confirmed} confirmed reached the gate (show-up ${pct(c.showRate)}).` });
     if (c.regRate != null && c.regRate < T0.minRegRate && c.identified >= T0.minIdentifiedForFlag)
       flags.push({ campaign_id: c.campaign_id, campaign_name: c.campaign_name, severity: 'medium', kind: 'conversion bottleneck', message: `${c.campaign_name}: people who gave details are not registering.`, evidence: `${c.registered}/${c.identified} who gave details registered (${pct(c.regRate)}).` });
     if (!post && c.momentum != null && c.momentum <= T0.momentumDrop && c.regsPrev7 >= T0.minPrevRegsForMomentumFlag)
@@ -324,7 +324,7 @@ export function diagnose(s: Snapshot, assumptions?: Partial<Assumptions>): { fla
   const bottleneck = [
     { stage: 'Gave details → Registered', rate: T.regRate, note: 'identity captured to completed registration' },
     { stage: 'Registered → Confirmed', rate: T.registered ? T.confirmed / T.registered : null, note: 'latest status as of date' },
-    { stage: 'Registered → Attended', rate: T.showRate, note: post ? 'verified admission' : 'not observable before the event' },
+    { stage: 'Confirmed → Reached the gate (show-up)', rate: T.showRate, note: post ? 'any check-in record' : 'not observable before the event' },
   ];
   const order = { high: 0, medium: 1, info: 2 } as const;
   flags.sort((a, b) => order[a.severity] - order[b.severity]);
@@ -356,7 +356,7 @@ export function simulateReallocation(s: Snapshot, fromId: string, toId: string, 
   const f = find(fromId), t = find(toId);
   if (!f || !t) throw new Error(`Unknown campaign: ${!f ? fromId : toId}. Known: ${s.campaigns.map(c => `${c.campaign_id} (${c.campaign_name})`).join(', ')}`);
   const post = s.phase !== 'pre-event';
-  const outcome = (c: CampaignMetrics) => (post ? c.visitors : c.registered * A.expectedShowRate);
+  const outcome = (c: CampaignMetrics) => (post ? c.visitors : c.confirmed * A.expectedShowRate);
   const ef = elasticityFor(f.channel, A), et = elasticityFor(t.channel, A);
   const resp = (c: CampaignMetrics, e: number, spend: number) => outcome(c) * Math.pow(Math.max(0, spend) / c.spend, 1 / (1 + e));
   const req = Number.isFinite(amount) ? Math.max(0, amount) : 0;
@@ -370,7 +370,7 @@ export function simulateReallocation(s: Snapshot, fromId: string, toId: string, 
   else { gained = null; warnings.push(`${t.campaign_name} has no spend recorded, so there is no observed cost-to-outcome point to extrapolate from; the gain cannot be estimated from this data.`); }
 
   const defaults = elasticityTable(s, A).filter(x => x.source === 'default');
-  const basis = post ? 'actual visitors' : `registrations × ${pct(A.expectedShowRate)} assumed turn-up`;
+  const basis = post ? 'actual visitors' : `confirmed × ${pct(A.expectedShowRate)} assumed show-up`;
   return {
     from: f.campaign_name, to: t.campaign_name, amount: amt,
     visitorsLost: Math.round(lost), visitorsGained: gained == null ? null : Math.round(gained), net: gained == null ? null : Math.round(gained - lost),

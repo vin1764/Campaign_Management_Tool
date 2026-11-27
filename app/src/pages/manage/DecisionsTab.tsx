@@ -52,7 +52,7 @@ function DecisionNumbers({ r, st }: { r: DecisionRecord; st: AppState }) {
     <div className="dsection" data-testid="decision-numbers"><h4>Result so far</h4>
       <div className="dfields">
         <span>{r.snapshot.metric}</span><span>{money(r.snapshot.value)} → <b>{money(res?.value ?? null)}</b></span>
-        <span>Turn-up rate</span><span>{fmt(r.snapshot.show_rate, 'pct')} → <b>{fmt(res?.show_rate ?? null, 'pct')}</b></span>
+        <span>Show-up</span><span>{fmt(r.snapshot.show_rate, 'pct')} → <b>{fmt(res?.show_rate ?? null, 'pct')}</b></span>
         <span>Visitors</span><span>{fmt(r.snapshot.visitors)} → <b>{fmt(res?.visitors ?? null)}</b></span>
         <span>Data up to</span><span>{r.as_of} → <b>{st.asOf}</b></span>
       </div>

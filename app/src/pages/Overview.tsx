@@ -29,7 +29,7 @@ function goalStatus(p: TargetProgress | undefined, pre: boolean, brief = false):
   if (!p || p.target == null) return { text: 'No goal in force on this date', tone: 'neutral' };
   if (p.projected != null) {
     const ok = p.projected >= p.target;
-    return { text: <span data-testid="visitors-projected" title="The fest has not started: visitors are projected from the registration pace, the expected turn-up and walk-ins">Projected <Num v={p.projected} kind="assumption" note="projection before the fest (registration pace × expected turn-up + walk-ins)" /> · goal <Num v={p.target} /></span>, tone: ok ? 'good' : 'bad' };
+    return { text: <span data-testid="visitors-projected" title="The fest has not started: visitors are projected from the registration pace, the expected show-up and walk-ins">Projected <Num v={p.projected} kind="assumption" note="projection before the fest (registration pace × expected show-up + walk-ins)" /> · goal <Num v={p.target} /></span>, tone: ok ? 'good' : 'bad' };
   }
   const tone: Tone = p.status === 'met' || p.status === 'on track' ? 'good' : 'bad';
   if (brief) return { text: <>Goal <Num v={p.target} /></>, tone };

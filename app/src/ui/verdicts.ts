@@ -9,7 +9,7 @@ import { fmt } from './format';
 
 const n = (v: number) => fmt(v);
 /** Plain-language name of a funnel step, by the stage it leads to. */
-export const STEP_NAME: Record<string, string> = { Registered: 'registration', Confirmed: 'confirmation', Came: 'turn-up', 'Let in': 'entry at the gate' };
+export const STEP_NAME: Record<string, string> = { Registered: 'registration', Confirmed: 'confirmation', Came: 'show-up', 'Let in': 'entry at the gate' };
 /** "get more confirmed people to actually come" — what winning a step means, in plain words */
 export const STEP_WIN: Record<string, string> = { Registered: 'get more people who gave details to register', Confirmed: 'get more registrants to confirm their spot', Came: 'get confirmed people to actually come', 'Let in': 'let more people in at the gate' };
 /** "515 confirmed people didn't come" */

@@ -23,13 +23,13 @@ const MESSAGE_FIELD: [RegExp, string][] = [
 ];
 const fieldFor = (e: string) => MESSAGE_FIELD.find(([re]) => re.test(e))?.[1] ?? null;
 /** the message under a control, in plain words: "Must be between 0% and 100%." */
-const plainError = (e: string) => e.replace(/^.*? must /, 'Must ').replace(/SCALE cost ratio/g, 'the Invest more ratio').replace(/STOP cost ratio/g, 'Stop ratio').replace(/show-up/gi, 'turn-up').replace(/SCALE/g, 'invest more');
+const plainError = (e: string) => e.replace(/^.*? must /, 'Must ').replace(/SCALE cost ratio/g, 'the Invest more ratio').replace(/STOP cost ratio/g, 'Stop ratio').replace(/show-up/gi, 'show-up').replace(/SCALE/g, 'invest more');
 const ErrorsCtx = createContext<string[]>([]);
 
 /** Plain labels and ≤ 12-word hints for the rows; the full "why" (with sources) stays in ASSUMPTION_META → tooltip. */
 const ROW: Record<string, { label: string; hint: string; unit?: string }> = {
   venueCapacityPerDay: { label: 'Venue capacity per day', hint: 'Empty = no limit', unit: 'people' },
-  expectedShowRate: { label: 'Expected turn-up rate before the fest', hint: 'Used for projections until check-ins exist', unit: '%' },
+  expectedShowRate: { label: 'Expected show-up before the fest', hint: 'Used for projections until check-ins exist', unit: '%' },
   walkinShare: { label: 'Walk-ins', hint: 'As a share of registered visitors, before the fest', unit: '%' },
   paceWindowDays: { label: 'Run-rate window', hint: 'Days averaged to project registrations and spend', unit: 'days' },
   momentumWindowDays: { label: 'Momentum window', hint: 'Last N days compared with the N before', unit: 'days' },
@@ -39,13 +39,13 @@ const ROW: Record<string, { label: string; hint: string; unit?: string }> = {
   bottleneckMinPeople: { label: 'Best channel: minimum people at a step', hint: 'A tiny campaign cannot set the "best rate"', unit: 'people' },
   'thresholds.fixCostRatio': { label: 'Fix when cost is above', hint: '× the average cost across paid campaigns', unit: '×' },
   'thresholds.inefficientCostRatio': { label: 'Flag spend as inefficient at', hint: '× the average cost across paid campaigns', unit: '×' },
-  'thresholds.goodShowRate': { label: 'Turn-up rate needed to invest more', hint: 'Together with a low cost', unit: '%' },
+  'thresholds.goodShowRate': { label: 'Show-up needed to invest more', hint: 'Together with a low cost', unit: '%' },
   'thresholds.minRegRate': { label: 'Gave details → registered floor', hint: 'Below this, a campaign is flagged', unit: '%' },
   'thresholds.momentumDrop': { label: 'Momentum drop trigger', hint: 'Change in registrations, window on window', unit: '%' },
   'thresholds.budgetOverPacePP': { label: 'Budget over-pace tolerance', hint: 'Budget used minus share of the calendar elapsed', unit: '%' },
   'thresholds.minIdentifiedForFlag': { label: 'Minimum people for a registration flag', hint: 'Avoids flagging tiny campaigns', unit: 'people' },
   'thresholds.minPrevRegsForMomentumFlag': { label: 'Minimum registrations for a momentum flag', hint: 'Avoids flagging tiny campaigns', unit: 'people' },
-  'thresholds.minShowRate': { label: 'Fix when turn-up rate is below', hint: 'Also shades the Channels chart', unit: '%' },
+  'thresholds.minShowRate': { label: 'Fix when show-up is below', hint: 'Also shades the Channels chart', unit: '%' },
   'thresholds.scaleCostRatio': { label: 'Invest more below', hint: '', unit: '×' },
   'thresholds.stopCostRatio': { label: 'Stop above', hint: '', unit: '×' },
   'elasticity.default': { label: 'Saturation for channels without their own value', hint: 'Budget simulator only; higher = saturates faster', unit: 'e' },
@@ -164,7 +164,7 @@ export function Settings({ st, actions }: { st: AppState; actions: Actions }) {
             </section>
             <section className="set-section">
               <h3>Intent signals<Info text={meta('defaultIntentSignals')?.why ?? ''} /></h3>
-              <p className="set-hint">Used to judge who will come before turn-up can be measured.</p>
+              <p className="set-hint">Used to judge who will come before show-up can be measured.</p>
               <div className="set-checks" data-testid="intent-signals">{eventTypes.map(t => (
                 <label key={t} title={t}>
                   <input type="checkbox" checked={a.defaultIntentSignals.includes(t)} onChange={e => set(x => { x.defaultIntentSignals = e.target.checked ? [...x.defaultIntentSignals, t] : x.defaultIntentSignals.filter(y => y !== t); })} />

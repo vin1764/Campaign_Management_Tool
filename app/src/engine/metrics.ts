@@ -21,7 +21,11 @@ export interface CampaignMetrics {
   side: { attendedWithoutConfirming: number; attendedWithoutRegistering: number };
   confirmed: number; cancelled: number; waitlisted: number; interested: number;
   visitors: number;
-  regRate: number | null; confirmedRate: number | null; cancelRate: number | null; showRate: number | null;
+  regRate: number | null; confirmedRate: number | null; cancelRate: number | null;
+  /** SHOW-UP (deck definition): confirmed people who reached the gate (any check-in record) ÷ confirmed. null before the event. */
+  showRate: number | null;
+  /** ATTEND (deck definition): verified visitors ÷ identified people. null before the event. */
+  attendRate: number | null;
   cpl: number | null; cpr: number | null; cpv: number | null;
   emailSent: number; emailOpened: number; emailClicked: number; optedOut: number; questions: number; brochures: number;
   emailOpenRate: number | null; emailClickRate: number | null;
@@ -103,7 +107,13 @@ export interface Snapshot {
     visitorsOutsideEventDays: number;
 
     spend: number; budget: number | null; impressions: number; clicks: number; sessions: number; starts: number;
-    reachSum: number; ctr: number | null; regRate: number | null; showRate: number | null; confirmedShowRate: number | null;
+    reachSum: number; ctr: number | null; regRate: number | null;
+    /** SHOW-UP: confirmed who reached the gate ÷ confirmed (deck definition) */
+    showRate: number | null;
+    /** ATTEND: verified visitors ÷ identified (deck definition) */
+    attendRate: number | null;
+    /** admitted + verified confirmed ÷ confirmed (gate rejections and pending scans excluded) */
+    confirmedShowRate: number | null;
     cpl: number | null; cpr: number | null; cpv: number | null;
   };
   campaigns: CampaignMetrics[];
@@ -257,6 +267,7 @@ export function snapshot(ds: Dataset, asOf: string, assumptions: Partial<Assumpt
   for (const r of regByPerson.values()) sc[statusOf(r.registration_id)] = (sc[statusOf(r.registration_id)] || 0) + 1;
   const confirmedPeople = new Set([...regByPerson.values()].filter(r => statusOf(r.registration_id) === 'confirmed').map(r => String(r.person_id)));
   const confirmedVisitors = [...visitorDays.keys()].filter(p => confirmedPeople.has(p)).length;
+  const reachedGate = [...confirmedPeople].filter(p => scannedExt.has(p)).length;
 
   // ---- marketing
   const daily = ds.tables.daily.filter(d => String(d.activity_date) <= asOf);
@@ -303,7 +314,8 @@ export function snapshot(ds: Dataset, asOf: string, assumptions: Partial<Assumpt
       confirmed: st.confirmed || 0, cancelled: st.cancelled || 0, waitlisted: st.waitlisted || 0, interested: st.interested || 0,
       visitors: cVisitors,
       regRate: div(cRegs.length, identified), confirmedRate: div(st.confirmed || 0, cRegs.length), cancelRate: div(st.cancelled || 0, cRegs.length),
-      showRate: phase === 'pre-event' ? null : div(cRegVisitors, cRegs.length),
+      showRate: phase === 'pre-event' ? null : div(funnel.reachedGate, funnel.confirmed),
+      attendRate: phase === 'pre-event' ? null : div(cVisitors, identified),
       cpl: cost(cSpend, identified), cpr: cost(cSpend, cRegs.length), cpv: phase === 'pre-event' ? null : cost(cSpend, cVisitors),
       emailSent, emailOpened, emailClicked, optedOut: distinct('opted_out'), questions: distinct('event_question_submitted'), brochures: distinct('brochure_download'),
       emailOpenRate: div(emailOpened, emailSent), emailClickRate: div(emailClicked, emailSent),
@@ -358,7 +370,9 @@ export function snapshot(ds: Dataset, asOf: string, assumptions: Partial<Assumpt
   let projection: Projection;
   if (phase === 'pre-event') {
     const projRegs = regByPerson.size + regPace * daysToEvent;
-    const projVisitorsReg = projRegs * A.expectedShowRate;
+    // forecast = confirmed × show-up + walk-ins; future registrations confirm at today's measured rate (registered → confirmed)
+    const confShare = regByPerson.size ? confirmedPeople.size / regByPerson.size : 1;
+    const projVisitorsReg = projRegs * confShare * A.expectedShowRate;
     const uncapped = Math.round(projVisitorsReg * (1 + A.walkinShare));
     const nDays = Math.max(1, evDays.length);
     const cap = A.venueCapacityPerDay;
@@ -374,7 +388,8 @@ export function snapshot(ds: Dataset, asOf: string, assumptions: Partial<Assumpt
       goalVisitors: targets?.unique_external_visitors_goal ?? null, goalRegistrations: targets?.registration_goal ?? null,
       assumptionsUsed: [
         `Registration run-rate = average of last ${A.paceWindowDays} days (${regPace.toFixed(1)}/day) continued for ${daysToEvent} days to the event.`,
-        `Show-up rate ${(A.expectedShowRate * 100).toFixed(0)}% (assumption, editable). No check-ins exist yet at this date, so the actual rate cannot be measured.`,
+        `Registered → confirmed ${(confShare * 100).toFixed(0)}% (measured so far), continued for new registrations.`,
+        `Show-up ${(A.expectedShowRate * 100).toFixed(0)}% of confirmed reach the gate (assumption, editable). No check-ins exist yet at this date, so the actual rate cannot be measured.`,
         `Walk-ins = ${(A.walkinShare * 100).toFixed(0)}% of registered visitors (assumption).`,
         ...(cap == null ? [] : [`Venue capacity ${cap}/day (assumption) over ${nDays} event day${nDays === 1 ? '' : 's'}, visitors spread evenly (assumption): projected peak day ${peak} → ${peak > cap ? `capacity binds; projection capped from ${uncapped} to ${capped}` : 'capacity does not bind'}.`]),
       ],
@@ -431,7 +446,7 @@ export function snapshot(ds: Dataset, asOf: string, assumptions: Partial<Assumpt
       },
       funnel: {
         identified: campaignIdentified, registered: regByPerson.size, confirmed: confirmedPeople.size,
-        reachedGate: [...confirmedPeople].filter(p => scannedExt.has(p)).length, admitted: confirmedVisitors,
+        reachedGate, admitted: confirmedVisitors,
       },
       side: {
         attendedWithoutConfirming: [...visitorDays.keys()].filter(p => regByPerson.has(p) && !confirmedPeople.has(p)).length,
@@ -447,7 +462,8 @@ export function snapshot(ds: Dataset, asOf: string, assumptions: Partial<Assumpt
       reachSum: sum(daily, 'reported_reach'),
       ctr: div(sum(daily, 'clicks'), sum(daily, 'impressions')),
       regRate: div(regByPerson.size, campaignIdentified),
-      showRate: phase === 'pre-event' ? null : div(registeredVisitors, regByPerson.size),
+      showRate: phase === 'pre-event' ? null : div(reachedGate, confirmedPeople.size),
+      attendRate: phase === 'pre-event' ? null : div(visitors, peopleExt.length),
       confirmedShowRate: phase === 'pre-event' ? null : div(confirmedVisitors, sc.confirmed || 0),
       cpl: cost(spend, campaignIdentified), cpr: cost(spend, regByPerson.size), cpv: phase === 'pre-event' ? null : cost(spend, visitors),
     },

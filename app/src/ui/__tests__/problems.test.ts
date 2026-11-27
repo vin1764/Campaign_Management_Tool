@@ -16,11 +16,11 @@ const run = (ds: ReturnType<typeof buildDataset>, d: string) => {
 
 describe('2025 (latest): merged and ranked', () => {
   const { p, dg, strip } = run(ds25, '2025-04-20');
-  it('the turn-up flags of Paid Social and Creator Partners and the no-show leak are ONE problem, ranked first', () => {
+  it('the show-up flag of Paid Social (58.6% < 60%) and the no-show leak are ONE problem, ranked first', () => {
     expect(p[0].title).toBe('515 confirmed people didn\'t come');
     expect(p[0].where).toBe('Most in Paid Social (240) and Creator Partners (115)');
     expect(p[0].severity).toBe('high');
-    expect(p[0].flags.map(f => f.kind)).toEqual(['show-up bottleneck', 'show-up bottleneck']);
+    expect(p[0].flags.map(f => f.kind)).toEqual(['show-up bottleneck']); // Creators (60.3%) is above the floor with the deck definition
     expect(Math.round(p[0].couldGain!)).toBe(348);
     expect(p.filter(x => x.flags.some(f => f.kind === 'show-up bottleneck'))).toHaveLength(1);
   });

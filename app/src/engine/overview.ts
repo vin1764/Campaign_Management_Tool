@@ -119,7 +119,12 @@ export interface PersonaRow {
   persona: string; kind: 'persona' | 'walk-ins' | 'unmapped';
   channels: string[]; campaigns: { id: string; name: string }[];
   identified: number; registered: number | null; confirmed: number | null; admitted: number | null; visitors: number;
-  spend: number; cpr: number | null; cpv: number | null; showRate: number | null;
+  spend: number; cpr: number | null; cpv: number | null;
+  /** show-up: confirmed who reached the gate ÷ confirmed */
+  showRate: number | null;
+  /** attend: verified visitors ÷ identified */
+  attendRate: number | null;
+  reachedGate: number | null;
 }
 
 /** Which persona a channel belongs to (first match in the configured order), or null = unmapped. */
@@ -146,7 +151,9 @@ export function personaRollup(s: Snapshot, assumptions?: Partial<Assumptions>): 
       persona, kind, channels, campaigns: cs.map(c => ({ id: c.campaign_id, name: c.campaign_name })),
       identified: sum(c => c.identified), registered, confirmed: sum(c => c.funnel.confirmed), admitted: sum(c => c.funnel.admitted), visitors,
       spend, cpr: cost(spend, registered), cpv: post ? cost(spend, visitors) : null,
-      showRate: post ? div(sum(c => c.registeredVisitors), registered) : null,
+      showRate: post ? div(sum(c => c.funnel.reachedGate), sum(c => c.funnel.confirmed)) : null,
+      attendRate: post ? div(visitors, sum(c => c.identified)) : null,
+      reachedGate: sum(c => c.funnel.reachedGate),
     };
   };
   const rows: PersonaRow[] = [];
@@ -154,7 +161,7 @@ export function personaRollup(s: Snapshot, assumptions?: Partial<Assumptions>): 
     if (p.walkIns) {
       rows.push({ persona: p.name, kind: 'walk-ins', channels: [], campaigns: [],
         identified: s.totals.identified - s.totals.identifiedAttributed, registered: null, confirmed: null, admitted: null,
-        visitors: s.totals.unattributedVisitors, spend: 0, cpr: null, cpv: null, showRate: null });
+        visitors: s.totals.unattributedVisitors, spend: 0, cpr: null, cpv: null, showRate: null, attendRate: null, reachedGate: null });
     } else rows.push(agg(p.name, 'persona', groups.get(p.name)!, p.channels));
   }
   if (unmapped.length) rows.push(agg('Unmapped', 'unmapped', unmapped, [...new Set(unmapped.map(c => String(c.channel)))]));

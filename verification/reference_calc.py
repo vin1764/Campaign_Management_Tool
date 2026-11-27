@@ -139,7 +139,9 @@ def compute(event, t, as_of):
         "visitors": len(visitors),
         "registered_visitors": len(reg_visitors),
         "walkin_visitors": len(walkins),
-        "show_up_rate": None if phase == "pre-event" or not registered_people else len(reg_visitors) / len(registered_people),
+        # deck definitions: show-up = confirmed who reached the gate (any check-in record) / confirmed; attend = visitors / identified
+        "show_up_rate": None if phase == "pre-event" or not confirmed_people else len(confirmed_people & scanned) / len(confirmed_people),
+        "attend_rate": None if phase == "pre-event" or identified["person_id"].nunique() == 0 else len(visitors) / int(identified["person_id"].nunique()),
         "net_spend": spend,
         "visitors_by_event_day": by_day,
         "visitors_multi_day": multi_day,

@@ -22,7 +22,7 @@ export const SECTIONS: Record<SectionId, { label: string; tools: string[] }> = {
   'overview-funnel': { label: 'Where we lose people', tools: ['diagnose', 'get_overview'] },
   'overview-money': { label: 'Cost per visitor by campaign', tools: ['get_campaigns'] },
   'overview-actions': { label: 'Actions', tools: ['diagnose', 'get_leaks', 'get_campaigns'] },
-  'channels-chart': { label: 'Cost vs turn-up chart', tools: ['get_campaigns'] },
+  'channels-chart': { label: 'Cost vs show-up chart', tools: ['get_campaigns'] },
   'channels-table': { label: 'Campaigns and decisions', tools: ['get_campaigns'] },
   'channels-share': { label: 'Share of spend vs visitors', tools: ['get_campaigns', 'get_overview'] },
   'channels-simulator': { label: 'Budget-shift simulator', tools: ['get_campaigns'] },
@@ -48,7 +48,7 @@ export const sectionTools = (a: About | null | undefined): string[] => (a ? SECT
 const words = (q: string) => q.trim().split(/\s+/).length;
 const short = (s: string, n = 28) => (s.length <= n ? s : `${s.slice(0, n - 1).trimEnd()}…`);
 
-const STEP_WORD: Record<string, string> = { Registered: 'registration', Confirmed: 'confirmation', Came: 'turn-up', 'Let in': 'entry at the gate' };
+const STEP_WORD: Record<string, string> = { Registered: 'registration', Confirmed: 'confirmation', Came: 'show-up', 'Let in': 'entry at the gate' };
 
 /** Up to 3 computed suggestions (≤ 15 words each) for a section and its entities. Nothing is written in. */
 export function suggestionsFor(a: About, ds: Dataset, s: Snapshot, ws: Workspace, me: string): string[] {
@@ -67,7 +67,7 @@ export function suggestionsFor(a: About, ds: Dataset, s: Snapshot, ws: Workspace
   const DEC: Record<string, string> = { SCALE: 'Invest more', KEEP: 'Keep', FIX: 'Fix', STOP: 'Stop' };
 
   if (c) { // a campaign row
-    add(`How is ${short(c.campaign_name)} doing on cost and turn-up?`);
+    add(`How is ${short(c.campaign_name)} doing on cost and show-up?`);
     if (rec) add(`Why is ${short(c.campaign_name)} marked "${DEC[rec.decision]}"?`);
     add(`What should we ${when} on ${short(c.campaign_name)}?`);
     return out.slice(0, 3);

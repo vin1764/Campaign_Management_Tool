@@ -95,10 +95,10 @@ describe('insights', () => {
     expect(s['Downloaded brochure'].liftPP!).toBeGreaterThan(10);
     expect(Math.abs(s['Opened nurture email'].liftPP!)).toBeLessThan(3);
   });
-  it('decisions post-event: creators STOP, referrals SCALE (Paid Social is FIX since the walk-in-free benchmark; pinned in funnel.test)', () => {
+  it('decisions post-event: creators FIX (deck show-up 60.3%), referrals SCALE (Paid Social is FIX since the walk-in-free benchmark; pinned in funnel.test)', () => {
     const d = diagnose(snapshot(ds, END));
     const rec = Object.fromEntries(d.recommendations.map(r => [r.campaign_name, r.decision]));
-    expect(rec['Creator Partners']).toBe('STOP');
+    expect(rec['Creator Partners']).toBe('FIX'); // was STOP at 50% registrants→visitors; show-up (gate ÷ confirmed) is 60.3%, above the 60% floor (DECISIONS #117)
     expect(rec['Student Referrals']).toBe('SCALE');
   });
   it('reallocation simulator is directionally sane', () => {

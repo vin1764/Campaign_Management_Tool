@@ -1,6 +1,7 @@
 {
   "as_of": {
     "2026-01-20": {
+      "attend_rate": null,
       "by_deadline": {
         "identified_after": 0,
         "identified_after_walk_ins": 0,
@@ -142,6 +143,7 @@
       "walkin_visitors": 0
     },
     "2026-02-20": {
+      "attend_rate": null,
       "by_deadline": {
         "identified_after": 0,
         "identified_after_walk_ins": 0,
@@ -283,6 +285,7 @@
       "walkin_visitors": 0
     },
     "2026-02-28": {
+      "attend_rate": 0.3351756810106593,
       "by_deadline": {
         "identified_after": 63,
         "identified_after_walk_ins": 63,
@@ -409,7 +412,7 @@
       "phase": "event-days",
       "registered_visitors": 766,
       "registrations": 1780,
-      "show_up_rate": 0.4303370786516854,
+      "show_up_rate": 0.5773038842345773,
       "side": {
         "attended_without_confirming": 26,
         "attended_without_registering": 20,
@@ -432,6 +435,7 @@
       "walkin_visitors": 63
     },
     "2026-03-10": {
+      "attend_rate": 0.4245614035087719,
       "by_deadline": {
         "identified_after": 95,
         "identified_after_walk_ins": 95,
@@ -558,7 +562,7 @@
       "phase": "post-event",
       "registered_visitors": 962,
       "registrations": 1780,
-      "show_up_rate": 0.5404494382022472,
+      "show_up_rate": 0.7326732673267327,
       "side": {
         "attended_without_confirming": 32,
         "attended_without_registering": 32,

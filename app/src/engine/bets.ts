@@ -5,7 +5,7 @@ import type { CampaignMetrics, Snapshot } from './metrics';
 import { uid } from './uid';
 
 export type BetStatus = 'draft' | 'running' | 'scaled' | 'changed' | 'stopped';
-export type BetKpiKey = 'show_up_rate' | 'reg_rate' | 'confirmed_rate' | 'cost_per_visitor' | 'cost_per_registration' | 'visitors' | 'registrations' | 'identified' | 'spend';
+export type BetKpiKey = 'show_up_rate' | 'attend_rate' | 'reg_rate' | 'confirmed_rate' | 'cost_per_visitor' | 'cost_per_registration' | 'visitors' | 'registrations' | 'identified' | 'spend';
 
 export interface Bet {
   id: string;
@@ -32,7 +32,8 @@ export interface Bet {
 export interface BetKpiDef { key: BetKpiKey; label: string; unit: 'share' | 'inr' | 'count'; better: 'higher' | 'lower' }
 
 export const BET_KPIS: BetKpiDef[] = [
-  { key: 'show_up_rate', label: 'Turn-up rate', unit: 'share', better: 'higher' },
+  { key: 'show_up_rate', label: 'Show-up', unit: 'share', better: 'higher' },
+  { key: 'attend_rate', label: 'Attend', unit: 'share', better: 'higher' },
   { key: 'reg_rate', label: 'Gave details → registered rate', unit: 'share', better: 'higher' },
   { key: 'confirmed_rate', label: 'Registered → confirmed rate', unit: 'share', better: 'higher' },
   { key: 'cost_per_visitor', label: 'Cost per visitor, incl. unpaid campaigns', unit: 'inr', better: 'lower' },
@@ -57,7 +58,8 @@ export function betKpiValue(s: Snapshot, bet: Pick<Bet, 'kpi' | 'campaign_ids'>)
   const spend = sum(c => c.spend);
   let value: number | null;
   switch (bet.kpi) {
-    case 'show_up_rate': value = post ? div(sum(c => c.registeredVisitors), sum(c => c.registered)) : null; break;
+    case 'show_up_rate': value = post ? div(sum(c => c.funnel.reachedGate), sum(c => c.funnel.confirmed)) : null; break;
+    case 'attend_rate': value = post ? div(sum(c => c.visitors), sum(c => c.identified)) : null; break;
     case 'reg_rate': value = div(sum(c => c.registered), sum(c => c.identified)); break;
     case 'confirmed_rate': value = div(sum(c => c.funnel.confirmed), sum(c => c.registered)); break;
     case 'cost_per_visitor': value = post && spend > 0 ? div(spend, sum(c => c.visitors)) : null; break;

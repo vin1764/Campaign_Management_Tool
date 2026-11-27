@@ -48,7 +48,8 @@ export function Channels({ st, actions }: { st: AppState; actions: Actions }) {
     { key: 'spend', label: 'Spend', get: c => c.spend },
     { key: 'outcome', label: outName, get: c => (post ? c.visitors : c.registered), title: post ? 'visitors this campaign brought' : 'registrations this campaign brought' },
     { key: 'cost', label: post ? 'Cost / visitor' : 'Cost / registration', get: c => costOf(c) },
-    { key: 'show', label: 'Turn-up rate', get: c => c.showRate, title: TIP.turnUp },
+    { key: 'show', label: 'Show-up', get: c => c.showRate, title: TIP.turnUp },
+    { key: 'attend', label: 'Attend', get: c => c.attendRate, title: TIP.attend },
     { key: 'decision', label: 'Decision', get: (_c, r) => ['STOP', 'FIX', 'KEEP', 'SCALE'].indexOf(r?.decision ?? 'KEEP') },
   ];
   const rows = useMemo(() => {
@@ -100,11 +101,12 @@ export function Channels({ st, actions }: { st: AppState; actions: Actions }) {
                       <td className="r"><Num v={post ? c.visitors : c.registered} /></td>
                       <td className="r"><CostCell v={costOf(c)} spend={c.spend} pre={!post} n={post ? c.visitors : c.registered} /></td>
                       <td className="r">{c.showRate == null ? <span className="hint">{post ? 'n/a' : 'n/a — before event'}</span> : <Num v={c.showRate} f="pct" />}</td>
+                      <td className="r">{c.attendRate == null ? <span className="hint">{post ? 'n/a' : 'n/a — before event'}</span> : <Num v={c.attendRate} f="pct" />}</td>
                       <td className="r"><button className={`decision ${r.decision} apply-pill`} data-testid="decision" title={`${r.decision} — click to apply it to the plan`} onClick={e => { e.stopPropagation(); setApplied(null); setApplying(r); }}>{decisionLabel(r.decision)}</button> <span className="hint">{open === c.campaign_id ? '▴' : '▾'}</span>
                         <AskButton testid="row-ask" about={{ section: 'channels-table', entities: [{ kind: 'campaign', id: c.campaign_id, label: c.campaign_name }], asOf: s.asOf }} /></td>
                     </tr>
                     {open === c.campaign_id && (
-                      <tr className="expand"><td colSpan={6}>
+                      <tr className="expand"><td colSpan={7}>
                         <b>Why “{decisionLabel(r.decision)}”:</b> {r.reasons.join(' ')}
                         {' '}<span className="hint">({r.metricUsed}: {r.value == null ? 'n/a' : fmt(r.value, 'inr')} vs the average {r.benchmark == null ? 'n/a' : fmt(r.benchmark, 'inr')} across paid campaigns; thresholds are editable in Settings)</span>
                         <dl className="facts">
@@ -138,7 +140,7 @@ export function Channels({ st, actions }: { st: AppState; actions: Actions }) {
 
 const DECISION_COLOR: Record<string, string> = { STOP: '#b3261e', FIX: '#c98a00', KEEP: '#8a96a5', SCALE: '#1d7a46' };
 
-/** Lead chart: cost per outcome (x) vs turn-up / registration rate (y); bubble = spend; colour = decision. Fitted axes,
+/** Lead chart: cost per outcome (x) vs show-up / registration rate (y); bubble = spend; colour = decision. Fitted axes,
  *  two light zones split by the average-cost line and the Fix rule from Settings, every bubble labelled. */
 function CostScatter({ st, rec }: { st: AppState; rec: Map<string, Recommendation> }) {
   const { s } = st;
@@ -147,12 +149,12 @@ function CostScatter({ st, rec }: { st: AppState; rec: Map<string, Recommendatio
   const T0 = s.assumptions.thresholds;
   const fixBelow = post ? T0.minShowRate : T0.minRegRate;
   // zones follow the decision rules: below the Fix floor every campaign is Fix or Stop; Invest more needs cost ≤ the
-  // Invest-more ratio × the average and (after the fest) the turn-up rate needed to invest more
+  // Invest-more ratio × the average and (after the fest) the show-up needed to invest more
   const investRate = post ? T0.goodShowRate : T0.minRegRate, investCost = bench != null ? bench * T0.scaleCostRatio : null;
   const pts = s.campaigns.map(c => ({ id: c.campaign_id, name: c.campaign_name, x: post ? c.cpv : c.cpr, y: post ? c.showRate : c.regRate, z: Math.max(0, c.spend), decision: rec.get(c.campaign_id)?.decision ?? 'KEEP' }));
   const plotted = pts.filter(p => p.x != null && p.y != null && Number.isFinite(p.x) && Number.isFinite(p.y)) as { id: string; name: string; x: number; y: number; z: number; decision: string }[];
   const left = pts.filter(p => !plotted.includes(p as never));
-  const yName = post ? 'Turn-up rate' : 'Registration rate';
+  const yName = post ? 'Show-up' : 'Registration rate';
   const xName = post ? 'Cost per visitor' : 'Cost per registration';
   const title = scatterTitle(plotted, bench, post);
   const xa = costAxis([...plotted.map(p => p.x), ...(bench != null ? [bench] : [])]);
@@ -261,7 +263,7 @@ function CostScatter({ st, rec }: { st: AppState; rec: Map<string, Recommendatio
 
 /** "<most expensive> costs N× the average" — computed, ≤ 8 words. */
 function scatterTitle(pts: { name: string; x: number; y: number }[], bench: number | null, post: boolean): string {
-  if (pts.length < 2 || bench == null || !(bench > 0)) return post ? 'Cost per visitor vs turn-up rate' : 'Cost per registration vs registration rate';
+  if (pts.length < 2 || bench == null || !(bench > 0)) return post ? 'Cost per visitor vs show-up' : 'Cost per registration vs registration rate';
   const hi = [...pts].sort((a, b) => b.x - a.x)[0];
   return `${hi.name} costs ${(hi.x / bench).toFixed(1)}× the average`;
 }
@@ -274,7 +276,7 @@ function PersonaTable({ st }: { st: AppState }) {
     <div className="panel card" data-testid="persona-table">
       <header className="card-header"><div className="ch-text"><h3>Personas<Info text={`Campaigns grouped by channel id → persona (${s.assumptions.personaSource}; an editable assumption in Settings). Unmapped channels are never dropped.${configuredButAbsent.length ? ` Mapped in Settings but not in this dataset: ${configuredButAbsent.join(', ')}.` : ''}`} /></h3></div></header>
       <table className="grid">
-        <thead><tr><th>Persona</th><th>Campaigns</th><th className="r">Identified</th><th className="r">Registered</th><th className="r">Confirmed</th><th className="r">Visitors</th><th className="r" title={TIP.turnUp}>Turn-up rate</th><th className="r">Spend</th><th className="r">Cost / visitor</th></tr></thead>
+        <thead><tr><th>Persona</th><th>Campaigns</th><th className="r">Identified</th><th className="r">Registered</th><th className="r">Confirmed</th><th className="r">Visitors</th><th className="r" title={TIP.turnUp}>Show-up</th><th className="r" title={TIP.attend}>Attend</th><th className="r">Spend</th><th className="r">Cost / visitor</th></tr></thead>
         <tbody>
           {rows.map(r => (
             <tr key={r.persona}>
@@ -285,6 +287,7 @@ function PersonaTable({ st }: { st: AppState }) {
               <td className="r">{r.confirmed == null ? <span className="hint">—</span> : <Num v={r.confirmed} />}</td>
               <td className="r"><Num v={r.visitors} /></td>
               <td className="r">{r.showRate == null ? <span className="hint">{r.kind === 'walk-ins' ? '—' : post ? 'n/a' : 'n/a — before event'}</span> : <Num v={r.showRate} f="pct" />}</td>
+              <td className="r">{r.attendRate == null ? <span className="hint">{r.kind === 'walk-ins' ? '—' : post ? 'n/a' : 'n/a — before event'}</span> : <Num v={r.attendRate} f="pct" />}</td>
               <td className="r"><Num v={r.spend} f="inr" /></td>
               <td className="r">{r.cpv == null ? <span className="hint">{r.spend <= 0 ? 'n/a — no spend' : post ? 'n/a' : 'n/a — before event'}</span> : <Num v={r.cpv} f="inr" />}</td>
             </tr>))}

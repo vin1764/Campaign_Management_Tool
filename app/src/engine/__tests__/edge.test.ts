@@ -34,9 +34,10 @@ describe('edge: as-of before any check-in', () => {
     expect(s.projection.basis).toBe('projected');
     const A = DEFAULT_ASSUMPTIONS;
     const projRegs = s.totals.registered + s.projection.regPacePerDay * s.projection.daysToEvent;
-    expect(s.projection.projectedVisitors).toBe(Math.round(projRegs * A.expectedShowRate * (1 + A.walkinShare)));
+    // forecast = confirmed × show-up (+ walk-ins); new registrations confirm at the measured registered → confirmed rate
+    expect(s.projection.projectedVisitors).toBe(Math.round(projRegs * (s.totals.funnel.confirmed / s.totals.registered) * A.expectedShowRate * (1 + A.walkinShare)));
     expect(s.projection.assumptionsUsed.join(' ')).toMatch(/assumption/);
-    expect(diagnose(s).bottleneck.find(b => b.stage === 'Registered → Attended')!.rate).toBeNull();
+    expect(diagnose(s).bottleneck.find(b => /show-up/.test(b.stage))!.rate).toBeNull();
   });
   it('projection follows the editable assumption', () => {
     const lo = snapshot(ds, PRE, { ...DEFAULT_ASSUMPTIONS, expectedShowRate: 0.4 });
@@ -192,18 +193,19 @@ describe('regressions for bugs fixed in step 0', () => {
     const [a, b] = s.campaigns.filter(c => c.spend > 0);
     const base = simulateReallocation(s, a.campaign_id, b.campaign_id, 2000);
     const alt = simulateReallocation(s, a.campaign_id, b.campaign_id, 2000, { ...DEFAULT_ASSUMPTIONS, expectedShowRate: 0.3 });
-    expect(alt.explanation[0]).toMatch(/30% assumed turn-up/);
+    expect(alt.explanation[0]).toMatch(/30% assumed show-up/);
     expect(Math.abs(alt.visitorsGained!)).toBeLessThanOrEqual(Math.abs(base.visitorsGained!));
     const e = simulateReallocation(s, a.campaign_id, b.campaign_id, 2000, { ...DEFAULT_ASSUMPTIONS, elasticity: { default: 2, byChannel: {}, byChannelSource: 'test' } });
     expect(e.explanation[2]).toMatch(/default e = 2/);
   });
-  it('show-up flag wording is computed (was "half its registrants never came")', () => {
+  it('show-up flag wording is computed (deck definition: confirmed who reached the gate)', () => {
     const s = snapshot(ds25, '2025-04-20');
     const f = diagnose(s).flags.filter(x => x.kind === 'show-up bottleneck');
     expect(f.length).toBeGreaterThan(0);
     for (const x of f) {
       const c = s.campaigns.find(cm => cm.campaign_id === x.campaign_id)!;
-      expect(x.message).toContain(`${((1 - c.showRate!) * 100).toFixed(0)}% of its registrants never came`);
+      expect(x.message).toContain(`${((1 - c.showRate!) * 100).toFixed(0)}% of its confirmed people never reached the gate`);
+      expect(c.showRate).toBe(c.funnel.reachedGate / c.funnel.confirmed);
     }
   });
   it('status leaks quote show-up measured on this data', () => {

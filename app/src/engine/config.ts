@@ -51,7 +51,7 @@ export interface Persona {
 }
 
 export interface Assumptions {
-  /** share of registered people expected to turn up; used ONLY before any check-ins exist */
+  /** show-up: share of CONFIRMED people expected to reach the gate; used ONLY before any check-ins exist */
   expectedShowRate: number;
   /** walk-ins expected as a share of registered visitors (pre-event projection only) */
   walkinShare: number;
@@ -124,7 +124,7 @@ export interface AssumptionMeta { key: string; label: string; unit: 'share' | 'd
 
 /** Human-readable labels so every screen (and the copilot) can show these as assumptions, not facts. */
 export const ASSUMPTION_META: AssumptionMeta[] = [
-  { key: 'expectedShowRate', label: 'Expected turn-up rate (before the fest only)', unit: 'share', why: 'Default 72% = 1 − 28% median no-show for free events (PheedLoop Event Data Lab #05). Replaced by the actual rate as soon as check-ins exist.' },
+  { key: 'expectedShowRate', label: 'Expected show-up (before the fest only)', unit: 'share', why: 'Default 72% = 1 − 28% median no-show for free events (PheedLoop Event Data Lab #05). Replaced by the actual rate as soon as check-ins exist.' },
   { key: 'walkinShare', label: 'Walk-ins as share of registered visitors (before the fest only)', unit: 'share', why: 'Planning assumption for the projection.' },
   { key: 'paceWindowDays', label: 'Run-rate window', unit: 'days', why: 'Trailing days averaged to project registrations and spend.' },
   { key: 'momentumWindowDays', label: 'Momentum window', unit: 'days', why: 'Compare the last N days with the N days before.' },
@@ -133,13 +133,13 @@ export const ASSUMPTION_META: AssumptionMeta[] = [
   { key: 'signalNoiseFloorPP', label: 'Signal noise floor', unit: 'pp', why: 'Lifts smaller than this are treated as no predictive value.' },
   { key: 'bottleneckMinPeople', label: 'Min people entering a step for a campaign to set the "best rate"', unit: 'people', why: 'Avoids a tiny campaign setting an unrealistic benchmark for the bottleneck ranking.' },
   { key: 'venueCapacityPerDay', label: 'Venue capacity per event day (empty = not set)', unit: 'people', why: 'Not in the source data. When set, the projection caps each event day at this many visitors and the waitlist leak says whether capacity binds on the peak day.' },
-  { key: 'defaultIntentSignals', label: 'Intent signals used before turn-up can be measured', unit: 'list', why: 'Hypothesis only; once check-ins exist the engine uses the signals the data shows actually predict show-up.' },
+  { key: 'defaultIntentSignals', label: 'Intent signals used before show-up can be measured', unit: 'list', why: 'Hypothesis only; once check-ins exist the engine uses the signals the data shows actually predict show-up.' },
   { key: 'thresholds.scaleCostRatio', label: 'Invest more if cost per outcome ≤ × the average', unit: 'ratio', why: 'Decision rule from the strategy deck.' },
   { key: 'thresholds.stopCostRatio', label: 'Stop if cost per outcome ≥ × the average', unit: 'ratio', why: 'Decision rule from the strategy deck.' },
   { key: 'thresholds.fixCostRatio', label: 'Fix if cost per outcome > × the average', unit: 'ratio', why: 'Decision rule from the strategy deck.' },
   { key: 'thresholds.inefficientCostRatio', label: 'Flag spend as inefficient at × the average', unit: 'ratio', why: 'Decision rule from the strategy deck.' },
-  { key: 'thresholds.minShowRate', label: 'Turn-up rate floor', unit: 'share', why: 'Below this, registrations are not treated as real demand.' },
-  { key: 'thresholds.goodShowRate', label: 'Turn-up rate needed to invest more', unit: 'share', why: 'Decision rule from the strategy deck.' },
+  { key: 'thresholds.minShowRate', label: 'Show-up floor', unit: 'share', why: 'Below this, registrations are not treated as real demand.' },
+  { key: 'thresholds.goodShowRate', label: 'Show-up needed to invest more', unit: 'share', why: 'Decision rule from the strategy deck.' },
   { key: 'thresholds.minRegRate', label: 'Gave details → registered floor', unit: 'share', why: 'Decision rule from the strategy deck.' },
   { key: 'thresholds.momentumDrop', label: 'Momentum drop trigger', unit: 'share', why: 'Change in registrations window-on-window.' },
   { key: 'thresholds.budgetOverPacePP', label: 'Budget over-pace tolerance', unit: 'share', why: 'Budget used minus share of campaign calendar elapsed.' },

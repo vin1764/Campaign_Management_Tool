@@ -84,7 +84,7 @@ describe('2025 regression pins after the attribution change (identified → admi
     expect(Object.fromEntries(diagnose(s).recommendations.map(r => [r.campaign_name, r.decision]))).toEqual({
       'Campus Ambassadors': 'SCALE', // was KEEP at 0.81× of the old ₹133.66 benchmark; now 0.76× of ₹142.34
       'Paid Social': 'FIX',          // was STOP at 2.05×; now 1.92× (< 2.0 stop ratio): show-up 50% and cost 1.9× blended
-      'Creator Partners': 'STOP', 'College Partnerships': 'SCALE',
+      'Creator Partners': 'FIX', 'College Partnerships': 'SCALE', // Creators: STOP → FIX with the deck show-up (60.3% ≥ 60% floor)
       'Student Referrals': 'SCALE', 'Organic Search': 'SCALE', 'Community Groups': 'SCALE',
     });
     expect(s.blended.campaignsExcluded).toEqual([]);

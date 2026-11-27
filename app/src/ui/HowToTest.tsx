@@ -5,14 +5,14 @@ const HOW_TO_CHANGE: [string, string][] = [
   ['Upload a file', 'Top bar → Data → Upload .xlsx. Any workbook in the attendee format; the validator says what is wrong, by sheet and column, and how to fix it.'],
   ['Download, edit in Excel, re-upload', 'Top bar → Data → Download data (.xlsx) gives the active dataset with your data edits applied, in the upload format. Change anything, then Upload .xlsx.'],
   ['Edit the data here (with undo)', 'Manage → Data edits → New data edit: change a registration status, add or remove a check-in, change daily spend or a target (campaign owner and dates in Manage → Campaigns). Each edit is logged and can be undone from its ⋯ menu; Reset all edits goes back to the source.'],
-  ['Change the assumptions', 'Settings: venue capacity, expected turn-up before the fest, walk-ins, the cost rule and the Fix floor (more under Advanced). Every screen and the copilot recompute.'],
+  ['Change the assumptions', 'Settings: venue capacity, expected show-up before the fest, walk-ins, the cost rule and the Fix floor (more under Advanced). Every screen and the copilot recompute.'],
   ['Apply a decision to the plan', 'Channels: click a decision (Invest more / Keep / Fix / Stop) → the sheet says what changes → Apply. Plan only, never the data; undo in Manage → Decision log.'],
   ['Replay history', 'Top bar → Data up to: pick any date (or Before the fest / Latest). Nothing after that date is used.'],
   ['Start over', 'Top bar → Data → Reset to original: original data, no edits, Sample tasks. With shared saving on, this resets it for everyone using the link (it asks first).'],
 ];
 
 const SUGGESTED_CHECKS: [string, string][] = [
-  ['A data edit moves every screen', 'Note the visitors on Overview. In Manage → Data edits, remove one check-in where the person was let in. Overview, Channels (that campaign\'s turn-up rate) and the copilot\'s answer all change together; Undo restores them.'],
+  ['A data edit moves every screen', 'Note the visitors on Overview. In Manage → Data edits, remove one check-in where the person was let in. Overview, Channels (that campaign\'s show-up) and the copilot\'s answer all change together; Undo restores them.'],
   ['The decision follows the rules', 'Channels: open a campaign\'s "Why". In Settings, lower the Stop cost ratio and save: decisions change on Channels and Diagnose. Reset to defaults restores them.'],
   ['Replay to before the fest', 'Click Before the fest. Visitors become a projection marked est., steps after Confirmed say "not yet", and Could gain only covers the steps before the fest.'],
   ['Close the loop', 'Diagnose: Create task on the top problem. Manage → Tasks → open it: the KPI shows baseline → now → target. Make a data edit on that campaign and watch "now" move.'],

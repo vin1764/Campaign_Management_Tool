@@ -83,7 +83,7 @@ export function Diagnose({ st, actions }: { st: AppState; actions: Actions }) {
         <div className="more-body" data-testid="signals">
           {!lifts.length ? <p className="hint">Not measurable yet: {s.totals.visitors === 0 ? `no verified admissions exist on or before ${asOf}.` : 'no pre-event engagement records in this data.'}</p> : (
             <table className="grid">
-              <thead><tr><th>Signal (before the fest)</th><th className="r">With: people</th><th className="r" title={TIP.turnUp}>With: turn-up rate</th><th className="r">Without: people</th><th className="r" title={TIP.turnUp}>Without: turn-up rate</th><th className="r">Lift</th><th>Verdict</th></tr></thead>
+              <thead><tr><th>Signal (before the fest)</th><th className="r">With: people</th><th className="r" title={TIP.turnUp}>With: show-up</th><th className="r">Without: people</th><th className="r" title={TIP.turnUp}>Without: show-up</th><th className="r">Lift</th><th>Verdict</th></tr></thead>
               <tbody>
                 {lifts.filter(l => l.verdict !== 'not testable').map(l => (
                   <tr key={l.eventType} title={l.verdict === 'too few people to judge' || l.verdict === 'insufficient data' ? `Weak evidence: fewer than ${s.assumptions.signalMinPeople} people on one side` : undefined}>

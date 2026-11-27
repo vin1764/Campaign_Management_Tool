@@ -14,9 +14,9 @@ const run = (ds: ReturnType<typeof buildDataset>, d: string) => { const s = snap
 describe('2025 (latest)', () => {
   it('show-up merged across the flagged campaigns, the largest other leak, the worst-cost campaign; no goal-gap item', () => {
     const a = run(ds25, '2025-04-20');
-    expect(a.map(x => x.text)).toEqual(['Send turn-up reminders to confirmed people', 'Chase people who never finished registering', 'Stop or cut Creator Partners']);
+    expect(a.map(x => x.text)).toEqual(['Send show-up reminders to confirmed people', 'Chase people who never finished registering', 'Cut the cost of Creator Partners']);
     expect(a.map(x => x.detail)).toEqual(['Most in Paid Social (240) and Creator Partners (115)', 'Most in Paid Social (100) and Creator Partners (70)', '₹59,000 spent so far · owner Nisha Rao']);
-    expect(a[0].draft.description).toMatch(/Campaigns: Paid Social, Creator Partners/);
+    expect(a[0].draft.description).toMatch(/Campaigns: Paid Social\./); // only Paid Social is under the 60% show-up floor (58.6%); Creators is 60.3%
     expect(a[0].draft.description).toMatch(/could gain \+348 visitors/);
     expect(a.map(x => x.draft.title)).toEqual(a.map(x => x.text));
   });

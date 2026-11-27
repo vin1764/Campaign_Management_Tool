@@ -44,7 +44,7 @@ const CONCEPTS: { concept: string; pattern: RegExp; examples: string }[] = [
 /** The words the dashboard uses (the copilot answers in the same words). */
 const PLAIN_WORDS = {
   identified: 'gave contact details', confirmed: 'confirmed their spot', reached_gate: 'came to the fest', admitted: 'let in (ticket verified)',
-  verified_visitors: 'visitors', show_up_rate: 'turn-up rate', walk_ins: 'walk-ins (came without registering)', side_buckets: 'other visitors',
+  verified_visitors: 'visitors', show_up_rate: 'show-up', attend_rate: 'attend', walk_ins: 'walk-ins (came without registering)', side_buckets: 'other visitors',
   recoverable_visitors: 'could gain (estimate)', leaks: 'where we lose people', benchmark: 'average cost per visitor across paid campaigns',
   decisions: { SCALE: 'Invest more', KEEP: 'Keep', FIX: 'Fix', STOP: 'Stop' },
 };
@@ -64,7 +64,7 @@ export const TOOLS: ToolDef[] = [
         target_rule: 'A goal counts only what happened on or before its deadline (the event opening). People first identified at the gate (walk-ins) or after the deadline are shown separately in after_deadline, never added to actual_by_deadline.',
         totals: {
           identified_via_campaigns: T.funnel.identified, identified_external_all_incl_walk_ins: T.identified, identified_to_registered_rate: r2(T.regRate), registrations: T.registered, status_counts: { confirmed: T.confirmed, interested: T.interested, cancelled: T.cancelled, waitlisted: T.waitlisted },
-          verified_visitors: T.visitors, show_up_rate: r2(T.showRate), net_spend_inr: T.spend, budget_inr: T.budget,
+          verified_visitors: T.visitors, show_up_rate: r2(T.showRate), attend_rate: r2(T.attendRate), net_spend_inr: T.spend, budget_inr: T.budget,
           cost_per_registration_all_registrations_inr: money(T.cpr), cost_per_verified_visitor_all_visitors_incl_walk_ins_inr: money(T.cpv),
           visitors_by_event_day: T.visitorsByDay, visitors_on_2plus_days: T.visitorsMultiDay,
         },
@@ -76,7 +76,7 @@ export const TOOLS: ToolDef[] = [
           ? { per_day: null, note: 'Not set: venue capacity is not in the source data. It can be set as an assumption in Settings.' }
           : { per_day_assumption: s.assumptions.venueCapacityPerDay, peak_day: s.projection.capacity?.peakDay ?? null, peak_date: s.projection.capacity?.peakDate ?? null, peak_basis: s.projection.capacity?.basis ?? null, binds: s.projection.capacity?.binds ?? null, projection_capped_by: s.projection.capacity?.cappedBy ?? 0 },
         projection: { basis: s.projection.basis, projected_visitors: s.projection.projectedVisitors, projected_registrations: s.projection.projectedRegistrations, projected_spend_inr: s.projection.projectedSpend, days_to_event: s.projection.daysToEvent, assumptions_used: s.projection.assumptionsUsed },
-        definitions: { verified_visitor: 'a "visitor": distinct external person let in with a verified ticket on or before the date', identified_via_campaigns: '"gave contact details": external people attributed to a campaign (walk-ins excluded); the base of the funnel and of identified_to_registered_rate', nested_funnel: 'gave contact details ⊇ registered ⊇ confirmed their spot ⊇ came to the fest (confirmed with any check-in) ⊇ let in (confirmed, ticket verified)', show_up_rate: '"turn-up rate": registrants who came and were let in ÷ registrations' },
+        definitions: { verified_visitor: 'a "visitor": distinct external person let in with a verified ticket on or before the date', identified_via_campaigns: '"gave contact details": external people attributed to a campaign (walk-ins excluded); the base of the funnel and of identified_to_registered_rate', nested_funnel: 'gave contact details ⊇ registered ⊇ confirmed their spot ⊇ came to the fest (confirmed with any check-in) ⊇ let in (confirmed, ticket verified)', show_up_rate: '"show-up": confirmed people who reached the gate (any check-in record) ÷ confirmed (Part 1 deck definition)', attend_rate: '"attend": verified visitors ÷ people who gave contact details (Part 1 deck definition)' },
         plain_words: PLAIN_WORDS,
       };
     },
@@ -107,7 +107,7 @@ export const TOOLS: ToolDef[] = [
             id: c.campaign_id, name: c.campaign_name, channel: c.channel, owner: c.owner_name, persona: personaOfChannel(String(c.channel), s.assumptions.personas) ?? 'Unmapped',
             identified: c.identified, registered: c.registered, confirmed: c.funnel.confirmed, reached_gate: c.funnel.reachedGate, admitted: c.funnel.admitted,
             verified_visitors: c.visitors, attended_without_confirming: c.side.attendedWithoutConfirming, attended_without_registering: c.side.attendedWithoutRegistering,
-            show_up_rate: r2(c.showRate), identified_to_registered_rate: r2(c.regRate), cancel_rate: r2(c.cancelRate),
+            show_up_rate: r2(c.showRate), attend_rate: r2(c.attendRate), identified_to_registered_rate: r2(c.regRate), cancel_rate: r2(c.cancelRate),
             net_spend_inr: c.spend, cost_per_registration_inr: money(c.cpr), cost_per_verified_visitor_inr: money(c.cpv),
             spend_share: r2(c.spendShare), visitor_share: r2(c.visitorShare), registration_share: r2(c.regShare),
             registrations_last_window: c.regsLast7, registrations_previous_window: c.regsPrev7, momentum: post ? null : r2(c.momentum),
@@ -143,7 +143,7 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: 'get_signal_lifts',
-    description: 'Which pre-event engagement signals predict show-up: with vs without the signal, people on each side, show-up rates, lift in percentage points, verdict. Empty before any verified admission exists.',
+    description: 'Which pre-event engagement signals predict show-up: with vs without the signal, people on each side, share of registrants who came (let in), lift in percentage points, verdict. Empty before any verified admission exists.',
     parameters: NO_ARGS,
     run: ({ ds, s }) => {
       const l = signalLifts(ds, s.asOf, s.assumptions);

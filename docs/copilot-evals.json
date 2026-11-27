@@ -304,10 +304,11 @@
       "expect": [
         {
           "tool": "get_campaigns",
-          "path": "campaigns[decision=STOP].name",
+          "path": "campaigns[decision=FIX].name",
           "kind": "text"
         }
-      ]
+      ],
+      "note": "With the deck's show-up (gate ÷ confirmed) no 2025 campaign meets the Stop rule; the answer should name the campaigns to fix / cut the cost of."
     },
     {
       "id": "q20",

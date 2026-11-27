@@ -148,7 +148,7 @@ async function checkScreens(label, exp) {
   check(`[${label}] overview: "Do this week" = up to 3 computed actions, no goal-gap / status item`, acts.length > 0 && acts.length <= 3 && !acts.some(a => /goal/i.test(a)), acts.map(a => a.split('\n')[0]).join(' | '));
   check(`[${label}] overview: after the fest the actions card is "Fix for next edition"`, (await text('[data-testid="actions-card"] h3')).startsWith('Fix for next edition:'), await text('[data-testid="actions-card"] h3'));
   check(`[${label}] overview: no "Targets in force" line and no You picker in the top bar`, !(await text('.page-head')).includes('Targets in force') && (await page.locator('.topbar select').count()) === 0);
-  if (label === '2025') check('[2025] overview: the first action is a plain action merged across the flagged campaigns; no cost action (the money card shows the decision)', acts[0] === 'Send turn-up reminders to confirmed people'
+  if (label === '2025') check('[2025] overview: the first action is a plain action merged across the flagged campaigns; no cost action (the money card shows the decision)', acts[0] === 'Send show-up reminders to confirmed people'
     && (await page.locator('[data-testid="week-action"] .ar-sub').first().innerText()) === 'Most in Paid Social (240) and Creator Partners (115)' && !acts.some(a => /^Stop or cut|^Cut the cost/.test(a)), acts.join(' | '));
   check(`[${label}] overview: action rows ≤ 60 characters`, acts.every(a => a.length <= 60), acts.join(' | '));
   check(`[${label}] overview: identified counts only people identified by the deadline`, (await kpi('target-identified')) === exp.identified, String(await kpi('target-identified')));
@@ -186,7 +186,7 @@ async function checkScreens(label, exp) {
     && (await page.locator('[data-testid="cost-scatter"] .recharts-reference-area').count()) === 2 && (await page.locator('[data-testid="cost-scatter"] svg text').evaluateAll(es => es.some(e => /^Average ₹/.test(e.textContent ?? ''))))
     && (await page.locator('[data-testid="scatter-legend"] .lchip').count()) >= 2 && (await page.locator('[data-testid="cost-scatter"] .ch-sub, [data-testid="cost-scatter"] p.hint').count()) === 0, `${sc.height}px · y ${yTicks.join(',')}`);
   check(`[${label}] channels: the verdict gives the decisions only (the chart title has the cost fact)`, /^Campaigns: \d+ to [a-z ]+(, \d+ to [a-z ]+)*\.$/.test(await text('[data-testid="verdict"] p')) && !/\b0 to /.test(await text('[data-testid="verdict"] p')) && /costs [\d.]+× the average/.test(await text('[data-testid="cost-scatter"] h3')), await text('[data-testid="verdict"] p'));
-  check(`[${label}] channels: table reduced to 6 columns`, (await page.locator('[data-testid="channels-table"] thead th').count()) === 6);
+  check(`[${label}] channels: table has 7 columns (show-up AND attend, deck definitions)`, (await page.locator('[data-testid="channels-table"] thead th').count()) === 7);
   check(`[${label}] channels: share chart renders`, (await page.locator('[data-testid="share-chart"] .recharts-bar-rectangle').count()) > 0);
   check(`[${label}] channels: simulator shows a net estimate marked as assumption`, (await text('[data-testid="sim-result"]')).includes('Net') && (await page.locator('[data-testid="sim-result"] .mk-assumption').count()) > 0);
   await page.click('[data-testid="view-personas"]');
@@ -205,7 +205,7 @@ async function checkScreens(label, exp) {
   check(`[${label}] diagnose: ONE problems list, max 5 visible, titles ≤ 60 chars, a severity dot each, 1 button + ⋯ each`, probs.length > 0 && probs.length <= 5 && probs.every(t => t.length <= 60)
     && (await page.locator('[data-testid="problem-row"] .dot').count()) === probs.length && (await page.locator('[data-testid="problem-row"] .ar-actions > .btn').count()) === probs.length
     && (await page.locator('[data-testid="problem-menu"]').count()) === probs.length && (await page.locator('main .sev, main [data-testid="flag-row"], main [data-testid="leaks"]').count()) === 0, probs.join(' | '));
-  if (label === '2025') check('[2025] diagnose: the turn-up flags and the no-show leak are one problem, ranked first', probs[0] === '515 confirmed people didn\'t come' && probs.filter(t => /didn.t come|never came|turn-up/i.test(t)).length === 1, probs.join(' | '));
+  if (label === '2025') check('[2025] diagnose: the show-up flag and the no-show leak are one problem, ranked first', probs[0] === '515 confirmed people didn\'t come' && probs.filter(t => /didn.t come|never came|show-up/i.test(t)).length === 1, probs.join(' | '));
   const topStepName = (await page.locator('[data-testid="top-step"] .sl-name').innerText()).trim();
   check(`[${label}] diagnose: the first problem is at the biggest-win step (list follows the verdict)`, (await page.locator('[data-testid="problem-row"] .dot').first().getAttribute('class')).includes('high'), topStepName);
   check(`[${label}] diagnose: signals = one collapsed line at the bottom`, !(await page.locator('[data-testid="signals"]').isVisible()) && /^(What predicts turning up|No signal predicts|What predicts turning up can)/.test(await text('[data-testid="signals-panel"] > summary')));
@@ -463,29 +463,32 @@ await go('settings', '[data-testid="settings-page"]');
 await openDetails();
 await page.click('[data-testid="settings-reset"]');
 
-// ---- Apply decisions (plan only): Stop a campaign from its decision pill, see it in the plan and the log, then Undo
+// ---- Apply decisions (plan only): Fix a campaign from its decision pill, see it in the plan and the log, then Undo.
+// (With the deck's show-up definition no 2025 campaign meets the Stop rule; Stop is covered by the unit tests.)
+await go('manage/tasks', '[data-testid="tasks-table"]');
+const tasksBeforeApply = await page.locator('[data-testid="task-row"]').count();
 await go('channels', '[data-testid="channels-table"]');
-const stopPill = page.locator('[data-testid="decision"]', { hasText: 'Stop' }).first();
-const stopRow = stopPill.locator('xpath=ancestor::tr');
-const stopName = (await stopRow.locator('td b').first().innerText()).trim();
+const fixPill = page.locator('[data-testid="decision"]', { hasText: 'Fix' }).first();
+const stopName = (await fixPill.locator('xpath=ancestor::tr').locator('td b').first().innerText()).trim();
 const visitorsBeforeApply = await (async () => { await go('overview', '[data-testid="kpi-visitors"]'); return kpi('kpi-visitors'); })();
 await go('channels', '[data-testid="channels-table"]');
-await page.locator('[data-testid="decision"]', { hasText: 'Stop' }).first().click();
+await page.locator('[data-testid="decision"]', { hasText: 'Fix' }).first().click();
 await page.waitForSelector('[data-testid="apply-sheet"]');
-check('apply: the decision pill opens a confirm sheet that says what changes (plan only)', /stopped/.test(await text('[data-testid="apply-preview"]')) && /never changed/.test(await text('[data-testid="apply-preview"]')));
+check('apply: the decision pill opens a confirm sheet that says what changes (plan only)', /fixing/.test(await text('[data-testid="apply-preview"]')) && /never changed/.test(await text('[data-testid="apply-preview"]')));
 await shot('19-apply-stop.png');
 await page.click('[data-testid="apply-confirm"]');
 await page.waitForSelector('[data-testid="apply-done"]');
 await page.click('[data-testid="table-plan"]');
 const planRow = page.locator('[data-testid="plan-table"] tbody tr', { hasText: stopName });
-check('apply: the Plan view shows the campaign stopped; Unallocated is shown', (await planRow.innerText()).includes('stopped') && (await page.locator('[data-testid="plan-unallocated"]').count()) === 1);
+check('apply: the Plan view shows the campaign as fixing; Unallocated is shown', (await planRow.innerText()).includes('fixing') && (await page.locator('[data-testid="plan-unallocated"]').count()) === 1);
 await go('overview', '[data-testid="kpi-visitors"]');
 check('apply: the data is not changed (visitors identical, no data edit)', (await kpi('kpi-visitors')) === visitorsBeforeApply && !(await badge()).includes('edit'));
 await go('manage/decisions', '[data-testid="decision-log"]');
 const decRow = page.locator('[data-testid="decision-row"]', { hasText: stopName });
 check('apply: the Decision log lists it with "result so far"', (await decRow.count()) === 1 && /→/.test(await decRow.locator('[data-testid="decision-result"]').innerText()));
 await go('manage/tasks', '[data-testid="tasks-table"]');
-check('apply: Stop created a wind-down task', (await page.locator('[data-testid="task-row"]', { hasText: 'Wind down' }).count()) === 1);
+const tasksAfterApply = await page.locator('[data-testid="task-row"]').count();
+check('apply: Fix created follow-up tasks', tasksAfterApply > tasksBeforeApply, `${tasksBeforeApply} → ${tasksAfterApply}`);
 await go('manage/decisions', '[data-testid="decision-log"]');
 await page.locator('[data-testid="decision-row"]', { hasText: stopName }).locator('[data-testid="decision-menu"]').click();
 await page.click('[data-testid="decision-undo"]');
@@ -494,7 +497,7 @@ await go('channels', '[data-testid="channels-table"]');
 await page.click('[data-testid="table-plan"]');
 const planAfter = await page.locator('[data-testid="plan-table"] tbody tr', { hasText: stopName }).innerText();
 await go('manage/tasks', '[data-testid="tasks-table"]');
-check('apply: Undo restores the plan (no longer stopped) and removes the untouched wind-down task', !planAfter.includes('stopped') && (await page.locator('[data-testid="task-row"]', { hasText: 'Wind down' }).count()) === 0, planAfter);
+check('apply: Undo restores the plan (no longer fixing) and removes the untouched tasks', !planAfter.includes('fixing') && (await page.locator('[data-testid="task-row"]').count()) === tasksBeforeApply, planAfter);
 
 // ---- Bets: two Sample drafts; a new running bet shows its live KPI and a suggestion
 await go('manage/bets', '[data-testid="bets"]');

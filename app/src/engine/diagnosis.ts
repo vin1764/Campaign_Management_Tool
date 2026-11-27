@@ -57,7 +57,7 @@ export function bottleneckStrip(s: Snapshot): BottleneckStep[] {
     else { downstreamAssumed = true; downstream = (b === 'registered' ? (r(F.confirmed, F.registered) ?? 0) : 1) * A.expectedShowRate; }
     const recoverable = gap != null && downstream != null ? entering * gap * downstream : null;
     return { from, to, entering, exiting, rate, best, gap, downstream, downstreamAssumed, recoverable, top: false, weakest: false,
-      note: `${note}${downstreamAssumed ? '; after this step, turn-up uses the expected turn-up assumption (the fest has not started)' : ''}` };
+      note: `${note}${downstreamAssumed ? '; after this step, show-up uses the expected show-up assumption (the fest has not started)' : ''}` };
   });
   const withN = steps.filter(x => x.recoverable != null && x.recoverable > 0);
   const maxN = withN.length ? Math.max(...withN.map(x => x.recoverable!)) : null;
@@ -95,7 +95,7 @@ const FLAG_METRIC: Record<string, (s: Snapshot) => string> = {
   'inefficient spend': s => (s.phase === 'pre-event' ? 'cost_per_registration' : 'cost_per_visitor'), 'momentum drop': () => 'registrations', 'goal gap': () => 'visitors',
 };
 const FLAG_KPI: Record<string, string> = {
-  'show-up bottleneck': 'turn-up rate (registrants let in ÷ registrations)',
+  'show-up bottleneck': 'show-up (confirmed who reached the gate ÷ confirmed)',
   'conversion bottleneck': 'gave details → registered rate',
   'momentum drop': 'registrations per week',
   'inefficient spend': 'cost per outcome vs the average across paid campaigns',

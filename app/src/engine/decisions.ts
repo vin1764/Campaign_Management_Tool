@@ -44,7 +44,7 @@ export function planView(w: Workspace, s: Snapshot) {
 }
 
 const FLAG_ACTION: Record<string, string> = {
-  'show-up bottleneck': 'Send turn-up reminders to confirmed people', 'conversion bottleneck': 'Send registration reminders to people who gave details',
+  'show-up bottleneck': 'Send show-up reminders to confirmed people', 'conversion bottleneck': 'Send registration reminders to people who gave details',
   'inefficient spend': 'Cut the cost per visitor', 'momentum drop': 'Find out why registrations slowed', 'budget pacing': 'Bring spend back on its budget pace',
 };
 
@@ -154,7 +154,7 @@ export function undoDecision(w: Workspace, id: string, now = new Date().toISOStr
   };
 }
 
-/** "Result so far": the decision's metric then vs now (and turn-up), from the active data. */
+/** "Result so far": the decision's metric then vs now (and show-up), from the active data. */
 export function resultSoFar(s: Snapshot, r: DecisionRecord): { value: number | null; then: number | null; show_rate: number | null; show_then: number | null; visitors: number; visitors_then: number } | null {
   const c = s.campaigns.find(x => x.campaign_id === r.campaign_id);
   if (!c) return null;

@@ -41,7 +41,7 @@ const twoPart = (r: Record<string, any>) => {
   return [
     `What the data shows (correlates, not causes):`,
     `- People are lost at Confirmed → Came: ${n(gate.people_lost)} confirmed people never reached the gate (rate ${pct(gate.rate)}).`,
-    `- ${worst.name} has the lowest turn-up rate: ${pct(worst.show_up_rate)}.`,
+    `- ${worst.name} has the lowest show-up: ${pct(worst.show_up_rate)}.`,
     `- Registrants who did "${sig.signal}" showed up at ${pct(sig.with_signal_show_up)} vs ${pct(sig.without_show_up)} without it.`,
     `What the data cannot establish: the reason itself. It does not record ${missing.concept}, so no field says why people stayed away.`,
     `Assumption: a reminder from the person who acquired them would raise show-up. Test it: send it to half of ${worst.name}'s confirmed registrants and measure show-up against the other half.`,
