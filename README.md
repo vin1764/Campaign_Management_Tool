@@ -3,7 +3,7 @@
 RISA Labs Growth APM assignment, **Challenge A: Attendee Growth**.
 Part 1 is the three-slide strategy. Part 2, this repo, is the working product: an analytics dashboard, a campaign and task manager, and an embedded AI copilot, all running on the provided attendee dataset or any file in the same format.
 
-**Part 1 in one paragraph:** <!-- fill: city choice, the visitor target (base vs stretch), the five bets in one line each -->
+**Part 1 in one paragraph:** the 2026 plan targets 3,010 confirmed people (base) and 4,200 (stretch), paced on last year's confirmation curve, with five funded bets (₹20,500, 8.1 of ~10 owner-weeks) whose indicators the app tracks live. The plan's remaining values arrive with the Part 1 hand-off (pending).
 → full Part 1 below: [Part 1 — the strategy behind the product](#part-1--the-strategy-behind-the-product).
 
 **Live app:** https://campaignmanagementtool.vercel.app (deploy your own: [docs/DEPLOY.md](docs/DEPLOY.md))
@@ -22,14 +22,14 @@ The same guide is in the app: top bar → **How to test this**. A 3-minute click
 | Upload a file | Top bar → **Data → Upload .xlsx**: any workbook in the attendee format. The validator names the sheet and column of every problem and says how to fix it. |
 | Download, edit in Excel, re-upload | Top bar → **Data → Download data (.xlsx)**: the active dataset with your data edits applied, in the upload format. Change anything, then upload it. |
 | Edit the data here, with undo | **Manage → Data edits → New data edit**: registration status, add/remove a check-in, daily spend, targets (incl. budget); campaign owner and dates in Manage → Campaigns. Every edit is logged (what changed, before → after) and can be undone from its ⋯ menu; **Reset all edits** goes back to the source. |
-| Change the assumptions | **Settings**: venue capacity, expected turn-up before the fest, walk-ins, the cost rule (Invest more below × · Stop above ×), the Fix floor; everything else under Advanced. Every screen and the copilot recompute. |
+| Change the assumptions | **Settings**: venue capacity, expected show-up before the fest, walk-ins, the cost rule (Invest more below × · Stop above ×), the Fix floor; everything else under Advanced. Every screen and the copilot recompute. |
 | Apply a decision to the plan | **Channels**: click a decision (Invest more / Keep / Fix / Stop) → confirm sheet → Apply. Plan only, never the data; undo in **Manage → Decision log**. |
 | Replay history | Top bar → **Data up to** (or **Before the fest** / **Latest**). Nothing after that date is used. |
 | Start over | Top bar → **Data → Reset to original** (asks first; with shared saving it resets the workspace for everyone using the link). |
 
 **Five checks to try** (no numbers are written here: they come from whatever data is loaded)
 
-1. **A data edit moves every screen.** Note the visitors on Overview. In Manage → Data edits → New data edit → Check-ins, remove one admitted check-in: Overview, Channels (that campaign's turn-up rate), any task's live KPI and the copilot's answer change together; Undo restores them.
+1. **A data edit moves every screen.** Note the visitors on Overview. In Manage → Data edits → New data edit → Check-ins, remove one admitted check-in: Overview, Channels (that campaign's show-up), any task's live KPI and the copilot's answer change together; Undo restores them.
 2. **The decision follows the rules.** In Settings, lower "Stop above" and save: decisions change on Channels (and the chart's zones) and Diagnose. Advanced → Reset to defaults restores them.
 3. **Replay to before the fest.** Click **Before the fest**: visitors become a projection marked est., steps after Confirmed say "not yet", and Could gain covers only the steps before the fest.
 4. **Close the loop.** On Diagnose, **Create task** on the top problem. In Manage → Tasks open it: the drawer shows the KPI baseline → now → target. Make a data edit that touches that campaign and watch "now" move.
@@ -39,7 +39,7 @@ The same guide is in the app: top bar → **How to test this**. A 3-minute click
 
 | Area | Verified live (deployed site) | Verified offline only |
 |---|---|---|
-| Dashboard, data edits, upload, download, replay, settings, tasks, decisions | Built and deployed on Vercel (the live bundle was checked to contain the latest build); browser-checked against the production build: **211 checks** on the original data, the uploaded 2026 dataset and an odd-but-valid file | — |
+| Dashboard, data edits, upload, download, replay, settings, tasks, decisions | Built and deployed on Vercel (the live bundle was checked to contain the latest build); browser-checked against the production build: **240 checks** on the original data, the uploaded 2026 dataset and an odd-but-valid file | — |
 | Shared saving (Supabase) | Pill shows "Saved" on the live site (checked by hand) | Fallback (network error, 5xx, timeout, malformed row), two-tab merge (tasks, bets, decisions), refetch, shared reset: real supabase-js client against a fake PostgREST (this build environment cannot reach supabase.co) |
 | Copilot | 30-question eval through the deployed `/api/chat`: 7/29 → 23/30 → **29/30** ([docs/eval-report.md](docs/eval-report.md)); final smoke test in [docs/smoke-report.md](docs/smoke-report.md) | Section-aware Ask (no call on click; About line in the payload), pre-fetch (1.00 model calls per vague question with the About chip vs 2.36 without, scripted model), rate limit, cache, quota message, error paths: mocked |
 | UI clarity | — | A clutter budget on every screen, reviewed from 1440×900 screenshots by fresh reviewers that never saw the code, until zero violations ([docs/review/](docs/review/)) |
@@ -51,10 +51,10 @@ The same guide is in the app: top bar → **How to test this**. A 3-minute click
 | User | Their job | Screen |
 |---|---|---|
 | Growth lead | "Are we on track? Where do we lose people? What do we change?" | **Overview**: one verdict line, four tiles (visitors, registrations, spend vs budget, average cost per visitor), the funnel with Lost / % lost / Could gain, cost per visitor by campaign with the decision, and "Do this week" (before the fest) or "Fix for next edition" (after it). More detail (targets, projection, who the visitors are, trends, target history) is one collapsed line. |
-| Growth lead, campaign owners | "How is my channel doing? Where should money go?" | **Channels**: the verdict (decision counts), a cost-vs-turn-up chart with decision zones, the campaigns table (click a decision to apply it to the plan; Decisions | Plan toggle with Unallocated budget), share of spend vs visitors, the budget-shift simulator, a persona view. |
+| Growth lead, campaign owners | "How is my channel doing? Where should money go?" | **Channels**: the verdict (decision counts), a cost-vs-show-up chart with decision zones, the campaigns table (click a decision to apply it to the plan; Decisions | Plan toggle with Unallocated budget), share of spend vs visitors, the budget-shift simulator, a persona view. |
 | Growth lead, campaign owners | "Where are we losing people? What do we act on?" | **Diagnose**: the biggest win, where we lose people (one row per step), one ranked list of problems to act on (leaks and flags merged) with Create task, and what predicts turning up. |
 | Everyone, including volunteers | "What's my task, is it working, and when is it due?" | **Manage**: tasks (one line each, grouped by status, a status circle; a drawer with the live KPI baseline → now → target, evidence and history; list or board), campaigns, bets (import from CSV/JSON), the decision log (result so far, undo), data edits; the "You" picker. |
-| Growth lead | "Change an assumption and see what moves" | **Settings**: five rows (capacity, expected turn-up, walk-ins, the cost rule, the Fix floor) and Advanced. |
+| Growth lead | "Change an assumption and see what moves" | **Settings**: five rows (capacity, expected show-up, walk-ins, the cost rule, the Fix floor) and Advanced. |
 | Everyone | "Ask the data" | **Copilot** on every screen, and an **Ask** button on every data card: answers only from tool calls on the live data, checks every number, proposes tasks you confirm, previews decisions. |
 
 Numbers come from the data (hover any number for its source). Only values that rest on an editable assumption carry the small **est.** marker.
@@ -107,7 +107,7 @@ All rules come from the dataset's own "Read me" and "Field guide" sheets, plus p
 
 ### Glossary: the words on screen
 
-The screens and the copilot use plain words (`app/src/ui/glossary.ts`; system prompt rule 16). The precise definition is in the table above and in each label's tooltip. Only words changed; no number or rule changed.
+The screens and the copilot use plain words (`app/src/ui/glossary.ts`; system prompt rule 16). The precise definition is in the table above and in each label's tooltip.
 
 | On screen | Precise term |
 |---|---|
@@ -118,7 +118,9 @@ The screens and the copilot use plain words (`app/src/ui/glossary.ts`; system pr
 | Let in (ticket verified) | Admitted (confirmed, admitted + verified) |
 | Visitors | Verified visitors |
 | Walk-ins (came without registering) / Other visitors | Walk-ins / side buckets |
-| Turn-up rate | Show-up rate (registered verified visitors ÷ registrations). Note: the rate is per registration, not per confirmed person; the tooltip says so. |
+| Show-up (of confirmed) | Confirmed people who reached the gate (any check-in record) ÷ confirmed — the Part 1 deck's definition |
+| Attend (of identified) | Verified visitors ÷ people who gave contact details — the Part 1 deck's definition |
+| Plan (Part 1) est. | A team input from `app/src/config/plan-2026.json`, not a measurement |
 | Could gain … (est.) | Recoverable visitors: an upper bound for that step alone; the steps can't be added up (the funnel is strictly nested) |
 | Where we lose people | Leaks |
 | Average cost per visitor across paid campaigns | Blended cost benchmark |
@@ -129,44 +131,81 @@ The screens and the copilot use plain words (`app/src/ui/glossary.ts`; system pr
 
 ## Part 1 — the strategy behind the product
 
-Filling this section is text only: replace each `<!-- fill -->` marker. The bets themselves go into the app with
-Manage → Bets → **Import bets** ([template](docs/bets-template.csv), [columns and KPI ids](docs/bets-template.md)).
+> **Status of this section.** Part 1 is locked; its hand-off (`part1_handoff.md`) is the source for the plan file and
+> this section, but it has **not been added to the repository yet** (`docs/part1-handoff.md` is missing). Everything
+> the brief states is filled in below and in `app/src/config/plan-2026.json`; everything only the hand-off holds is
+> marked *pending* — in the app it shows as "pending", never as a guess (`pendingFields()` lists them). Research and
+> sources, the findings, the framework, tier values, channel spend, bet details and open questions 11 and 12 are
+> pasted here once the hand-off is in the repository.
 
-### Research
-<!-- fill: what was looked at (the dataset, comparable fests, no-show benchmarks), 3–5 findings, each with its source number -->
+### Two layers, never mixed
+- **Engine** (`app/src/engine/`): measures, diagnoses and recommends from the data only. No Part 1 conclusion is
+  written into it; changing the data can change every recommendation.
+- **Plan** (`app/src/config/plan-2026.json`, editable in the app under Settings → Advanced → 2026 plan): targets, tiers,
+  guardrails, channel spend, persona calls, the five bets and their scale / change / stop rules, labelled
+  **"Plan (Part 1)"** with the est. marker. Changing the plan changes only targets, pace, guardrails and bet flags.
+  Where the data contradicts the plan, the screen says so (verdict "Plan: …", red / amber bet flags, "data disagrees"
+  on a persona call).
 
-### Target model
-<!-- fill: the funnel math — gave details → registered → confirmed → came → let in — with base vs stretch rates and the resulting visitor target -->
+### Numbers check
+Every number the deck states that the 2025 data can reproduce is computed by the engine and asserted in
+`app/src/engine/__tests__/deck.test.ts`. Nothing below is typed into the app.
 
-| Step | Base rate | Stretch rate | Source / reasoning |
+| Deck number | App value (2025 data) | Where it appears | Check |
 |---|---|---|---|
-| Gave details → Registered | <!-- fill --> | <!-- fill --> | <!-- fill --> |
-| Registered → Confirmed | <!-- fill --> | <!-- fill --> | <!-- fill --> |
-| Confirmed → Came | <!-- fill --> | <!-- fill --> | <!-- fill --> |
-| Came → Let in | <!-- fill --> | <!-- fill --> | <!-- fill --> |
-| **Visitors** | <!-- fill --> | <!-- fill --> | |
+| 2,050 verified visitors | 2,050 | Overview Visitors tile; Tiers "Actual (this data)" | ✓ |
+| ₹134 per visitor | ₹134 (₹2,74,000 ÷ 2,050 = ₹133.7) | Tiers "₹ / visitor, all"; guardrail "Cost per visitor (all)" | ✓ The Overview tile shows ₹142: it is the *average across paid campaigns* (walk-ins and unattributed visitors excluded), a different measure — both are labelled |
+| Show-up 79% | 79.4% (1,985 reached the gate ÷ 2,500 confirmed) | Funnel "Confirmed → Came" (515 lost · 20.6%); copilot `get_overview` | ✓ |
+| Scrollers 59–60% show-up | Paid Social 58.6%, Creator Partners 60.3% (Scrollers 59.2%) | Channels table "Show-up of confirmed"; Personas | ✓ |
+| Scrollers 36% attend | 35.5% (515 ÷ 1,450) | Personas "Attend of identified" | ✓ |
+| Plus-ones / Crew / Seekers rates | show-up 90.6% / 90.9% / 86.7%; attend 65.8% / 73.3% / 67.2% | Personas | computed and pinned; the deck's values are in the hand-off (pending comparison) |
+| Confirmation curve 39 / 53 / 78% at 6 / 4 / 2 weeks out | 39.3 / 53.2 / 78.2% | Pace chart tooltip; `get_plan` | ✓ Definition that reproduces it: of the people confirmed at the end, the share who had registered *before* that date. (Confirmed-status-at-that-date gives 37 / 51 / 75%.) |
+| Pace 1,170 / 1,600 / 2,350 (base 3,010) and 1,640 / 2,230 / 3,280 (stretch 4,200) | identical | Pace chart tooltip; pace flag | ✓ target × curve share in whole percent, rounded to tens — the deck's rounding |
+| 60 gate rejections via ambassadors | 60 (450 reached the gate − 390 let in; 0 for every other campaign) | Funnel "Came → Let in"; bet 4 "Gate pass rate" 86.7% | ✓ |
+| 425 never opened the form / 275 quit | 425 / 275 | Diagnose "275 people started registering, never finished"; `formFunnel()` | ✓ |
+| Form completion 91% | 91.1% (2,800 ÷ 3,075 who opened it) | Bet 5 indicator | ✓ |
+| Referred per 100 identified | 11.7 (410 ÷ 3,500 × 100) | Bet 3 indicator | computed; the deck's value is in the hand-off (pending comparison) |
+| Bridge 2,050 → ~2,630 = +127 + 239 + ~214 | 2,050 computed; the three steps are plan values | `plan-2026.json` → `bridge` | start ✓; step names pending |
 
-### Five bets and the prioritization framework
-<!-- fill: the framework (e.g. impact × confidence × cost) in two sentences -->
+**Decisions that moved with the deck's show-up** (DECISIONS #117): total show-up 68.8% → 79.4%; Paid Social 50.0% →
+58.6% (stays **Fix**); Creator Partners 50.0% → 60.3% (**Stop → Fix**, just above the 60% floor); the five other
+campaigns stay **Invest more**. Neither paid channel became Invest more. On 2025 no campaign meets the Stop rule now.
 
-| # | Bet | Hypothesis | KPI (id) | Owner | Budget | Score |
-|---|---|---|---|---|---|---|
-| 1 | <!-- fill --> | <!-- fill --> | <!-- fill --> | <!-- fill --> | <!-- fill --> | <!-- fill --> |
-| 2 | <!-- fill --> | <!-- fill --> | <!-- fill --> | <!-- fill --> | <!-- fill --> | <!-- fill --> |
-| 3 | <!-- fill --> | <!-- fill --> | <!-- fill --> | <!-- fill --> | <!-- fill --> | <!-- fill --> |
-| 4 | <!-- fill --> | <!-- fill --> | <!-- fill --> | <!-- fill --> | <!-- fill --> | <!-- fill --> |
-| 5 | <!-- fill --> | <!-- fill --> | <!-- fill --> | <!-- fill --> | <!-- fill --> | <!-- fill --> |
+### Calculations
+- **Funnel model.** Gave details → Registered → Confirmed → Came (reached the gate) → Let in, strictly nested, one
+  campaign per person. **Show-up** = came ÷ confirmed; **Attend** = verified visitors ÷ people who gave details.
+- **Forecast of visitors** at any date = confirmed people × each channel's show-up + walk-ins. Show-up is measured once
+  the fest starts; before it, the last finished edition's rate for that channel (`engine/pace.ts`).
+- **Pace.** Confirmation curve of the last finished edition × the plan's confirmed targets (3,010 base, 4,200
+  stretch). Behind base → the plan rule "spend the reserve; move money to the cheapest channel"; ahead of stretch →
+  "check the busiest day against the 3,000 cap" (the cap and rule texts come from the plan file).
+- **Guardrails.** Busiest day vs the cap (busiest-day share of the last edition, 69.8% in 2025, × the forecast before
+  the fest); spend vs plan ±10% (plan spend × the last edition's cumulative spend curve); ₹ per visitor vs ₹134.
+- **Tiers** (Base → Expected → Stretch → Ceiling) and **the optimiser** that built them: *pending — hand-off*. The
+  app's budget-shift simulator (diminishing returns, editable saturation per channel) is the Part 2 tool for moving
+  money; it is not the Part 1 optimiser.
 
-### Indicators and thresholds
-<!-- fill: for each bet, the leading indicator, the scale / change / stop thresholds and when they are checked; these match the Import bets columns -->
+### The five bets
+Live in Manage → Bets (and `docs/bets-2026.csv`, generated from the plan file). Names are working titles until the
+hand-off is in.
 
-### Assumptions
-| Assumption | Value | Why / source | Where it lives in the app |
+| # | Working name | Indicators (live = from the data, manual = entered by the owner) | Call · owner · ₹ · owner-weeks · rules |
 |---|---|---|---|
-| <!-- fill --> | <!-- fill --> | <!-- fill --> | Settings / Import bets |
+| 1 | Peer over paid | live: paid vs peer ₹ per expected visitor (with every channel's value); live: ad click rate | pending |
+| 2 | Show-up reminders | live: show-up (outcome); manual: WhatsApp opt-in, D−3 replies, block rate | pending |
+| 3 | Referrals | live: referred per 100 identified | pending |
+| 4 | Ambassadors | live: gate pass rate of ambassador sign-ups; manual: eligibility pass at sign-up, sign-ups per ambassador by pay | pending |
+| 5 | Registration form | live: form completion (started → registered) | pending |
 
-### Sources
-<!-- fill: the three-slide PDF link and every research source, numbered as referenced above -->
+Funded: ₹20,500 · 8.1 of ~10 owner-weeks · 1.9 in reserve. Holdout where a bet has one: 15% ≈ 450 people, ~6-point
+change detectable. **Not doing:** shuttle, refundable deposit, early sign-up nudges, more creator money (reasons:
+pending). Flags: red (stop) is checked first, then green (scale), then amber (change); a red or amber flag offers
+**Create task** (owner = bet owner, KPI = that indicator, due = as-of + 7 days, category = the bet).
+
+### Research, assumptions, framework, findings, open questions
+*Pending — hand-off.* Research and sources, the labelled assumptions, the prioritisation framework, the findings and
+open questions 11 and 12 are pasted here from `docs/part1-handoff.md`. The assumptions the app itself uses are listed
+with their sources in Settings and in [Data rules](#data-rules-and-metric-definitions).
 
 ## How "nothing hard-coded" is proven
 
@@ -206,7 +245,7 @@ The browser check runs every screen on both datasets (see Testing).
 
 ## Testing
 
-`cd app && npm test` runs offline (no network, no keys): **400 tests** in 31 files.
+`cd app && npm test` runs offline (no network, no keys): **427 tests** in 32 files.
 
 | Area | Files (tests) | What |
 |---|---|---|
@@ -217,7 +256,7 @@ The browser check runs every screen on both datasets (see Testing).
 | Saving | sync (19), manage (20) | Supabase fallback and three-way merge (tasks, bets, decisions), no write on open, edits → analytics, undo / reset |
 | Copilot | copilot (41), ask (8), retry (16), quota (8), evals (8), why (4), help (3) | every tool on both datasets, scripted-model loop, grounding, section-aware Ask (suggestions on 3 datasets, About in the payload, 1.00 vs 2.36 calls), retries and fallbacks, quota, eval set validity |
 
-**Browser check** (`app/scripts/browser-check.mjs`, Playwright + Chromium, against the production build): **211 checks** across every screen on the original data, the uploaded 2026 dataset and an odd-but-valid file, plus the copilot workflow with a test-only scripted model, section-aware Ask on every card (0 model calls on click), task drawer edits and status cycling that persist after a reload, the task KPI moved by a data edit, apply Stop → undo, the bets import, the clutter budget (no subtitles, ≤ 8-word titles, one button + ⋯ per row) and an alignment audit at 1280 / 1440 / 1920 px. All pass.
+**Browser check** (`app/scripts/browser-check.mjs`, Playwright + Chromium, against the production build): **240 checks** across every screen on the original data, the uploaded 2026 dataset and an odd-but-valid file, plus the copilot workflow with a test-only scripted model, section-aware Ask on every card (0 model calls on click), task drawer edits and status cycling that persist after a reload, the task KPI moved by a data edit, apply a decision → undo, the 2026 plan layer (plan cards, pace, guardrails, persona calls, the five bets with an owner-entered value, a plan rule turning a flag red → Create task, reset to the plan file), the 0d half-width layout at 1440 and stacked below 1280, the bets import, the clutter budget (no subtitles, ≤ 8-word titles, one button + ⋯ per row) and an alignment audit at 1280 / 1440 / 1920 px. All pass.
 
 Other gates at every checkpoint: `tsc` (app, tests, api, evals), `oxlint`, `npm run build`, and a secret scan before every commit.
 

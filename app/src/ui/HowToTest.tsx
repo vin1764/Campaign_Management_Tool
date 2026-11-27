@@ -7,6 +7,7 @@ const HOW_TO_CHANGE: [string, string][] = [
   ['Edit the data here (with undo)', 'Manage → Data edits → New data edit: change a registration status, add or remove a check-in, change daily spend or a target (campaign owner and dates in Manage → Campaigns). Each edit is logged and can be undone from its ⋯ menu; Reset all edits goes back to the source.'],
   ['Change the assumptions', 'Settings: venue capacity, expected show-up before the fest, walk-ins, the cost rule and the Fix floor (more under Advanced). Every screen and the copilot recompute.'],
   ['Apply a decision to the plan', 'Channels: click a decision (Invest more / Keep / Fix / Stop) → the sheet says what changes → Apply. Plan only, never the data; undo in Manage → Decision log.'],
+  ['Edit the 2026 plan', 'Settings → Advanced → 2026 plan → Edit plan: targets, tiers, guardrails, the five bets and their scale / change / stop rules. Only the plan cards, pace, guardrails and bet flags move — never a campaign decision. Reset to the plan file restores it.'],
   ['Replay history', 'Top bar → Data up to: pick any date (or Before the fest / Latest). Nothing after that date is used.'],
   ['Start over', 'Top bar → Data → Reset to original: original data, no edits, Sample tasks. With shared saving on, this resets it for everyone using the link (it asks first).'],
 ];
