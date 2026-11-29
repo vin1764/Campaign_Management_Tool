@@ -1,13 +1,13 @@
 # Growth Center: a command center for a college fest's attendee growth
 
-RISA Labs Growth APM assignment, **Challenge A: Attendee Growth**.
+RISA Labs Growth APM assignment, **Challenge A: Attendee Growth**. By **Vinayak Virmani, IIT Kharagpur**.
+
 Part 1 is the three-slide strategy. Part 2, this repo, is the working product: an analytics dashboard, a campaign and task manager, and an embedded AI copilot, all running on the provided attendee dataset or any file in the same format.
 
-**Part 1 in one paragraph:** the 2026 plan targets 3,010 confirmed people (base) and 4,200 (stretch), paced on last year's confirmation curve, with five funded bets (₹20,500, 8.1 of ~10 owner-weeks) whose indicators the app tracks live. The plan's remaining values arrive with the Part 1 hand-off (pending).
-→ full Part 1 below: [Part 1 — the strategy behind the product](#part-1--the-strategy-behind-the-product).
+**Part 1 in one paragraph:** CampusFest moves to Bengaluru on the same ₹3.0L and 12 weeks. The plan grows verified visitors from 2,050 in 2025 to ~2,630 in the base case and ~3,840 at stretch (3,010 and 4,200 confirmed people), with the venue capping us at ~4,300. Most of the gain comes from show-up (79% to 85%) and from moving money from paid ads to peer channels. Five bets cost ₹20,500 and 8.1 of ~10 owner-weeks, and the app tracks every bet's indicators live. Full detail: [Part 1](#part-1-the-strategy-behind-the-product).
 
 **Live app:** https://campaignmanagementtool.vercel.app (deploy your own: [docs/DEPLOY.md](docs/DEPLOY.md))
-**Demo script:** [docs/DEMO.md](docs/DEMO.md) · **Decisions log:** [docs/DECISIONS.md](docs/DECISIONS.md) · **Screenshots:** [docs/screenshots/](docs/screenshots/)
+**Demo video (narrated, 2.5 min):** [docs/demo/growth-center-demo.mp4](docs/demo/growth-center-demo.mp4) · **Demo script:** [docs/DEMO.md](docs/DEMO.md) · **Decisions log:** [docs/DECISIONS.md](docs/DECISIONS.md) · **Screenshots:** [docs/screenshots/](docs/screenshots/)
 
 ---
 
@@ -129,83 +129,270 @@ The screens and the copilot use plain words (`app/src/ui/glossary.ts`; system pr
 | est. (tooltip "Estimate based on an editable assumption") | The assumption marker |
 | Gave details → Registered, Registered → Confirmed, Confirmed → Came, Came → Let in | The four funnel steps |
 
-## Part 1 — the strategy behind the product
+## Part 1: the strategy behind the product
 
-> **Status of this section.** Part 1 is locked; its hand-off (`part1_handoff.md`) is the source for the plan file and
-> this section, but it has **not been added to the repository yet** (`docs/part1-handoff.md` is missing). Everything
-> the brief states is filled in below and in `app/src/config/plan-2026.json`; everything only the hand-off holds is
-> marked *pending* — in the app it shows as "pending", never as a guess (`pendingFields()` lists them). Research and
-> sources, the findings, the framework, tier values, channel spend, bet details and open questions 11 and 12 are
-> pasted here once the hand-off is in the repository.
+Part 1 is the three-slide deck (submitted as a PDF). This section carries the research, assumptions, calculations and framework behind it. Every number here matches the deck. Tags: **[DATA]** comes from the CampusFest 2025 dataset, **[SRC]** from a published source, **[HYP]** is our assumption.
 
-### Two layers, never mixed
-- **Engine** (`app/src/engine/`): measures, diagnoses and recommends from the data only. No Part 1 conclusion is
-  written into it; changing the data can change every recommendation.
-- **Plan** (`app/src/config/plan-2026.json`, editable in the app under Settings → Advanced → 2026 plan): targets, tiers,
-  guardrails, channel spend, persona calls, the five bets and their scale / change / stop rules, labelled
-  **"Plan (Part 1)"** with the est. marker. Changing the plan changes only targets, pace, guardrails and bet flags.
-  Where the data contradicts the plan, the screen says so (verdict "Plan: …", red / amber bet flags, "data disagrees"
-  on a persona call).
+### The setup
 
-### Numbers check
-Every number the deck states that the 2025 data can reproduce is computed by the engine and asserted in
-`app/src/engine/__tests__/deck.test.ts`. Nothing below is typed into the app.
+| Input | Value | Type |
+|---|---|---|
+| Challenge | A: grow verified attendees | Brief |
+| City | Bengaluru, campus venue on a Namma Metro line | Decision |
+| Fest window | Mid-March to mid-April, dates in late March to avoid end-semester exams at autonomous colleges | Decision |
+| How the dataset is used | CampusFest 2025 is treated as last year's edition. It gives how each channel and funnel step behaves. The city gives the size of the audience. | Decision |
+| Budget and time | ₹3.0L (2025's revised budget), 12-week campaign | [DATA] |
+| Team | 4 campaign owners plus student volunteers | [DATA] |
+| Team time for new work | ~10 owner-weeks (4 owners × 12 weeks × 20%) | [HYP] |
+| Entry | Free. The data has no price, ticket or payment field. | [HYP] |
+| Capacity | ~3,000 people a day, ~4,300 unique visitors over two days (2025's busiest day held 70% of visitors) | [HYP] |
+| Visitor | A distinct external person with an admitted and verified check-in. No staff, test or internal people. | Decision |
 
-| Deck number | App value (2025 data) | Where it appears | Check |
+### Why Bengaluru
+
+We scored all eight Tier 1 cities (India's top HRA class) on four criteria. Each criterion comes from a funnel problem, and the weights were fixed before any city was scored.
+
+| Criterion | Weight | Why it matters | Measured by |
 |---|---|---|---|
-| 2,050 verified visitors | 2,050 | Overview Visitors tile; Tiers "Actual (this data)" | ✓ |
-| ₹134 per visitor | ₹134 (₹2,74,000 ÷ 2,050 = ₹133.7) | Tiers "₹ / visitor, all"; guardrail "Cost per visitor (all)" | ✓ The Overview tile shows ₹142: it is the *average across paid campaigns* (walk-ins and unattributed visitors excluded), a different measure — both are labelled |
-| Show-up 79% | 79.4% (1,985 reached the gate ÷ 2,500 confirmed) | Funnel "Confirmed → Came" (515 lost · 20.6%); copilot `get_overview` | ✓ |
-| Scrollers 59–60% show-up | Paid Social 58.6%, Creator Partners 60.3% (Scrollers 59.2%) | Channels table "Show-up of confirmed"; Personas | ✓ |
-| Scrollers 36% attend | 35.5% (515 ÷ 1,450) | Personas "Attend of identified" | ✓ |
-| Plus-ones / Crew / Seekers rates | show-up 90.6% / 90.9% / 86.7%; attend 65.8% / 73.3% / 67.2% | Personas | computed and pinned; the deck's values are in the hand-off (pending comparison) |
-| Confirmation curve 39 / 53 / 78% at 6 / 4 / 2 weeks out | 39.3 / 53.2 / 78.2% | Pace chart tooltip; `get_plan` | ✓ Definition that reproduces it: of the people confirmed at the end, the share who had registered *before* that date. (Confirmed-status-at-that-date gives 37 / 51 / 75%.) |
-| Pace 1,170 / 1,600 / 2,350 (base 3,010) and 1,640 / 2,230 / 3,280 (stretch 4,200) | identical | Pace chart tooltip; pace flag | ✓ target × curve share in whole percent, rounded to tens — the deck's rounding |
-| 60 gate rejections via ambassadors | 60 (450 reached the gate − 390 let in; 0 for every other campaign) | Funnel "Came → Let in"; bet 4 "Gate pass rate" 86.7% | ✓ |
-| 425 never opened the form / 275 quit | 425 / 275 | Diagnose "275 people started registering, never finished"; `formFunnel()` | ✓ |
-| Form completion 91% | 91.1% (2,800 ÷ 3,075 who opened it) | Bet 5 indicator | ✓ |
-| Referred per 100 identified | 11.7 (410 ÷ 3,500 × 100) | Bet 3 indicator | computed; the deck's value is in the hand-off (pending comparison) |
-| Bridge 2,050 → ~2,630 = +127 + 239 + ~214 | 2,050 computed; the three steps are plan values | `plan-2026.json` → `bridge` | start ✓; step names pending |
+| Student density | 35% | More students in reach of one venue, and the peer channels that show up best need dense campuses | AISHE colleges per district, enrolment |
+| Competing events | 25% | Same students, other fests, exams and IPL home matches in the same weeks (5 = least crowded) | Large fests in the window, university exam calendars, IPL home teams |
+| Ease of travel | 25% | Show-up is the biggest lever, and travel is the main reason to skip | Operational metro km, TomTom 2025 congestion |
+| Comfort and safety | 15% | Show-up, especially for women travelling back at night | April average max temperature, NARI 2025 women's safety |
 
-**Decisions that moved with the deck's show-up** (DECISIONS #117): total show-up 68.8% → 79.4%; Paid Social 50.0% →
-58.6% (stays **Fix**); Creator Partners 50.0% → 60.3% (**Stop → Fix**, just above the 60% floor); the five other
-campaigns stay **Invest more**. Neither paid channel became Invest more. On 2025 no campaign meets the Stop rule now.
+| City | Student density | Competing events | Ease of travel | Comfort and safety | Score |
+|---|---|---|---|---|---|
+| **Bengaluru** | **5** | **3.5** | **2** | **4** | **3.73** |
+| Hyderabad | 4.5 | 3.5 | 3 | 3 | 3.65 |
+| Pune | 4 | 4.5 | 1.5 | 2.5 | 3.28 |
+| Delhi NCR | 5 | 1 | 4 | 1.5 | 3.22 |
+| Mumbai | 4 | 2 | 2.75 | 4 | 3.19 |
+| Chennai | 3 | 4 | 2.5 | 3 | 3.13 |
+| Ahmedabad | 2.5 | 4 | 3.25 | 2.5 | 3.06 |
+| Kolkata | 3 | 3 | 2.75 | 2 | 2.79 |
+
+- **Density:** Bengaluru Urban has 1,106 colleges, the most of any district in India [SRC].
+- **Competition:** PES University's Aatmatrisha (early April) is the main clash, so the dates sit in late March and avoid RCB home-match days.
+- **Travel is Bengaluru's weak spot:** 104 km of metro, but the world's second-worst congestion. This is why the venue sits on a metro line and why show-up gets its own bet.
+- **Is it robust?** Moving 10 weight points between every pair of criteria (12 variations), Bengaluru stays first in 8. Hyderabad wins the other 4, and only when ease of travel gains weight.
+- **What would change the answer:** a venue-level count showing far fewer colleges within 45 minutes of a Bengaluru venue than of a Hyderabad one. Not checked, so it's listed as a limitation.
+
+### How big is the audience
+
+| Step | Students | Source |
+|---|---|---|
+| Colleges in Bengaluru Urban | 1,106 colleges | AISHE 2021–22 [SRC] |
+| × 433 students per Karnataka college | ~4.8 lakh | AISHE 2023–24: ~23.2 lakh in Karnataka colleges [SRC] |
+| Add universities and standalone institutions | ~6.2 lakh | Karnataka's all-institution total is ~29% above its college total, same ratio applied [SRC + estimate] |
+| Remove distance learners (~11%) | ~5.5 lakh | AISHE distance share [SRC] |
+| × within reasonable travel of the venue (50%, range 40–60%) | ~2.75 lakh | [HYP] |
+| × go to inter-college fests at all (50%, range 40–60%) | **~1.4 lakh** (range 0.9–2 lakh) | [HYP] |
+
+- Sanity check: Bangalore University alone affiliates 500+ colleges with 3 lakh+ students, so ~6.2 lakh in total is plausible.
+- Even the stretch target needs only ~5,400 identified students, under 4% of the reachable pool. **The target is limited by conversion, money, team time and the venue, not by the market.**
+
+### Who we target
+
+Personas are defined by how a student finds us, because that is what the data records and what decides whether they turn up. "Show up" = reached the gate ÷ confirmed. "Attend" = visitors ÷ identified.
+
+| Persona | Who they are | Channels | 2025 visitors | Show up | Attend | ₹ per visitor | Spend 2025 to plan | Call |
+|---|---|---|---|---|---|---|---|---|
+| Plus-ones | Come because a friend vouched | Campus Ambassadors, Student Referrals | 665 | 90% | 66% | ₹92 | ₹61K to ₹95K | Double down |
+| Crew | Plan and arrive as a group | College Partnerships, Community Groups | 550 | 91% | 73% | ₹85 | ₹47K to ₹72K | Grow partners |
+| Seekers | Already looking, find us on their own | Organic Search | 195 | 87% | 67% | ₹72 | ₹14K to ₹20K | Cheap, small |
+| Scrollers | Sign up on impulse, come alone | Paid Social, Creator Partners | 515 | 59% | 36% | ₹295 | ₹152K to ₹90K | Cut and fix |
+
+Peer personas convert about twice as well at about a third of the cost. That single finding drives most of the plan.
+
+### How high we can aim
+
+On the same ₹3L: from 2,050 visitors to **~2,630 (base)** and **~3,840 (stretch)**. The venue caps us at ~4,300.
+
+| Tier | How it's built | Visitors | vs 2025 | ₹ per visitor |
+|---|---|---|---|---|
+| 2025 | Actual [DATA] | 2,050 | | ₹134 |
+| Base | Each fix at the low end of its evidence × confidence | ~2,630 | +28% | ₹114 |
+| Expected | Each fix at the midpoint × confidence | ~2,820 | +38% | ₹106 |
+| Stretch | Each fix at the high end, plus the squad pass (P4) | ~3,840 | +87% | ₹78 |
+| Ceiling | Venue, two days | ~4,300 | | |
+
+**The funnel**
+
+| Step | 2025 [DATA] | Base | Stretch | Step rate, 2025 to base |
+|---|---|---|---|---|
+| Views | 10.3L | 10.7L | 14.8L | |
+| Identified | 3,500 | 3,940 | 5,430 | +13% |
+| Started the form | 3,075 | 3,500 | 4,770 | 88% to 89% |
+| Registered | 2,800 | 3,270 | 4,540 | 91% to 93% |
+| Confirmed | 2,500 | 3,010 | 4,200 | 89% to 92% |
+| Reached the gate | 1,985 | 2,560 | 3,730 | 79% to 85% (show up) |
+| Visitors (incl. ~125 walk-ins) | 2,050 | 2,630 | 3,840 | |
+
+- **Biggest lever: show-up**, from 79% to 85–89%. No planned step rate is higher than the best 2025 channel's rate for that step.
+- **Bridge from 2,050 to ~2,630:** +127 from the extra budget at the 2025 channel mix, +239 from moving money to peer channels, +~214 from the fixes.
+- **Capacity check:** the stretch puts ~2,690 people on the busiest day, under the 3,000 cap.
+- **Downside risks:** base falls to ~2,500 if peer channels can absorb only 1.3× their 2025 money. Stretch falls to ~3,590 if the new ads (L1, L2) land mid-range.
+
+**Channel spend**
+
+| Channel | Owner | 2025 spend | Base plan | Stretch plan |
+|---|---|---|---|---|
+| Campus Ambassadors | Meera Iyer | ₹42K | ₹65K | ₹45K |
+| Student Referrals | Dev Malhotra | ₹19K | ₹30K | ₹30K |
+| College Partnerships | Meera Iyer | ₹31K | ₹47.5K | ₹47.5K |
+| Community Groups | Nisha Rao | ₹16K | ₹25K | ₹22.5K |
+| Organic Search | Arjun Verma | ₹14K | ₹20K | ₹20K |
+| Paid Social | Arjun Verma | ₹93K | ₹77.5K | ₹1.075L |
+| Creator Partners | Nisha Rao | ₹59K | ₹12.5K | ₹5K |
+| Fixes (the bets) | | | ₹20.5K | ₹20.5K |
+| **Total** | | **₹2.74L** | **₹2.98L** | **₹2.98L** |
 
 ### Calculations
-- **Funnel model.** Gave details → Registered → Confirmed → Came (reached the gate) → Let in, strictly nested, one
-  campaign per person. **Show-up** = came ÷ confirmed; **Attend** = verified visitors ÷ people who gave details.
-- **Forecast of visitors** at any date = confirmed people × each channel's show-up + walk-ins. Show-up is measured once
-  the fest starts; before it, the last finished edition's rate for that channel (`engine/pace.ts`).
-- **Pace.** Confirmation curve of the last finished edition × the plan's confirmed targets (3,010 base, 4,200
-  stretch). Behind base → the plan rule "spend the reserve; move money to the cheapest channel"; ahead of stretch →
-  "check the busiest day against the 3,000 cap" (the cap and rule texts come from the plan file).
-- **Guardrails.** Busiest day vs the cap (busiest-day share of the last edition, 69.8% in 2025, × the forecast before
-  the fest); spend vs plan ±10% (plan spend × the last edition's cumulative spend curve); ₹ per visitor vs ₹134.
-- **Tiers** (Base → Expected → Stretch → Ceiling) and **the optimiser** that built them: *pending — hand-off*. The
-  app's budget-shift simulator (diminishing returns, editable saturation per channel) is the Part 2 tool for moving
-  money; it is not the Part 1 optimiser.
+
+- **Funnel model.** Identified, started the form, registered, confirmed, reached the gate, let in. Each step is strictly nested and each person belongs to one campaign. Visitors = people let in + walk-ins. Each channel keeps its own 2025 step rates [DATA], and those rates are assumed to carry over to Bengaluru [HYP].
+- **Spend response.** Extra money buys less: visitors grow with spend to the power 0.5 for Paid Social and Creators and 0.25 for the other channels [HYP]. Cutting a channel loses visitors at the same curve.
+- **Fixes.** Each fix (for example WhatsApp reminders or a shorter form) moves one step rate. Its effect is a range from evidence (low, mid, high), multiplied by a confidence weight: high 1, medium 0.7, low 0.4.
+- **Optimiser.** Searches budget splits across the seven channels in ₹2,500 steps, plus which fixes to fund, inside two limits: ₹3.0L and ~10 owner-weeks. It keeps the split with the most expected visitors and counts overlapping fixes once. Base uses every fix at its low end, expected at its midpoint, stretch at its high end plus the squad pass.
+- **Forecast during the campaign.** Expected visitors = confirmed students × each channel's show-up rate + ~125 walk-ins. D−3 "still coming?" replies sharpen it.
+- **Pace.** 2025's confirmation curve: 39% of final confirmations by 6 weeks out, 53% by 4 weeks, 78% by 2 weeks [DATA]. Multiplied by the confirmed target, this gives the pace lines below.
+- **Holdout size.** A 15% holdout (~450 people) on reminders can detect a ~6-point show-up gain. A 10% holdout detects only ~7 points.
+
+### Prioritisation framework
+
+**Expected visitors = students reached × lift from evidence × confidence (high 1, medium 0.7, low 0.4)**, ranked inside two budgets (money and owner-weeks), live before the fest, with overlaps counted once.
+
+- Each idea is scored on the extra visitors it adds and what it costs in money and owner time.
+- **Dependencies:** the phone-number-first form (T1) unlocks seven fixes across bets 2, 3 and 5, so it ships in week 1.
+- **Overlap:** bets overlap, so their extra visitors don't add up. Each number is what we'd lose if that bet were dropped.
+- **Reserve:** 1.9 owner-weeks are kept back to scale whichever test wins.
 
 ### The five bets
-Live in Manage → Bets (and `docs/bets-2026.csv`, generated from the plan file). Names are working titles until the
-hand-off is in.
 
-| # | Working name | Indicators (live = from the data, manual = entered by the owner) | Call · owner · ₹ · owner-weeks · rules |
+Funded plan: ₹20.5K and 8.1 of ~10 owner-weeks.
+
+| # | Bet | Call | What we do | ₹ and owner-weeks | Timing | Owner | Extra visitors, expected (base to stretch) |
+|---|---|---|---|---|---|---|---|
+| 1 | Move the money | Double down | Peers ₹1.22L to ₹1.88L, scrollers ₹1.52L to ₹90K. Fresh student-made ads every 2 weeks (L1). Reels-first placement (L2). | ₹8K, 1.5 | At launch, new ads every 2 weeks | Arjun + channel owners | ~335 (305–525) |
+| 2 | WhatsApp to the gate | Double down | Number-first form (T1). WhatsApp reminders and re-confirm (S1). Plan your visit: pass, route, 4–5 reminders (S2). No waitlist while there's room (Q1). Tap to confirm (Q2). Offer the other day on cancel (Q3). | ₹6K, 2.3 | Form in week 1, messages until the day before | APM | ~240 (150–790) |
+| 3 | Grow the peer loop | Test small | Invite step at confirmation with a perk per friend who comes (P1). Squad pass from the reserve if it works (P4). | ₹5K, 1 (+1 reserve) | Test weeks 2–3, scale week 4 | Dev | ~60 (25–290) |
+| 4 | Reward attendance | Double down | Eligibility check at sign-up (G1). Verification help desk at the gate (G2). Pay ambassadors per checked-in visitor (P5). Pay creators per verified visitor (L4). | ₹0, 1.8 | Terms before launch, test in month 1 | Meera | ~40 (30–50) |
+| 5 | Registration that doesn't leak | Deprioritise | Shorter form (R2). Save and resume, with a nudge (R3). One-tap only if time allows. | ₹0.5K, 1 | Week 2 | APM | ~35 (15–200) |
+
+Also funded, outside the five: event listings for Seekers (P3, ₹1K, 0.5 weeks). It closes the totals to ₹20.5K and 8.1 weeks.
+
+**Evidence behind each bet [DATA]**
+- Bet 1: peers convert about 2× at about a third of the cost.
+- Bet 2: 515 confirmed students never came, and email didn't change that.
+- Bet 3: referrals attend at 67%, and 227 people asked about groups.
+- Bet 4: all 60 gate rejections came through ambassadors.
+- Bet 5: 425 people never opened the form and 275 quit it.
+
+**Biggest risk per bet**
+- Bet 1: peer channels may not absorb 1.5× their money.
+- Bet 2: WhatsApp blocks cut sending limits, so we send at most one message a day.
+- Bet 3: the perk evidence comes from vendors, and some friends would come anyway.
+- Bet 4: ambassador recruiting may slow, so part of the pay comes on confirmation.
+- Bet 5: the evidence is weak, and the full set of fixes costs 2.5 weeks.
+
+**Not doing**
+- Evening shuttle: ₹28K–1.1L for a small and uncertain lift.
+- Refundable deposit: only works if entry is paid.
+- Early sign-up nudges: no effect in the 2025 data.
+- More creator money: ₹337 per visitor and 60% show-up.
+
+### How we know what's working
+
+North star: verified visitors. The weekly forecast (above) is checked against the pace lines.
+
+| Weeks before the fest | Base (confirmed needed) | Stretch |
+|---|---|---|
+| 6 | 1,170 | 1,640 |
+| 4 | 1,600 | 2,230 |
+| 2 | 2,350 | 3,280 |
+| Fest | 3,010 | 4,200 |
+
+- Behind base pace: spend the reserve and move money to the cheapest channel.
+- Ahead of stretch: check the busiest day against the 3,000 cap.
+- About 20% of the money is held until 6 weeks out, then moved by these rules.
+
+**Signals and thresholds per bet (starting rules)**
+
+| Bet | Owner | Early signal | Scale | Change | Stop |
+|---|---|---|---|---|---|
+| 1 Move the money | Arjun + channel owners | ₹ per expected visitor by channel, ad click rate | Peer under half of Paid's: next ₹10K to peers | Half to equal: hold. Ad click rate under 2%: new ad | Peer above Paid's: move money back |
+| 2 WhatsApp to the gate | APM | Opt-in at sign-up, D−3 replies, blocks | Opt-in 70%+ and blocks under 1%: send all messages | Opt-in under 50%: move the number field | Quality rating Low: pass and route only |
+| 3 Grow the peer loop | Dev | Referred per 100, invite half vs holdout, weeks 2–3 | +2 per 100: squad pass from the reserve | Shares but no sign-ups: change the perk | Under +1 per 100 by week 3: end perks |
+| 4 Reward attendance | Meera | Eligibility pass rate, sign-ups per ambassador by pay | 95%+ pass and volume holds: everyone on the new pay | Volume down 15–30%: pay part on confirming | Volume down 30%+: old pay, keep the check |
+| 5 Registration | APM | Form completion by step, weekly | 94%+: add one-tap if time allows | 91–94%: fix the worst step | No gain in 2 weeks: keep the short form |
+
+**Guardrails:** busiest day at most 3,000. Spend within ±10% of plan. At most ₹134 per visitor (2025's level).
+
+**How the Growth Center runs this:** the plan lives in `app/src/config/plan-2026.json` (editable in Settings, then Advanced, then 2026 plan) and is labelled "Plan (Part 1)". Manage, then Bets shows a live green, amber or red flag for each indicator. Indicators the data has (cost per visitor by channel, ad click rate, form completion, referral rate, gate pass rate, show-up) update live. Ones it doesn't have (WhatsApp opt-in, D−3 replies, blocks, sign-ups per ambassador) are typed in weekly by the owner and labelled as manual. A red or amber flag offers Create task with the bet owner, the indicator as the KPI and a due date 7 days out.
+
+### Two layers, never mixed
+
+- **Engine** (`app/src/engine/`): measures, diagnoses and recommends from the data only. No Part 1 conclusion is written into it, so changing the data can change every recommendation.
+- **Plan** (`plan-2026.json`): targets, tiers, guardrails, channel spend, persona calls and the five bets with their rules. Changing the plan changes only targets, pace, guardrails and bet flags. Where the data disagrees with the plan, the screen says so.
+
+### Numbers check
+
+Every deck number that the 2025 data can reproduce is computed by the engine and checked in `app/src/engine/__tests__/deck.test.ts`. None of them is typed into the app.
+
+| Deck number | App value (2025 data) | Where it appears | Match |
 |---|---|---|---|
-| 1 | Peer over paid | live: paid vs peer ₹ per expected visitor (with every channel's value); live: ad click rate | pending |
-| 2 | Show-up reminders | live: show-up (outcome); manual: WhatsApp opt-in, D−3 replies, block rate | pending |
-| 3 | Referrals | live: referred per 100 identified | pending |
-| 4 | Ambassadors | live: gate pass rate of ambassador sign-ups; manual: eligibility pass at sign-up, sign-ups per ambassador by pay | pending |
-| 5 | Registration form | live: form completion (started → registered) | pending |
+| 2,050 verified visitors | 2,050 | Overview visitors tile, tiers | ✓ |
+| ₹134 per visitor | ₹134 (₹2,74,000 ÷ 2,050) | Tiers, cost guardrail | ✓ The Overview tile shows ₹142, the average across paid campaigns only. Both are labelled. |
+| Show-up 79% | 79.4% (1,985 ÷ 2,500) | Funnel, copilot | ✓ |
+| Scrollers 59% show-up | Paid Social 58.6%, Creator Partners 60.3%, together 59.2% | Channels, personas | ✓ |
+| Scrollers 36% attend | 35.5% (515 ÷ 1,450) | Personas | ✓ |
+| Plus-ones, Crew, Seekers show-up 90 / 91 / 87% | 90.6 / 90.9 / 86.7% | Personas | ✓ |
+| Plus-ones, Crew, Seekers attend 66 / 73 / 67% | 65.8 / 73.3 / 67.2% | Personas | ✓ |
+| Confirmation curve 39 / 53 / 78% | 39.3 / 53.2 / 78.2% | Pace chart | ✓ |
+| Pace 1,170 / 1,600 / 2,350 and 1,640 / 2,230 / 3,280 | Identical | Pace chart, pace flag | ✓ |
+| 60 gate rejections, all via ambassadors | 60 | Funnel, bet 4 gate pass rate (86.7%) | ✓ |
+| 425 never opened the form, 275 quit | 425 / 275 | Diagnose, bet 5 | ✓ |
+| Form completion 91% | 91.1% (2,800 ÷ 3,075) | Bet 5 | ✓ |
+| Bridge 2,050 to ~2,630 (+127, +239, +~214) | 2,050 computed, the three steps are plan values | `plan-2026.json` | ✓ |
 
-Funded: ₹20,500 · 8.1 of ~10 owner-weeks · 1.9 in reserve. Holdout where a bet has one: 15% ≈ 450 people, ~6-point
-change detectable. **Not doing:** shuttle, refundable deposit, early sign-up nudges, more creator money (reasons:
-pending). Flags: red (stop) is checked first, then green (scale), then amber (change); a red or amber flag offers
-**Create task** (owner = bet owner, KPI = that indicator, due = as-of + 7 days, category = the bet).
+When the app switched to the deck's show-up definition, total show-up moved from 68.8% to 79.4%. Creator Partners moved from Stop to Fix (just above the 60% floor), and Paid Social stayed Fix. No paid channel became Invest more.
 
-### Research, assumptions, framework, findings, open questions
-*Pending — hand-off.* Research and sources, the labelled assumptions, the prioritisation framework, the findings and
-open questions 11 and 12 are pasted here from `docs/part1-handoff.md`. The assumptions the app itself uses are listed
-with their sources in Settings and in [Data rules](#data-rules-and-metric-definitions).
+### Findings worth stating
+
+- **2025 ran no holdouts,** so no lever's effect was ever measured. Every bet above has a holdout or a before/after test built in.
+- **Email nurture is unmeasurable.** Every identified person who hadn't registered got it (1,400 people), so there is no comparison group. Openers registered less (47% vs 57%) and clickers more, which is selection, not effect.
+- **Paid buying was in-market.** Click rate 2.1% (Meta traffic average ~1.93%), cost per click ₹13.5 (agency range ₹8–25). Paid's problem is downstream: half of its registrants never came.
+
+### Assumptions
+
+| Assumption | Value | Why | If wrong |
+|---|---|---|---|
+| Entry is free | Free | No price, ticket or payment field in the data | If paid, "confirmed" may mean paid, and show-up fixes lean more on travel and timing |
+| Team time for new work | ~10 owner-weeks | 20% of 4 owners over 12 weeks | Partner-college kit (P2) would add ~40 visitors with more time |
+| Channel behaviour transfers | 2025 rates | Only evidence available | Re-fit rates on the first 2 weeks of Bengaluru data |
+| Spend response | 0.5 (Paid, Creators), 0.25 (others) | Paid scales more easily than peer channels | Base falls to ~2,500 if peers absorb only 1.3× |
+| Capacity | 3,000 a day | Campus-type venue | The busiest-day guardrail flags it |
+| Pace shape | 2025 confirmation curve | Only edition we have | Pace lines are recomputed from the data |
+| Reach and fest-going shares | 50% each | Not in public data | Range 0.9–2 lakh, still far above what any tier needs |
+
+### Open questions
+
+- Is entry free or paid? (Assumed free, see above.)
+- How much free time do the channel owners have? (Assumed 10 owner-weeks.)
+- Why did 183 people cancel and 700 identified people never register? Not in the data. A 2-minute student survey is drafted to find out.
+- How were 2025 ambassadors rewarded? Not in the data.
+
+### Sources
+
+- CampusFest 2025 attendee dataset (provided with the brief) [DATA]
+- AISHE 2021–22 district college counts: [Siasat (PTI)](https://www.siasat.com/no-of-colleges-in-each-district-in-india-know-where-hyderabad-stands-2965076), [Free Press Journal](https://www.freepressjournal.in/analysis/the-aishe-report-institutional-network-of-higher-education)
+- State enrolment, AISHE 2021–22: [Ministry of Education](https://education.gov.in/sites/upload_files/mhrd/files/parliament_annexure_en/lsuq_1170.pdf)
+- Metro length: [Siasat, Bengaluru 103.6 km](https://www.siasat.com/pink-lines-7-5-km-stretch-to-open-for-commuters-on-november-14-3576124/), [Asianet, Delhi NCR](https://newsable.asianetnews.com/amp/india/india-now-has-worlds-thirdlargest-metro-network-dmrc-leads-articleshow-1291638), [The Metro Rail Guy](https://themetrorailguy.com/metro-rail-projects-in-india/)
+- Traffic: [Deccan Herald, TomTom 2025](https://www.deccanherald.com/india/karnataka/bengaluru/bengaluru-worlds-2nd-most-congested-city-commuters-lose-seven-days-a-year-on-roads-traffic-tom-tom-traffic-index-2025-3870635)
+- Women's safety: [Outlook, NARI 2025](https://www.outlookindia.com/national/nari-2025-report-why-some-cities-feel-safer-for-women-and-why-others-dont), [The Wire, Avtar ranking](https://m.thewire.in/article/ptiprnews/bengaluru-retains-no-1-spot-as-the-top-city-for-women-in-india)
+- April weather: [Weather Atlas](https://www.weather-atlas.com/en/india-weather-april)
+- College fests: [Wikipedia, festivals in Indian colleges](https://en.wikipedia.org/wiki/List_of_festivals_in_Indian_colleges)
+- WhatsApp sending limits: Meta's quality-rating rules for the WhatsApp Business Platform
+- Ad benchmarks: Meta traffic click rate ~1.93%, cost per click ₹8–25 (agency range)
+- Full reasoning: [case workbook](https://claude.ai/artifact/D9EVNy52QAj29NCo3wcJWT)
 
 ## How "nothing hard-coded" is proven
 
@@ -317,4 +504,4 @@ To rebuild the verification fixtures (Python 3 with `pandas` and `openpyxl`), se
 - **IST only.** Snapshots use end-of-day IST, per the Field guide. A file declaring another timezone imports with a warning.
 - **Bundle size.** The main bundle is about 230 kB gzip (recharts). The xlsx parser and Supabase client load only when used.
 
-Part 1 sources and the three-slide PDF: see [Part 1 → Sources](#sources).
+Part 1 sources: see [Sources](#sources). The full Part 1 hand-off is in [docs/part1-handoff.md](docs/part1-handoff.md).
